@@ -30,6 +30,11 @@ function Open-AxiomTestWindow {
     if ($app.MainWindowHandle -eq 0 -or !(Test-Path $db)) { throw 'Window or database missing' }
     Write-AxiomEvidence "Window and database present after $($sw.ElapsedMilliseconds) ms. Interactive readiness unmeasured."
     $script:instance = $app
+    $before = $app.TotalProcessorTime
+    Start-Sleep -Seconds 5
+    $app.Refresh()
+    $cpu = ($app.TotalProcessorTime - $before).TotalMilliseconds / 50
+    Write-AxiomEvidence "Main process working set $($app.WorkingSet64) bytes, first five seconds CPU $cpu percent of one core, WebView children excluded."
 }
 Write-AxiomEvidence "Revision $env:GITHUB_SHA"
 Write-AxiomEvidence "Installer bytes $($installer[0].Length) SHA256 $((Get-FileHash $installer[0].FullName).Hash)"

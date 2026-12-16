@@ -114,10 +114,13 @@ fn interrupted_restore_and_auto() {
     assert_eq!(a.app.backups().unwrap().len(), 1);
     let root = a.root.path().join("production");
     let prior = root.join("rollback");
+    // Simulate process shutdown before reconstructing the on-disk crash state.
+    // NTFS cannot move a directory containing an open SQLite handle.
+    drop(a.app);
     fs::create_dir(&prior).unwrap();
     fs::rename(root.join("database"), prior.join("database")).unwrap();
     fs::create_dir(root.join("database")).unwrap();
-    a.restart();
+    a.app = axiom::App::open(a.root.path(), false).unwrap();
     assert_eq!(a.list("notes")[0]["title"], "keep");
 }
 #[test]
