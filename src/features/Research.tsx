@@ -5,9 +5,9 @@ import {Reading} from './Learning'
 export function Ideas(){const {state,tr,rows,run}=useApp()
 async function convert(r:Row){
 const early=r.eligible_review_date>state.today
-if(early&&!confirm(tr('پیش از پایان دوره انتظار تبدیل شود؟','Convert before waiting period ends?')))return
-if(!confirm(tr('این ایده به پروژه تبدیل شود؟','Convert this idea to a project?')))return
-const activate=confirm(tr('اکنون فعال شود؟ لغو برای پیش‌نویس','Activate now? Cancel creates a draft.'))
+if(early&&!await confirm(tr('پیش از پایان دوره انتظار تبدیل شود؟','Convert before waiting period ends?')))return
+if(!await confirm(tr('این ایده به پروژه تبدیل شود؟','Convert this idea to a project?')))return
+const activate=await confirm(tr('اکنون فعال شود؟ لغو برای پیش‌نویس','Activate now? Cancel creates a draft.'))
 await run('convert',{id:r.id,confirm:true,early,activate})}
 return <><Records t="ideas" custom={r=><><p>{r.body_md}</p>{!r.converted_project_id&&<button onClick={()=>convert(r)}>{tr('تبدیل به پروژه','Convert to project')}</button>}</>}/><Export t="ideas" data={rows('ideas')}/></>}
 export function Projects(){const {rows,tr,edit}=useApp()

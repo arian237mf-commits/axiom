@@ -1,4 +1,5 @@
 import {useState,useEffect,useRef} from 'react'
+import {isWidget,Widget,useNative} from './native'
 import {createPortal} from 'react-dom'
 import {createRoot} from 'react-dom/client'
 import '@fontsource-variable/vazirmatn'
@@ -51,17 +52,18 @@ projects:{icon:FlaskConical,page:Projects,tables:["projects","experiments","expe
 journal:{icon:NotebookPen,page:Journal,tables:["journal_entries"]},focus:{icon:TimerIcon,page:Focus,tables:["study_sessions","tasks","ideas"]},
 reviews:{icon:ClipboardCheck,page:Reviews,tables:["periodic_reviews"]},
 recovery:{icon:Sprout,page:Recovery,tables:["interruptions","tasks","recovery_runs","study_sessions"]},dashboard:{icon:LayoutDashboard,page:Dashboard,tables:[]},
-analytics:{icon:ChartNoAxesCombined,page:Analytics,tables:["study_sessions"]},settings:{icon:Settings2,tables:['life_areas'],page:Settings}}
+analytics:{icon:ChartNoAxesCombined,page:Analytics,tables:["study_sessions"]},settings:{icon:Settings2,tables:['life_areas','reminders'],page:Settings}}
 const current=()=>location.hash.slice(2) in routes?location.hash.slice(2):'dashboard'
 function Shell(){
 const [route,setRoute]=useState(current),[state,set]=useState<State>(),[error,fail]=useState(''),[busy,setBusy]=useState(false),[compact,toggle]=useState(false),[tick,refresh]=useState(0),[editor,show]=useState<{t:string,r:Row}>()
 const go=(r:string)=>location.hash='/'+r
 const update=()=>refresh(t=>t+1)
+useNative(update,fail)
 const fa=state?.settings.locale!=='en'
 function report(e:any){fail((fa?'عملیات انجام نشد · ':'Operation failed · ')+(e?.code||'IPC')+' '+(e?.details||''))}
 const locked=useRef(false)
 async function run(op:string,p:Row={},read=false){if(locked.current)return;locked.current=true;setBusy(true);fail('')
-try{const v=await api(op,p,read?undefined:state?.revision);if(!read)update();return v}catch(e:any){if((e?.code==='CONFLICT'||e?.code==='PROJECT_CAP')&&confirm(e.code==='PROJECT_CAP'?(fa?'سقف پروژه پژوهشی رد شود؟':'Override research project cap?'):fa?'تداخل زمانی وجود دارد. ذخیره شود؟':'Scheduling conflict. Save anyway?')){try{const v=await api(op,{...p,override:true},state?.revision);update();return v}catch(err){report(err)}}else report(e)}finally{locked.current=false;setBusy(false)}}
+try{const v=await api(op,p,read?undefined:state?.revision);if(!read)update();return v}catch(e:any){if((e?.code==='CONFLICT'||e?.code==='PROJECT_CAP')&&await confirm(e.code==='PROJECT_CAP'?(fa?'سقف پروژه پژوهشی رد شود؟':'Override research project cap?'):fa?'تداخل زمانی وجود دارد. ذخیره شود؟':'Scheduling conflict. Save anyway?')){try{const v=await api(op,{...p,override:true},state?.revision);update();return v}catch(err){report(err)}}else report(e)}finally{locked.current=false;setBusy(false)}}
 useEffect(()=>{function nav(){setRoute(current());show(undefined);window.scrollTo(0,0)}window.addEventListener('hashchange',nav);return()=>window.removeEventListener('hashchange',nav)},[])
 useEffect(()=>{let active=true;const tables=routes[route].tables;api('state',{route,tables,options:[...new Set(['life_areas',...optionsFor(tables)])]}).then(v=>{if(active)set(stateSchema.parse(v))}).catch(report);return()=>{active=false}},[route,tick])
 useEffect(()=>{document.documentElement.dir=fa?'rtl':'ltr';document.documentElement.lang=fa?'fa':'en';document.documentElement.dataset.theme=state?.settings.theme||'light';document.documentElement.style.fontSize=Math.max(13,Math.min(24,state?.settings.font_size||15))+'px'},[fa,state])
@@ -74,4 +76,4 @@ return <Context.Provider value={{state,fa,route,go,update,run,edit:(t,r={})=>sho
 <div className="content"><header><button aria-label="Menu" onClick={()=>toggle(!compact)}><Menu/></button><Bar busy={busy} routes={Object.keys(routes)}/></header>
 <main><h1>{label(route,fa)}</h1>{state.route===route?<Page key={route}/>:<p role="status">…</p>}</main></div></div>
 {editor&&<Editor table={editor.t} row={editor.r} close={()=>show(undefined)}/>}{alert&&document.querySelector('dialog[open]')?createPortal(alert,document.querySelector('dialog[open]')!):alert}</Context.Provider>}
-createRoot(document.getElementById('root')!).render(<Shell/>)
+createRoot(document.getElementById('root')!).render(isWidget?<Widget/>:<Shell/>)
