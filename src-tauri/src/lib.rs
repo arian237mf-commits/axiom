@@ -59,6 +59,7 @@ impl App{
  "state"=>a.state(p,self.demo)?,
  "list"=>a.page(p)?,
  "health"=>health(&tx)?,
+ "validate_plan"=>{application::plans::validate(&p["doc"],p["publish"]==true)?;json!(true)},
  _=>{
  if let Some(old)=tx.query_row("select result from receipts where request_id=?",[&req],|row|row.get::<_,String>(0)).optional()?{return Ok(serde_json::from_str(&old)?)}
  check(r.expected_revision==Some(rev),"STALE")?;

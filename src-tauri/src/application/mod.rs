@@ -1,4 +1,5 @@
 use super::*;
+pub(crate) mod plans;
 const HIDDEN:&[&str]=&["due_at_ms","completed_at_ms","occurrence_key","start_at_ms","end_at_ms","focus_session_id","converted_project_id","stage","policy_version","deleted_at_ms"];
 impl Service<'_>{
  pub(crate) fn page(&self,p:&V)->R<V>{
@@ -14,6 +15,7 @@ impl Service<'_>{
  for t in list(&p["options"]){let name=s(t);let fields=&CATALOG[name]["fields"];check(fields.is_object(),"TABLE")?;
  let label=["title","front","metric_name","local_date","kind"].into_iter().find(|&x|!fields[x].is_null()).unwrap_or("id");
  result["options"][name]=json!(self.query(&format!("SELECT id,{label} AS title FROM {name} WHERE deleted_at_ms IS NULL ORDER BY updated_at_ms DESC,id LIMIT 500"),&[])?);}
+ if p["route"]=="goals"{result["strategy"]=self.strategy()?;}
  Ok(result)}
  pub(crate) fn save(&self,p:&V)->R<V>{
  let t=s(&p["table"]);let id=&p["id"];check(CATALOG[t]["internal"]==false,"CHANGE_REQUEST_REQUIRED")?;
@@ -21,6 +23,8 @@ impl Service<'_>{
  check(!object.is_empty()&&object.keys().all(|k|!HIDDEN.contains(&k.as_str())&&!CATALOG[t]["fields"][k].is_null()),"FIELD")?;
  let old=if id.is_null(){V::Null}else{self.get(t,id)?};
  let mut event="RecordSaved";
+ if t=="life_areas"&&!id.is_null()&&self.one("SELECT id FROM allocation_rules WHERE area_id=? AND deleted_at_ms IS NULL",std::slice::from_ref(id))?!=V::Null{return Err(err("CHANGE_REQUEST_REQUIRED"))}
+ if t=="metric_observations"{let m=self.get("goal_metrics",&d["metric_id"])?;check(m["type"]!="checkpoint"||d["value"]==0||d["value"]==1,"METRIC")?;}
  // domain validation
  self.put(t,id,d,event)}
  pub(crate) fn mutate(&self,op:&str,p:&V)->R<V>{
@@ -29,6 +33,7 @@ impl Service<'_>{
  let old=self.one("select id from settings where key='user'",&[])?;
  self.put("settings",&old["id"],json!({"key":"user","value_json":p.to_string(),"schema_version":1}),"SettingsChanged")},
  "save"=>self.save(p),
+ "draft"|"publish"|"request_change"|"decide"|"apply"=>self.plan(op,p),
  "trash"|"restore"=>{let t=s(&p["table"]);check(CATALOG[t]["internal"]==false,"CHANGE_REQUEST_REQUIRED")?;
  let x=if op=="trash"{json!(self.now)}else{V::Null};
  self.put(t,&p["id"],json!({"deleted_at_ms":x}),if op=="trash"{"Archived"}else{"Restored"})},

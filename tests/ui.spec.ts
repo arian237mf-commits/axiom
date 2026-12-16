@@ -22,3 +22,10 @@ test('foundation',async({page})=>{
  await expect(page.getByText('ریاضیات').first()).toBeVisible()
  await page.reload();await expect(page.getByText('ریاضیات').first()).toBeVisible()
 })
+test('annual draft',async({page})=>{
+ await boot(page,'goals')
+ await page.getByText('ذخیره پیش‌نویس').click()
+ await page.getByText('پیش‌نمایش',{exact:true}).click()
+ await expect(page.getByText('اعتبارسنجی پیش از انتشار')).toBeVisible()
+ await page.getByText('نقشه زندگی').click();await expect(page.getByText('اکنون',{exact:false})).toBeVisible()
+})

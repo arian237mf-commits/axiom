@@ -10,6 +10,7 @@ name = "harness"
 path = "tests/support/harness.rs"
 required-features = ["harness"]
 [dependencies]
+jsonschema = {version="0.37",default-features=false}
 rusqlite = {version="0.37",features=["bundled","backup","functions"]}
 uuid = {version="1",features=["v4","serde"]}
 chrono = {version="0.4",features=["serde"]}

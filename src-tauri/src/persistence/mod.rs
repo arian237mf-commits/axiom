@@ -45,7 +45,7 @@ impl Service<'_>{
  for(k,v)in obj.iter(){check(k=="deleted_at_ms"||!fields[k].is_null(),"FIELD")?;
  if fields[k]["required"]==true{check(!v.is_null()&&(!v.is_string()||!s(v).trim().is_empty()),"REQUIRED")?;}
  if v.is_null(){continue}
- let kind=s(&fields[k]["kind"]);
+ let kind=if k=="deleted_at_ms"{"int"}else{s(&fields[k]["kind"])};
  if let Some(target)=kind.strip_prefix('@'){self.get(target,v)?;}
  else{match kind{"date"=>{let d=date(v)?;check((1900..=2200).contains(&d.year())&&d.to_string()==s(v),"DATE")?;},"time"=>{time(v)?;},"json"=>{parse(v)?;},"int"|"positive"|"level"|"bp"=>check(v.as_i64().is_some_and(|x|x.unsigned_abs()<10_000_000_000_000),"NUMBER")?,"number"=>check(v.is_number(),"NUMBER")?,"bool"=>check(*v==0||*v==1,"BOOL")?,_=>check(v.is_string()&&s(v).len()<=500_000,"TEXT")?}}
  }

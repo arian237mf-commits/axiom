@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "kind": "axiom.plan",
+  "plan": {
+    "title": "برنامه سال اول",
+    "status": "draft",
+    "start_date": null,
+    "end_date": null
+  },
+  "areas": [
+    {
+      "title": "ریاضیات و کنکور",
+      "key": "math",
+      "allocation_bp": 5500
+    },
+    {
+      "title": "هوش مصنوعی و محاسبات",
+      "key": "ai",
+      "allocation_bp": 2000
+    },
+    {
+      "title": "انگلیسی",
+      "key": "en",
+      "allocation_bp": 1500
+    },
+    {
+      "title": "عربی",
+      "key": "ar",
+      "allocation_bp": 1000
+    }
+  ],
+  "goals": [],
+  "milestones": [],
+  "knowledge_nodes": [
+    {
+      "key": "math0",
+      "area_key": "math",
+      "title": "جبر خطی"
+    },
+    {
+      "key": "math1",
+      "area_key": "math",
+      "title": "حساب چندمتغیره"
+    },
+    {
+      "key": "math2",
+      "area_key": "math",
+      "title": "آنالیز"
+    },
+    {
+      "key": "math3",
+      "area_key": "math",
+      "title": "احتمال و آمار"
+    },
+    {
+      "key": "math4",
+      "area_key": "math",
+      "title": "معادلات"
+    },
+    {
+      "key": "math5",
+      "area_key": "math",
+      "title": "بهینه‌سازی"
+    },
+    {
+      "key": "math6",
+      "area_key": "math",
+      "title": "عددی"
+    },
+    {
+      "key": "math7",
+      "area_key": "math",
+      "title": "گراف"
+    },
+    {
+      "key": "ai0",
+      "area_key": "ai",
+      "title": "Python / NumPy"
+    },
+    {
+      "key": "ai1",
+      "area_key": "ai",
+      "title": "رگرسیون"
+    },
+    {
+      "key": "ai2",
+      "area_key": "ai",
+      "title": "گرادیان"
+    },
+    {
+      "key": "ai3",
+      "area_key": "ai",
+      "title": "یادگیری آماری"
+    },
+    {
+      "key": "ai4",
+      "area_key": "ai",
+      "title": "شبکه عصبی پایه"
+    },
+    {
+      "key": "ai5",
+      "area_key": "ai",
+      "title": "پروژه کوچک"
+    }
+  ],
+  "knowledge_edges": [],
+  "resources": [],
+  "task_templates": [],
+  "capacity_profiles": [],
+  "calendar_events": [],
+  "seasons": []
+}

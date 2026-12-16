@@ -8,7 +8,12 @@ import {Context,label,optionsFor,type Row} from './context'
 import {Settings} from '../features/Settings'
 import {Editor} from '../components/Records'
 import mark from '../assets/mark.svg'
-const routes:Record<string,{icon:typeof Menu,tables:string[],page:React.ComponentType}>={settings:{icon:Settings2,tables:['life_areas'],page:Settings}}
+import {Target} from 'lucide-react'
+import {Goals} from '../features/Plans'
+import {Route} from 'lucide-react'
+import {Roadmap} from '../features/Plans'
+const routes:Record<string,{icon:typeof Menu,tables:string[],page:React.ComponentType}>={goals:{icon:Target,page:Goals,tables:["metric_observations","goal_knowledge_links"]},
+roadmap:{icon:Route,page:Roadmap,tables:["visions"]},settings:{icon:Settings2,tables:['life_areas'],page:Settings}}
 const current=()=>location.hash.slice(2) in routes?location.hash.slice(2):'settings'
 function Shell(){
 const [route,setRoute]=useState(current),[state,set]=useState<State>(),[error,fail]=useState(''),[busy,setBusy]=useState(false),[compact,toggle]=useState(false),[tick,refresh]=useState(0),[editor,show]=useState<{t:string,r:Row}>()

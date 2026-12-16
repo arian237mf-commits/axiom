@@ -1,0 +1,700 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "axiom.plan"
+    },
+    "plan": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        },
+        "start_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "end_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft"
+          ]
+        },
+        "weekly_minutes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "assessment": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 16384
+        },
+        "why": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 16384
+        },
+        "exam_period": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 16384
+        }
+      },
+      "required": [
+        "title",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "areas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "allocation_bp": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "allocation_bp"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 10000
+    },
+    "goals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "area_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "parent_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "due_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "normal",
+              "low",
+              "high",
+              "critical"
+            ]
+          },
+          "weight": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "metrics": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "quantity",
+                    "count",
+                    "checkpoint",
+                    "assessment",
+                    "manual"
+                  ]
+                },
+                "baseline": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "target": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 16384
+                },
+                "weight": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1,
+                  "maximum": 1000000
+                },
+                "evidence_required": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 16384
+                }
+              },
+              "required": [
+                "key",
+                "title",
+                "type"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 10000
+          }
+        },
+        "required": [
+          "key",
+          "area_key",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 10000
+    },
+    "milestones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "goal_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "due_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "weight": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "evidence_required": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
+          }
+        },
+        "required": [
+          "key",
+          "goal_key",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 10000
+    },
+    "knowledge_nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "area_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "course_scope_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "chapter": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 10000
+    },
+    "knowledge_edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "from_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "to_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "edge_type": {
+            "type": "string",
+            "enum": [
+              "prerequisite",
+              "part_of",
+              "related",
+              "application",
+              "generalizes"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "from_key",
+          "to_key",
+          "edge_type"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 10000
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "book",
+              "paper",
+              "course",
+              "link",
+              "file",
+              "video"
+            ]
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "uri": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "doi": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "bookmark": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 10000
+    },
+    "task_templates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "area_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "goal_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "estimated_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "due_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "next_action": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 10000
+    },
+    "capacity_profiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "weekday": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "start": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "end": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "daily_cap_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "reserve_bp": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "key",
+          "weekday",
+          "start",
+          "end"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 10000
+    },
+    "calendar_events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "end_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "start": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "end": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "start_date",
+          "start",
+          "end",
+          "timezone"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 10000
+    },
+    "seasons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "start_date",
+          "end_date"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 10000
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "plan",
+    "areas",
+    "goals",
+    "milestones",
+    "knowledge_nodes",
+    "knowledge_edges",
+    "resources",
+    "task_templates",
+    "capacity_profiles",
+    "calendar_events"
+  ]
+}
