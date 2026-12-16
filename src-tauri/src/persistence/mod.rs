@@ -7,6 +7,7 @@ pub(crate) fn health(db:&Db)->R<V>{
  check(db.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0))?=="ok"&&scalar(db,"SELECT count(*) FROM pragma_foreign_key_check")?==0,"CORRUPT")?;
  Ok(json!({"schema":scalar(db,"PRAGMA user_version")?,"integrity":"ok","revision":revision(db)?}))}
 pub(crate) fn migrate(db:&mut Db,root:&Path)->R<()>{
+ db.create_scalar_function("normalize",1,rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,|ctx|Ok(application::dashboard::normalize(&ctx.get::<String>(0)?)))?;
  db.busy_timeout(std::time::Duration::from_secs(5))?;
  db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL;")?;
  let version=scalar(db,"PRAGMA user_version")? as usize;

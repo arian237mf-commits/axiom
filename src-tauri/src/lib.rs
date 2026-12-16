@@ -8,9 +8,9 @@ use uuid::Uuid;
 mod persistence;
 use persistence::*;
 mod application;
-use application::*;
+
 pub mod engines;
-use engines::*;
+
 #[derive(Debug,serde::Serialize)]
 pub struct Error{pub code:String,message_key:String,pub details:String,retryable:bool}
 type R<T>=Result<T,Error>;
@@ -59,7 +59,7 @@ impl App{
  check(p.to_string().len()<=8_388_608,"LIMIT")?;
  let v=match r.op.as_str(){
  "state"=>a.state(p,self.demo)?,
- "list"=>a.page(p)?,
+ "list"=>a.page(p)?,"search"=>a.search(p)?,"record"=>{let t=s(&p["table"]);check(CATALOG[t]["internal"]==false,"TABLE")?;a.get(t,&p["id"])?},"dashboard"=>a.dashboard(p)?,
  "health"=>health(&tx)?,
  "report"=>a.report(p)?,
  

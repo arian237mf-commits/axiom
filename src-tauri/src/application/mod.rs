@@ -1,6 +1,7 @@
 pub(crate) mod files;
 use super::*;
 mod reports;
+pub(crate) mod dashboard;
 mod research;
 mod execution;
 mod learning;
@@ -17,7 +18,7 @@ impl Service<'_>{
  let total=scalar(self.db,&format!("SELECT count(*) FROM {t} WHERE {filter}"))?;
  Ok(json!({"items":items,"total":total,"next_cursor":(offset+100<total).then_some(offset+100)}))}
  pub(crate) fn state(&self,p:&V,demo:bool)->R<V>{
- let mut result=json!({"today":self.today,"now":self.now,"revision":self.rev,"settings":self.settings,"demo":demo,"data":{},"options":{}});
+ let mut result=json!({"route":p["route"],"today":self.today,"now":self.now,"revision":self.rev,"settings":self.settings,"demo":demo,"data":{},"options":{}});
  for t in list(&p["tables"]){result["data"][s(t)]=self.page(&json!({"table":t,"offset":p["offset"],"trash":p["trash"]}))?;}
  for t in list(&p["options"]){let name=s(t);let fields=&CATALOG[name]["fields"];check(fields.is_object(),"TABLE")?;
  let label=["title","front","metric_name","local_date","kind"].into_iter().find(|&x|!fields[x].is_null()).unwrap_or("id");
@@ -28,6 +29,7 @@ if matches!(s(&p["route"]),"resources"|"focus"){result["files"]=json!(self.query
  if matches!(s(&p["route"]),"knowledge"|"study"|"languages"){result["queue"]=json!(self.queue()?);result["atlas"]=self.atlas()?;}
  
  result["focus"]=self.active()?;
+ if p["route"]=="dashboard"{result["dashboard"]=self.dashboard(p)?;}
  if matches!(s(&p["route"]),"analytics"|"reviews"|"recovery"){result["report"]=self.report(&V::Null)?;}
  Ok(result)}
  pub(crate) fn save(&self,p:&V)->R<V>{

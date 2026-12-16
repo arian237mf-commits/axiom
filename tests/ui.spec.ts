@@ -48,3 +48,26 @@ test('focus and quick capture',async({page})=>{
  await page.getByText('پایان جلسه',{exact:true}).click()
  await expect(page.getByText('شروع تمرکز')).toBeVisible()
 })
+test('empty dashboard and all routes',async({page})=>{
+test.setTimeout(60000)
+const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message))
+await boot(page,'dashboard')
+await expect(page.getByText('ساخت برنامه سالانه')).toBeVisible()
+await page.evaluate(()=>document.fonts.ready)
+await page.screenshot({path:'test-results/dashboard.png'})
+expect(await page.locator('nav a').count()).toBe(17)
+for(const width of [1024,1366]){await page.setViewportSize({width,height:width===1024?720:768})
+for(const link of await page.locator('nav a').all()){
+await link.click();await expect(page.locator('main>h1')).toHaveText((await link.getAttribute('title'))!)
+await expect(page.locator('main section').first()).toBeVisible()
+await expect(page.getByRole('alert')).toHaveCount(0)
+expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy()
+}}
+expect(errors).toEqual([])
+})
+test('keyboard Persian capture and search',async({page})=>{
+await boot(page,'dashboard');await page.locator('main section').first().waitFor()
+await page.keyboard.press('Control+n');await page.getByRole('dialog').getByLabel('عنوان').fill('كتاب ١۲');await page.keyboard.press('Enter')
+await expect(page.getByRole('dialog')).toHaveCount(0);await page.keyboard.press('Control+k');await page.getByRole('dialog').getByLabel('عنوان').fill('کتاب 12')
+await expect(page.getByRole('dialog').getByText('كتاب ١۲',{exact:false})).toBeVisible()
+})

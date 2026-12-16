@@ -1,4 +1,5 @@
 import {useState,useEffect,useRef} from 'react'
+import {createPortal} from 'react-dom'
 import {createRoot} from 'react-dom/client'
 import '@fontsource-variable/vazirmatn'
 import '../styles/main.css'
@@ -36,6 +37,10 @@ import {ClipboardCheck} from 'lucide-react'
 import {Reviews} from '../features/Behavior'
 import {Sprout} from 'lucide-react'
 import {Recovery} from '../features/Behavior'
+import {LayoutDashboard} from 'lucide-react'
+import {Dashboard,Bar,groups} from '../features/Home'
+import {ChartNoAxesCombined} from 'lucide-react'
+import {Analytics} from '../features/Home'
 const routes:Record<string,{icon:typeof Menu,tables:string[],page:React.ComponentType}>={goals:{icon:Target,page:Goals,tables:["metric_observations","goal_knowledge_links"]},
 roadmap:{icon:Route,page:Roadmap,tables:["visions"]},today:{icon:CalendarCheck,page:Today,tables:["tasks","task_dependencies","task_knowledge_links","capacity_profiles","habits","habit_logs","recurrence_rules","recurrence_exceptions"]},
 calendar:{icon:CalendarDays,page:Calendar,tables:["calendar_events","recurrence_rules","recurrence_exceptions"]},knowledge:{icon:Network,page:Knowledge,tables:["knowledge_nodes","knowledge_edges","assessments","mastery_evidence"]},
@@ -45,8 +50,9 @@ resources:{icon:Library,page:Resources,tables:["resources","resource_links"]},id
 projects:{icon:FlaskConical,page:Projects,tables:["projects","experiments","experiment_results"]},
 journal:{icon:NotebookPen,page:Journal,tables:["journal_entries"]},focus:{icon:TimerIcon,page:Focus,tables:["study_sessions","tasks","ideas"]},
 reviews:{icon:ClipboardCheck,page:Reviews,tables:["periodic_reviews"]},
-recovery:{icon:Sprout,page:Recovery,tables:["interruptions","tasks","recovery_runs","study_sessions"]},settings:{icon:Settings2,tables:['life_areas'],page:Settings}}
-const current=()=>location.hash.slice(2) in routes?location.hash.slice(2):'settings'
+recovery:{icon:Sprout,page:Recovery,tables:["interruptions","tasks","recovery_runs","study_sessions"]},dashboard:{icon:LayoutDashboard,page:Dashboard,tables:[]},
+analytics:{icon:ChartNoAxesCombined,page:Analytics,tables:["study_sessions"]},settings:{icon:Settings2,tables:['life_areas'],page:Settings}}
+const current=()=>location.hash.slice(2) in routes?location.hash.slice(2):'dashboard'
 function Shell(){
 const [route,setRoute]=useState(current),[state,set]=useState<State>(),[error,fail]=useState(''),[busy,setBusy]=useState(false),[compact,toggle]=useState(false),[tick,refresh]=useState(0),[editor,show]=useState<{t:string,r:Row}>()
 const go=(r:string)=>location.hash='/'+r
@@ -57,15 +63,15 @@ const locked=useRef(false)
 async function run(op:string,p:Row={},read=false){if(locked.current)return;locked.current=true;setBusy(true);fail('')
 try{const v=await api(op,p,read?undefined:state?.revision);if(!read)update();return v}catch(e:any){if((e?.code==='CONFLICT'||e?.code==='PROJECT_CAP')&&confirm(e.code==='PROJECT_CAP'?(fa?'سقف پروژه پژوهشی رد شود؟':'Override research project cap?'):fa?'تداخل زمانی وجود دارد. ذخیره شود؟':'Scheduling conflict. Save anyway?')){try{const v=await api(op,{...p,override:true},state?.revision);update();return v}catch(err){report(err)}}else report(e)}finally{locked.current=false;setBusy(false)}}
 useEffect(()=>{function nav(){setRoute(current());show(undefined);window.scrollTo(0,0)}window.addEventListener('hashchange',nav);return()=>window.removeEventListener('hashchange',nav)},[])
-useEffect(()=>{let active=true;const tables=routes[route].tables;api('state',{route,tables,options:optionsFor(tables)}).then(v=>{if(active)set(stateSchema.parse(v))}).catch(report);return()=>{active=false}},[route,tick])
+useEffect(()=>{let active=true;const tables=routes[route].tables;api('state',{route,tables,options:[...new Set(['life_areas',...optionsFor(tables)])]}).then(v=>{if(active)set(stateSchema.parse(v))}).catch(report);return()=>{active=false}},[route,tick])
 useEffect(()=>{document.documentElement.dir=fa?'rtl':'ltr';document.documentElement.lang=fa?'fa':'en';document.documentElement.dataset.theme=state?.settings.theme||'light';document.documentElement.style.fontSize=Math.max(13,Math.min(24,state?.settings.font_size||15))+'px'},[fa,state])
 const alert=error&&<div role="alert" className="error">{error}<button onClick={()=>{fail('');update()}}>↻</button></div>
 if(!state)return alert||<p role="status">در حال خواندن اطلاعات…</p>
 const Page=routes[route].page
 return <Context.Provider value={{state,fa,route,go,update,run,edit:(t,r={})=>show({t,r}),notify:fail}}>
 <div className={compact?'layout compact':'layout'}><aside><div className="brand"><img src={mark} width="38"/><b>AXIOM</b></div>
-<nav>{Object.entries(routes).map(([key,{icon:Icon}])=><a key={key} href={'#/'+key} title={label(key,fa)} aria-current={key===route?'page':undefined}><Icon/><span>{label(key,fa)}</span></a>)}</nav></aside>
-<div className="content"><header><button aria-label="Menu" onClick={()=>toggle(!compact)}><Menu/></button><small className="push"><CheckCheck/>{busy?'…':fa?'ذخیره محلی':'Saved locally'}</small><bdi>{state.today}</bdi></header>
-<main><h1>{label(route,fa)}</h1><Page key={route}/></main></div></div>
-{editor&&<Editor table={editor.t} row={editor.r} close={()=>show(undefined)}/>}{alert}</Context.Provider>}
+<nav>{groups.map((group,i)=><div className="navgroup" key={i}><small>{(fa?['اجرا','برنامه‌ریزی','بازبینی','سیستم']:['EXECUTE','PLAN','REVIEW','SYSTEM'])[i]}</small>{group.map(key=>{const Icon=routes[key].icon;return <a key={key} href={'#/'+key} title={label(key,fa)} aria-current={key===route?'page':undefined}><Icon/><span>{label(key,fa)}</span></a>})}</div>)}</nav></aside>
+<div className="content"><header><button aria-label="Menu" onClick={()=>toggle(!compact)}><Menu/></button><Bar busy={busy} routes={Object.keys(routes)}/></header>
+<main><h1>{label(route,fa)}</h1>{state.route===route?<Page key={route}/>:<p role="status">…</p>}</main></div></div>
+{editor&&<Editor table={editor.t} row={editor.r} close={()=>show(undefined)}/>}{alert&&document.querySelector('dialog[open]')?createPortal(alert,document.querySelector('dialog[open]')!):alert}</Context.Provider>}
 createRoot(document.getElementById('root')!).render(<Shell/>)
