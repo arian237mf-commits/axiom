@@ -78,6 +78,14 @@ impl Service<'_> {
             result["atlas"] = self.atlas()?;
         }
 
+        if p["route"] == "languages" {
+            result["tracks"]=json!(self.query("SELECT l.id,l.title,l.active,
+          (SELECT sum(s.duration_seconds) FROM study_sessions s WHERE s.language_id=l.id AND s.deleted_at_ms IS NULL) seconds,
+          (SELECT count(*) FROM language_records r WHERE r.language_id=l.id AND r.deleted_at_ms IS NULL) practice,
+          (SELECT count(*) FROM review_logs r JOIN review_items i ON i.id=r.review_item_id JOIN flashcards f ON f.id=i.flashcard_id WHERE f.language_id=l.id) reviews,
+          (SELECT count(*) FROM assessments a JOIN language_skills s ON s.id=a.language_skill_id WHERE s.language_id=l.id AND a.deleted_at_ms IS NULL) assessed
+          FROM languages l WHERE l.deleted_at_ms IS NULL ORDER BY l.title,l.id",&[])?);
+        }
         result["focus"] = self.active()?;
         if p["route"] == "dashboard" {
             result["dashboard"] = self.dashboard(p)?;
@@ -357,6 +365,9 @@ impl Service<'_> {
                     }
                     let mut event = "";
                     self.validate_execution(t, id, &mut json!({}), &old, &mut event)?;
+                    if matches!(t, "language_records" | "mastery_evidence" | "assessments") {
+                        self.learning(t, id, &mut json!({}), &old, &mut event)?;
+                    }
                     if t == "study_sessions" {
                         self.check_session(n(&old["start_at_ms"]), n(&old["end_at_ms"]), id)?;
                     }

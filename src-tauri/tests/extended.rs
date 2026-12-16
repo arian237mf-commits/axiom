@@ -107,3 +107,71 @@ fn no_coverage_warning_without_confirmed_scope() {
     );
     assert_eq!(warnings(&mut a), json!([]));
 }
+
+#[test]
+fn languages_projects_and_focus_context() {
+    let mut a = Case::default();
+    let l = a.save("languages", json!({"title":"A","code":"aa","active":1}));
+    let b = a.save("languages", json!({"title":"B","code":"bb","active":0}));
+    let skill = a.save(
+        "language_skills",
+        json!({"title":"Reading","language_id":l}),
+    );
+    for lang in [&l, &b] {
+        a.save(
+            "flashcards",
+            json!({"front":"word","back":"meaning","language_id":lang}),
+        );
+        assert_eq!(a.tryit("save",json!({"table":"language_records","data":{"title":"passage","kind":"reading","local_date":"2026-11-01","language_id":lang,"skill_id":skill}})).is_ok(),*lang==l);
+    }
+    let state = a.go("state", json!({"route":"languages"}));
+    assert_eq!(state["queue"].as_array().unwrap().len(), 1);
+    assert_eq!(state["tracks"][0]["practice"], 1);
+    assert_eq!(state["tracks"][1]["practice"], 0);
+    let x = a.save(
+        "projects",
+        json!({"title":"x","project_type":"research","status":"draft"}),
+    );
+    let y = a.save(
+        "projects",
+        json!({"title":"y","project_type":"research","status":"draft"}),
+    );
+    a.save(
+        "project_dependencies",
+        json!({"prerequisite_id":x,"project_id":y}),
+    );
+    assert!(
+        a.tryit(
+            "save",
+            json!({"table":"project_dependencies","data":{"prerequisite_id":y,"project_id":x}})
+        )
+        .is_err()
+    );
+    a.go(
+        "save",
+        json!({"table":"projects","id":x,"data":{"status":"active","next_action":"review"}}),
+    );
+    assert_eq!(
+        a.go("history", json!({"table":"projects","id":x}))
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    let id = a.go(
+        "start",
+        json!({"mode":"free","project_id":x,"language_id":l}),
+    );
+    a.go(
+        "settings",
+        json!({"locale":"en","timezone":"America/New_York"}),
+    );
+    a.now += 20_000;
+    a.go("finish", json!({"id":id}));
+    assert_eq!(a.list("focus_contexts")[0]["project_id"], x);
+    assert_eq!(a.list("study_sessions")[0]["timezone"], "UTC");
+    assert_eq!(
+        a.go("state", json!({"route":"languages"}))["tracks"][0]["seconds"],
+        20
+    );
+}

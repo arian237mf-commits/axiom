@@ -100,6 +100,7 @@ const routes: Record<
     tables: [
       "languages",
       "language_skills",
+      "language_records",
       "flashcards",
       "assessments",
       "review_items",
@@ -110,11 +111,16 @@ const routes: Record<
     page: Resources,
     tables: ["resources", "resource_links"],
   },
-  ideas: { icon: Lightbulb, page: Ideas, tables: ["ideas"] },
+  ideas: { icon: Lightbulb, page: Ideas, tables: ["ideas", "idea_links"] },
   projects: {
     icon: FlaskConical,
     page: Projects,
-    tables: ["projects", "experiments", "experiment_results"],
+    tables: [
+      "projects",
+      "project_dependencies",
+      "experiments",
+      "experiment_results",
+    ],
   },
   journal: { icon: NotebookPen, page: Journal, tables: ["journal_entries"] },
   focus: {
@@ -214,7 +220,13 @@ function Shell() {
     api("state", {
       route,
       tables,
-      options: [...new Set(["life_areas", ...optionsFor(tables)])],
+      options: [
+        ...new Set([
+          "life_areas",
+          ...(route === "focus" ? ["projects", "languages"] : []),
+          ...optionsFor(tables),
+        ]),
+      ],
     })
       .then((v) => {
         if (active) set(stateSchema.parse(v));

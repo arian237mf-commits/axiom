@@ -310,7 +310,7 @@ export function Study() {
   );
 }
 export function Languages() {
-  const { tr, rows, run } = useApp();
+  const { state, tr, rows, run } = useApp();
   const languages = [
     [
       "en",
@@ -343,10 +343,28 @@ export function Languages() {
                 </button>
               </section>
             )}
+            {state.tracks?.map((x: Row) => (
+              <article key={x.id}>
+                <b>
+                  {x.title} ·{" "}
+                  {x.active === 0
+                    ? tr("معوق", "Deferred")
+                    : tr("فعال", "Active")}
+                </b>
+                <p>
+                  {tr("تمرین", "Practice")} {x.practice} ·{" "}
+                  {tr("مرور", "Reviews")} {x.reviews} ·{" "}
+                  {tr("ارزیابی", "Assessments")} {x.assessed || "—"} ·{" "}
+                  {tr("دقیقه", "Minutes")}{" "}
+                  {x.seconds ? Math.floor(x.seconds / 60) : "—"}
+                </p>
+              </article>
+            ))}
             <Records t="languages" />
             <Records t="language_skills" />
           </>
         ),
+        language_records: <Records t="language_records" />,
         flashcards: (
           <>
             <Records t="flashcards" />

@@ -39,6 +39,10 @@ impl Service<'_> {
         )?;
         check(self.review_allowance(self.today)? > 0, "REVIEW_LIMIT")?;
         if !item["flashcard_id"].is_null() {
+            let lang = &self.get("flashcards", &item["flashcard_id"])?["language_id"];
+            if !lang.is_null() {
+                check(self.get("languages", lang)?["active"] != 0, "NOT_DUE")?;
+            }
             check(
                 self.get("flashcards", &item["flashcard_id"])?["active"] != 0,
                 "NOT_DUE",
@@ -81,6 +85,20 @@ impl Service<'_> {
         }
         match t {
             "knowledge_nodes" | "knowledge_edges" => *event = "KnowledgeChanged",
+            "language_records" => {
+                check(date(&r["local_date"])? <= self.today, "FUTURE")?;
+                if !r["skill_id"].is_null() {
+                    check(
+                        self.get("language_skills", &r["skill_id"])?["language_id"]
+                            == r["language_id"],
+                        "LANGUAGE",
+                    )?;
+                }
+                *event = "LanguagePractice";
+            }
+            "language_skills" if !id.is_null() && old["language_id"] != r["language_id"] => {
+                check(self.one("SELECT 1 found FROM language_records WHERE skill_id=?1 UNION ALL SELECT 1 FROM assessments WHERE language_skill_id=?1 LIMIT 1",std::slice::from_ref(id))?.is_null(),"LANGUAGE")?;
+            }
             "resources" => {
                 if !r["uri"].is_null() {
                     plans::valid_uri(&r["uri"])?
@@ -160,7 +178,7 @@ impl Service<'_> {
     pub(crate) fn queue(&self) -> R<Vec<V>> {
         self.query("SELECT r.*,coalesce(f.front,k.title,p.title,r.front) question,coalesce(f.back,k.description_md,p.solution_md,r.back) answer
  FROM review_items r LEFT JOIN flashcards f ON r.flashcard_id=f.id LEFT JOIN knowledge_nodes k ON r.node_id=k.id LEFT JOIN problem_records p ON r.problem_id=p.id
- WHERE r.deleted_at_ms IS NULL AND r.due_date<=? AND r.active IS NOT 0 AND f.deleted_at_ms IS NULL AND f.active IS NOT 0 AND k.deleted_at_ms IS NULL AND p.deleted_at_ms IS NULL
+ WHERE r.deleted_at_ms IS NULL AND r.due_date<=? AND r.active IS NOT 0 AND f.deleted_at_ms IS NULL AND f.active IS NOT 0 AND (f.language_id IS NULL OR EXISTS(SELECT 1 FROM languages l WHERE l.id=f.language_id AND l.active IS NOT 0 AND l.deleted_at_ms IS NULL)) AND k.deleted_at_ms IS NULL AND p.deleted_at_ms IS NULL
  ORDER BY r.due_date,r.priority DESC,r.id LIMIT ?",&[json!(self.today),json!(self.review_allowance(self.today)?)])
     }
     pub(crate) fn path_for(&self, id: &V) -> R<V> {

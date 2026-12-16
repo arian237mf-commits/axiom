@@ -173,6 +173,8 @@ export function Timer() {
             {Object.entries({
               mode: "quick|pomodoro|free|break",
               task_id: "@tasks",
+              project_id: "@projects",
+              language_id: "@languages",
               area_id: "@life_areas",
               node_id: "@knowledge_nodes",
               resource_id: "@resources",

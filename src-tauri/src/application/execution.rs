@@ -19,6 +19,7 @@ impl Service<'_> {
                 "prerequisite_task_id",
                 "dependent_task_id",
             ),
+            ("project_dependencies", "prerequisite_id", "project_id"),
             ("tasks", "id", "parent_task_id"),
             ("visions", "id", "prerequisite"),
             ("knowledge_edges", "from_node_id", "to_node_id"),
@@ -348,7 +349,7 @@ impl Service<'_> {
                 blocked,
             });
         }
-        for r in self.query("SELECT r.*,coalesce(f.front,k.title,pr.title,r.front) title FROM review_items r LEFT JOIN flashcards f ON f.id=r.flashcard_id LEFT JOIN knowledge_nodes k ON k.id=r.node_id LEFT JOIN problem_records pr ON pr.id=r.problem_id WHERE f.deleted_at_ms IS NULL AND f.active IS NOT 0 AND k.deleted_at_ms IS NULL AND pr.deleted_at_ms IS NULL AND r.deleted_at_ms IS NULL AND r.active IS NOT 0 AND r.due_date<=? ORDER BY r.due_date,r.priority DESC,r.id LIMIT 500",&[json!(day)])?{
+        for r in self.query("SELECT r.*,coalesce(f.front,k.title,pr.title,r.front) title FROM review_items r LEFT JOIN flashcards f ON f.id=r.flashcard_id LEFT JOIN knowledge_nodes k ON k.id=r.node_id LEFT JOIN problem_records pr ON pr.id=r.problem_id WHERE f.deleted_at_ms IS NULL AND f.active IS NOT 0 AND (f.language_id IS NULL OR EXISTS(SELECT 1 FROM languages l WHERE l.id=f.language_id AND l.active IS NOT 0 AND l.deleted_at_ms IS NULL)) AND k.deleted_at_ms IS NULL AND pr.deleted_at_ms IS NULL AND r.deleted_at_ms IS NULL AND r.active IS NOT 0 AND r.due_date<=? ORDER BY r.due_date,r.priority DESC,r.id LIMIT 500",&[json!(day)])?{
  if assigned.contains(s(&r["id"])){continue}
  candidates.push(Candidate{id:s(&r["id"]).into(),title:s(&r["title"]).into(),review:true,minutes:None,due:date(&r["due_date"]).ok(),cutoff:None,fixed:false,created:n(&r["created_at_ms"]),factors:[0.5,1.,0.,1.,1.],blocked:None});}
         let weights = if self.settings["weights"].is_array() {

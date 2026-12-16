@@ -82,13 +82,27 @@ impl Service<'_> {
                 _ => return Err(err("MODE")),
             };
             let mut area = p["area_id"].clone();
+            let mut project = p["project_id"].clone();
+            let mut resource = p["resource_id"].clone();
             if !p["task_id"].is_null() {
                 let t = self.get("tasks", &p["task_id"])?;
+                if project.is_null() {
+                    project = t["project_id"].clone();
+                } else {
+                    check(
+                        t["project_id"].is_null() || project == t["project_id"],
+                        "PROJECT",
+                    )?;
+                }
+                if resource.is_null() {
+                    resource = t["resource_id"].clone();
+                }
                 if area.is_null() {
                     area = t["area_id"].clone();
                 }
             }
-            let id=self.put("focus_sessions",&V::Null,json!({"task_id":p["task_id"],"area_id":area,"node_id":p["node_id"],"resource_id":p["resource_id"],"mode":mode,"state":"running","started_at_ms":self.now,"confirmed_seconds":0,"unconfirmed_seconds":0,"heartbeat_at_ms":self.now,"start_request_id":self.req,"limit_seconds":limit}),"FocusStarted")?;
+            let id=self.put("focus_sessions",&V::Null,json!({"task_id":p["task_id"],"area_id":area,"node_id":p["node_id"],"resource_id":resource,"mode":mode,"state":"running","started_at_ms":self.now,"confirmed_seconds":0,"unconfirmed_seconds":0,"heartbeat_at_ms":self.now,"start_request_id":self.req,"limit_seconds":limit}),"FocusStarted")?;
+            self.put("focus_contexts",&V::Null,json!({"session_id":id,"project_id":project,"language_id":p["language_id"],"timezone":self.tz.to_string()}),"FocusContext")?;
             self.segment(&id, "running", 0, p)?;
             return Ok(id);
         }
@@ -144,11 +158,16 @@ impl Service<'_> {
                         check(total > 0, "DURATION")?;
                         let start = n(&row["started_at_ms"]);
                         self.check_session(start, self.now, &V::Null)?;
-                        let dt = self
-                            .tz
-                            .timestamp_millis_opt(start)
-                            .single()
-                            .ok_or(err("DATE"))?;
+                        let context = self.one(
+                            "SELECT timezone,language_id FROM focus_contexts WHERE session_id=?",
+                            std::slice::from_ref(id),
+                        )?;
+                        let tz = if context.is_null() {
+                            self.tz
+                        } else {
+                            zone(&context["timezone"])?
+                        };
+                        let dt = tz.timestamp_millis_opt(start).single().ok_or(err("DATE"))?;
                         let task = if row["task_id"].is_null() {
                             V::Null
                         } else {
@@ -159,7 +178,15 @@ impl Service<'_> {
                             .filter(|x| !x.trim().is_empty())
                             .or(task["title"].as_str())
                             .unwrap_or("Focus");
-                        self.put("study_sessions",&V::Null,json!({"title":title,"goal_id":task["goal_id"],"task_id":row["task_id"],"node_id":row["node_id"],"area_id":row["area_id"],"resource_id":row["resource_id"],"focus_session_id":id,"local_date":dt.date_naive(),"start":dt.format("%H:%M").to_string(),"start_at_ms":start,"end_at_ms":self.now,"duration_seconds":total,"timezone":self.tz.to_string(),"outcome":p["outcome"],"next_action":p["next_action"],"bookmark":p["bookmark"]}),"StudySessionFinished")?;
+                        self.put("study_sessions",&V::Null,json!({"title":title,"goal_id":task["goal_id"],"task_id":row["task_id"],"node_id":row["node_id"],"area_id":row["area_id"],"resource_id":row["resource_id"],"focus_session_id":id,"local_date":dt.date_naive(),"start":dt.format("%H:%M").to_string(),"start_at_ms":start,"end_at_ms":self.now,"duration_seconds":total,"timezone":tz.to_string(),"language_id":context["language_id"],"outcome":p["outcome"],"next_action":p["next_action"],"bookmark":p["bookmark"]}),"StudySessionFinished")?;
+                        if !row["resource_id"].is_null() && !p["bookmark"].is_null() {
+                            self.put(
+                                "resources",
+                                &row["resource_id"],
+                                json!({"bookmark":p["bookmark"]}),
+                                "BookmarkUpdated",
+                            )?;
+                        }
                         if p["complete"] == true {
                             self.task_action(
                                 "complete",

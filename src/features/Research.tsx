@@ -2,6 +2,36 @@ import { useApp, type Row } from "../app/context";
 import { Export, Tabs } from "../components/Tools";
 import { Records } from "../components/Records";
 import { Reading } from "./Learning";
+import { useState } from "react";
+function History({ table, id }: { table: string; id: string }) {
+  const { run, tr, state } = useApp();
+  const [view, show] = useState<Row>();
+  return (
+    <>
+      <button
+        onClick={async () => {
+          if (view?.rev === state.revision) show(undefined);
+          else {
+            const entries = await run("history", { table, id }, true);
+            if (entries) show({ entries, rev: state.revision });
+          }
+        }}
+      >
+        {tr("تاریخچه", "History")}
+      </button>
+      {view?.rev === state.revision && (
+        <ol>
+          {view?.entries.map((e: Row) => (
+            <li key={e.revision_after}>
+              <time>{new Date(e.at_ms).toLocaleString()}</time> · {e.action}
+              <pre dir="ltr">{e.diff_json}</pre>
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  );
+}
 export function Ideas() {
   const { state, tr, rows, run } = useApp();
   async function convert(r: Row) {
@@ -37,6 +67,7 @@ export function Ideas() {
         custom={(r) => (
           <>
             <p>{r.body_md}</p>
+            <History table="ideas" id={r.id} />
             {!r.converted_project_id && (
               <button onClick={() => convert(r)}>
                 {tr("تبدیل به پروژه", "Convert to project")}
@@ -45,6 +76,7 @@ export function Ideas() {
           </>
         )}
       />
+      <Records t="idea_links" />
       <Export t="ideas" data={rows("ideas")} />
     </>
   );
@@ -65,6 +97,7 @@ export function Projects() {
               t="projects"
               custom={(r) => (
                 <>
+                  <History table="projects" id={r.id} />
                   <p>
                     {r.next_action ||
                       tr("نیاز به تعیین اقدام بعدی", "Needs decomposition")}
@@ -77,6 +110,7 @@ export function Projects() {
                 </>
               )}
             />
+            <Records t="project_dependencies" />
             <Export t="projects" data={rows("projects")} />
           </>
         ),
