@@ -1,0 +1,38 @@
+{
+  "SYNC-01": [
+    "DEFECTIVE",
+    "receipt_binds_payload",
+    "Failure reproduced at baseline",
+    "Receipt not tied to command or body"
+  ],
+  "STUDY-01": [
+    "DEFECTIVE",
+    "coverage_includes_offscreen_topics",
+    "Failure reproduced at baseline",
+    "Only rendered topics counted"
+  ],
+  "DAY-05": [
+    "DEFECTIVE",
+    "inherited_deadline_and_cancelled_state",
+    "Failure reproduced at baseline",
+    "Generated tasks lose timed deadline"
+  ],
+  "ENG-07": [
+    "DEFECTIVE",
+    "invalid_distribution_is_unknown",
+    "Failure reproduced at baseline",
+    "Negative durations and targets accepted by drift helper"
+  ],
+  "ENG-09": [
+    "DEFECTIVE",
+    "invalid_duration_and_overstatement",
+    "Failure reproduced at baseline",
+    "Time correction exceeds session span"
+  ],
+  "AT-04": [
+    "DEFECTIVE",
+    "metrics_are_not_goal_keys",
+    "Failure reproduced at baseline",
+    "Draft can reference metric as goal"
+  ]
+}

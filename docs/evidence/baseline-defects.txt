@@ -1,0 +1,61 @@
+   Compiling axiom v1.0.0 (<repo>/src-tauri)
+    Finished `test` profile [unoptimized] target(s) in 1.36s
+     Running tests/regression.rs (<target>/debug/build/axiom/e646c1003e7a4367/out/regression-e646c1003e7a4367)
+
+running 6 tests
+test inherited_deadline_and_cancelled_state ... FAILED
+test invalid_distribution_is_unknown ... FAILED
+test coverage_includes_offscreen_topics ... FAILED
+test invalid_duration_and_overstatement ... FAILED
+test receipt_binds_payload ... FAILED
+test metrics_are_not_goal_keys ... FAILED
+
+failures:
+
+---- inherited_deadline_and_cancelled_state stdout ----
+
+thread 'inherited_deadline_and_cancelled_state' (50302) panicked at tests/regression.rs:41:2:
+assertion failed: row["due_at_ms"].is_number()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- invalid_distribution_is_unknown stdout ----
+
+thread 'invalid_distribution_is_unknown' (50303) panicked at tests/regression.rs:57:2:
+assertion `left == right` failed
+  left: Some(0.6000000000000001)
+ right: None
+
+---- coverage_includes_offscreen_topics stdout ----
+
+thread 'coverage_includes_offscreen_topics' (50301) panicked at tests/regression.rs:22:2:
+assertion `left == right` failed
+  left: Array [Number(500), Number(10), Number(0), Number(0)]
+ right: Array [Number(510), Number(10), Number(0), Number(0)]
+
+---- invalid_duration_and_overstatement stdout ----
+
+thread 'invalid_duration_and_overstatement' (50304) panicked at tests/regression.rs:52:2:
+assertion failed: c.tryit("correct", json!({"id":id,"seconds":20000})).is_err()
+
+---- receipt_binds_payload stdout ----
+
+thread 'receipt_binds_payload' (50306) panicked at tests/regression.rs:14:2:
+assertion failed: c.app.run(req("second")).is_err()
+
+---- metrics_are_not_goal_keys stdout ----
+
+thread 'metrics_are_not_goal_keys' (50305) panicked at tests/regression.rs:31:2:
+assertion failed: c.tryit("draft", json!({"doc":doc})).is_err()
+
+
+failures:
+    coverage_includes_offscreen_topics
+    inherited_deadline_and_cancelled_state
+    invalid_distribution_is_unknown
+    invalid_duration_and_overstatement
+    metrics_are_not_goal_keys
+    receipt_binds_payload
+
+test result: FAILED. 0 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+error: test failed, to rerun pass `--test regression`
