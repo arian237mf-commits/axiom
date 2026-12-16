@@ -1,0 +1,41 @@
+import {useState,useEffect} from 'react'
+import {Field,useApp,type Row} from '../app/context'
+import {Tabs,Import,Export} from '../components/Tools'
+import {Records} from '../components/Records'
+import {download} from '../components/Files'
+import {parseIcs,writeIcs} from '../contracts/ics'
+export const shift=(d:string,n:number)=>new Date(Date.parse(d+'T12:00Z')+n*86400000).toISOString().slice(0,10)
+export function Blocks({p}:{p:Row}){const {tr,l,prefs}=useApp()
+ const clock=(m:number)=>new Date(m*60000).toLocaleTimeString([],{timeZone:prefs.timezone||'UTC',hour:'2-digit',minute:'2-digit'})
+return <><strong>{p.total} / {p.capacity} {tr('دقیقه','min')}</strong>
+{p.blocks.map((b:Row,i:number)=><article key={b.id}><div className="line"><span className="badge">{i<3?i+1:'·'}</span><b>{b.title}</b><bdi className="push">{clock(b.start)} – {clock(b.end)}</bdi> {b.uncertain?'≈':''}{b.estimate}′</div>
+<details><summary>{tr('دلیل پیشنهاد','Why this action')}</summary>{tr('اولویت · فوریت · فاصله از سهم · آمادگی · تداوم','Priority · urgency · allocation gap · readiness · continuity')}<p dir="ltr">{b.factors.map((n:number)=>n.toFixed(2)).join(' · ')} → {b.score.toFixed(2)}</p></details></article>)}
+{p.conflicts.length>0&&<p className="danger">{tr('تعارض موعد','Deadline conflict')} · {p.conflicts.join(' / ')}</p>}{p.unscheduled.map(([title,k]:string[],i:number)=><p key={i}>{title} · {l(k)}</p>)}</>}
+export function Planner({recover=false}:{recover?:boolean}){const {state,run,tr}=useApp()
+const [cfg,set]=useState<Row>({date:state.today,mode:recover?'minimum':'standard'}),[p,show]=useState<Row>()
+return <section><h2>{tr('برنامه پیشنهادی','Plan suggestion')}</h2><div className="form">{Object.entries({date:'date',mode:'standard|minimum|deep|rest',start:'time',end:'time',reserve:'int',cap:'int'}).map(([k,kind])=><Field key={k} name={k} kind={kind} value={cfg[k]} onChange={v=>{set({...cfg,[k]:v});show(undefined)}}/>)}</div><p>{tr('یک بازه تعیین کنید یا از ظرفیت هفتگی استفاده کنید.','Enter a window or use your weekday capacity.')}</p>
+<button onClick={async()=>show(await run('proposal',cfg,true))}>{tr('پیشنهاد','Generate proposal')}</button>
+{p&&<><Blocks p={p}/><button className="primary" onClick={async()=>{if(await run(recover?'recover':'accept',{proposal:p,input:cfg}))show(undefined)}}>{tr('تأیید برنامه','Accept plan')}</button></>}</section>}
+export function TaskList(){const {tr,state,run,edit,l,rows}=useApp();const [view,select]=useState('all'),[area,choose]=useState('')
+return <><section><div className="line">{['all','inbox','today','upcoming','backlog','done'].map(k=><button key={k} className={view===k?'chosen':''} onClick={()=>select(k)}>{l(k)}</button>)}<select aria-label={l('areas')} value={area} onChange={e=>choose(e.target.value)}><option value="">{l('areas')}</option>{state.options.life_areas?.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select></div></section>
+<Records t="tasks" filter={r=>(!area||r.area_id===area)&&(view==='all'||(view==='today'?r.due_date===state.today:view==='upcoming'?r.due_date>state.today:view==='backlog'?!r.due_date&&r.status==='todo':r.status===view))} custom={r=><>
+{r.due_date&&r.due_date<state.today&&!['done','cancelled'].includes(r.status)&&<small className="danger">{tr('سررسید گذشته','Overdue')}</small>}
+<p>{r.next_action} {r.estimated_minutes&&r.estimated_minutes+'′'}</p>
+<div className="line">{r.status!=='done'&&<button onClick={()=>run('complete',{id:r.id,confirm:true})}>✓ {tr('انجام شد','Complete')}</button>}
+{r.status==='done'&&<button onClick={()=>run('save',{table:'tasks',id:r.id,data:{status:'todo'}})}>{tr('بازگشایی','Reopen')}</button>}
+<button onClick={()=>edit('tasks',{parent_task_id:r.id,status:'todo',area_id:r.area_id})}>+ {tr('زیرکار','Subtask')}</button>
+{r.estimated_minutes>1&&<button onClick={()=>{const title=prompt(l('title'));const minutes=Number(prompt(l('estimated_minutes')));if(title&&minutes)void run('split',{id:r.id,title,minutes})}}>{l('split')}</button>}
+<button onClick={()=>run('save',{table:'tasks',id:r.id,data:{snoozed_until:shift(state.today,1)}})}>{tr('تا فردا','Until tomorrow')}</button></div></>}/><Export t="tasks" data={rows('tasks')}/></>}
+export function Rules(){const {run,state,tr}=useApp();return <><Records t="recurrence_rules" custom={r=>r.task_id&&<button onClick={()=>run('occurrence',{id:r.id,date:state.today})}>{tr('ایجاد رخداد امروز','Create today’s occurrence')}</button>}/><Records t="recurrence_exceptions"/></>}
+export function Today(){const {state}=useApp();return <Tabs tabs={{tasks:<TaskList/>,proposal:<>{state.day&&<section><Blocks p={JSON.parse(state.day.proposal_json)}/></section>}<Planner/></>,capacity_profiles:null,task_dependencies:null,task_knowledge_links:null,habits:<><Records t="habits"/><Records t="habit_logs"/></>,recurrence_rules:<Rules/>}}/>}
+export function Calendar(){const {state,tr,fmt,run,l,edit,prefs}=useApp();const [from,set]=useState(state.today),[span,view]=useState(7),[events,show]=useState<Row[]>([])
+const zone=prefs.timezone||'UTC'
+useEffect(()=>{if(from)void run('calendar',{from,to:shift(from,span-1)},true).then(x=>show(x||[]))},[from,span,state.revision])
+const local=(x:number)=>new Intl.DateTimeFormat('sv-SE',{timeZone:zone}).format(x)
+const clock=(x:number)=>new Date(x).toLocaleTimeString([],{timeZone:zone,hour:'2-digit',minute:'2-digit'})
+return <Tabs tabs={{calendar:<section><div className="line">{[1,7,31,90].map((n,i)=><button key={n} className={span===n?'chosen':''} onClick={()=>view(n)}>{tr(['روز','هفته','ماه','فهرست'][i],['Day','Week','Month','Agenda'][i])}</button>)}<input type="date" aria-label={l('date')} value={from} onChange={e=>{if(e.target.value)set(e.target.value)}}/><button className="primary push" onClick={()=>edit('calendar_events',{start_date:from,timezone:zone})}>+ {l('calendar_events')}</button></div>
+<div className={span===31?'month':''}>{Array.from({length:span},(_,i)=>shift(from,i)).map(d=>{const entries=events.filter(e=>local(e.start_at_ms)<=d&&local(e.end_at_ms-1)>=d)
+ if(span===90&&!entries.length)return null
+ return <article key={d} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const r=events[Number(e.dataTransfer.getData('text/plain'))];if(!r)return;if(r.rule_id)edit('recurrence_exceptions',{rule_id:r.rule_id,occurrence_date:r.anchor,exception_type:'move',replacement_date:d});else edit('calendar_events',{...r,start_date:d,end_date:r.end_date?shift(d,(Date.parse(r.end_date)-Date.parse(r.start_date))/86400000):null})}}>
+<small>{fmt(d)}</small>{entries.map(r=><button draggable key={r.id+r.occurrence_key} onDragStart={e=>e.dataTransfer.setData('text/plain',String(events.indexOf(r)))} onClick={()=>r.rule_id?edit('recurrence_exceptions',{rule_id:r.rule_id,occurrence_date:r.anchor,exception_type:'move',replacement_date:d}):edit('calendar_events',r)}>{r.title} · {r.all_day?l('all_day'):clock(r.start_at_ms)+' – '+clock(r.end_at_ms)} {r.kind==='exam'&&Math.round((Date.parse(d)-Date.parse(state.today))/86400000)+'d'}</button>)}</article>})}</div>
+<Import accept=".ics" convert={s=>parseIcs(s,zone)}/><button onClick={()=>download('calendar.ics',writeIcs(events))}>ICS ↓</button><Export t="calendar" data={events}/></section>,calendar_events:null,recurrence_rules:<Rules/>}}/>}

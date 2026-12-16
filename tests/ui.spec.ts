@@ -29,3 +29,11 @@ test('annual draft',async({page})=>{
  await expect(page.getByText('اعتبارسنجی پیش از انتشار')).toBeVisible()
  await page.getByText('نقشه زندگی').click();await expect(page.getByText('اکنون',{exact:false})).toBeVisible()
 })
+test('task to persisted completion',async({page})=>{
+ await boot(page,'today')
+ await page.getByText('افزودن',{exact:true}).first().click()
+ await page.getByLabel('عنوان *').fill('حد و پیوستگی')
+ await page.getByRole('dialog').getByText('ذخیره',{exact:true}).click()
+ await page.getByText('✓ انجام شد').click();await page.getByText('بازگشایی').waitFor()
+ await page.reload();await expect(page.getByText('بازگشایی')).toBeVisible()
+})

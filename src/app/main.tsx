@@ -12,8 +12,13 @@ import {Target} from 'lucide-react'
 import {Goals} from '../features/Plans'
 import {Route} from 'lucide-react'
 import {Roadmap} from '../features/Plans'
+import {CalendarCheck} from 'lucide-react'
+import {Today} from '../features/Execution'
+import {CalendarDays} from 'lucide-react'
+import {Calendar} from '../features/Execution'
 const routes:Record<string,{icon:typeof Menu,tables:string[],page:React.ComponentType}>={goals:{icon:Target,page:Goals,tables:["metric_observations","goal_knowledge_links"]},
-roadmap:{icon:Route,page:Roadmap,tables:["visions"]},settings:{icon:Settings2,tables:['life_areas'],page:Settings}}
+roadmap:{icon:Route,page:Roadmap,tables:["visions"]},today:{icon:CalendarCheck,page:Today,tables:["tasks","task_dependencies","task_knowledge_links","capacity_profiles","habits","habit_logs","recurrence_rules","recurrence_exceptions"]},
+calendar:{icon:CalendarDays,page:Calendar,tables:["calendar_events","recurrence_rules","recurrence_exceptions"]},settings:{icon:Settings2,tables:['life_areas'],page:Settings}}
 const current=()=>location.hash.slice(2) in routes?location.hash.slice(2):'settings'
 function Shell(){
 const [route,setRoute]=useState(current),[state,set]=useState<State>(),[error,fail]=useState(''),[busy,setBusy]=useState(false),[compact,toggle]=useState(false),[tick,refresh]=useState(0),[editor,show]=useState<{t:string,r:Row}>()
@@ -23,7 +28,7 @@ const fa=state?.settings.locale!=='en'
 function report(e:any){fail((fa?'عملیات انجام نشد · ':'Operation failed · ')+(e?.code||'IPC')+' '+(e?.details||''))}
 const locked=useRef(false)
 async function run(op:string,p:Row={},read=false){if(locked.current)return;locked.current=true;setBusy(true);fail('')
-try{const v=await api(op,p,read?undefined:state?.revision);if(!read)update();return v}catch(e){report(e)}finally{locked.current=false;setBusy(false)}}
+try{const v=await api(op,p,read?undefined:state?.revision);if(!read)update();return v}catch(e:any){if(e?.code==='CONFLICT'&&confirm(fa?'تداخل زمانی وجود دارد. ذخیره شود؟':'Scheduling conflict. Save anyway?')){try{const v=await api(op,{...p,override:true},state?.revision);update();return v}catch(err){report(err)}}else report(e)}finally{locked.current=false;setBusy(false)}}
 useEffect(()=>{function nav(){setRoute(current());show(undefined);window.scrollTo(0,0)}window.addEventListener('hashchange',nav);return()=>window.removeEventListener('hashchange',nav)},[])
 useEffect(()=>{let active=true;const tables=routes[route].tables;api('state',{route,tables,options:optionsFor(tables)}).then(v=>{if(active)set(stateSchema.parse(v))}).catch(report);return()=>{active=false}},[route,tick])
 useEffect(()=>{document.documentElement.dir=fa?'rtl':'ltr';document.documentElement.lang=fa?'fa':'en';document.documentElement.dataset.theme=state?.settings.theme||'light';document.documentElement.style.fontSize=Math.max(13,Math.min(24,state?.settings.font_size||15))+'px'},[fa,state])

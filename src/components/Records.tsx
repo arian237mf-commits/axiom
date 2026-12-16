@@ -8,7 +8,7 @@ const fields=Object.entries(catalog[t].fields).filter(([k])=>!internal.includes(
 const [d,set]=useState<Row>(()=>Object.fromEntries(fields.map(([k,f])=>[k,row[k]??(k==='timezone'?prefs.timezone||'UTC':f.kind==='date'&&f.required?state.today:f.kind==='bool'?+['active','hard','fixed','independent'].includes(k):f.required&&f.kind.includes('|')?f.kind.split('|')[0]:null)])))
 return <Modal title={l(t)} close={close}><form className="form" onSubmit={async e=>{e.preventDefault();if(await run('save',{table:t,id:row.id,data:d}))close()}}>
 {fields.map(([k,f])=><Field key={k} name={k} {...f} value={d[k]} onChange={v=>set({...d,[k]:v})}/>)}
-<footer><button className="primary">{tr('ذخیره','Save')}</button></footer></form></Modal>}
+<footer><div id="dialog-error"/><button className="primary">{tr('ذخیره','Save')}</button></footer></form></Modal>}
 export function Records({t,custom,filter,readonly=false}:{t:string,custom?:(r:Row)=>React.ReactNode,filter?:(r:Row)=>boolean,readonly?:boolean}){
 const {l,tr,rows,edit,run,fmt,state}=useApp()
 const [q,set]=useState('')

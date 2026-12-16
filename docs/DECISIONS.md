@@ -8,3 +8,6 @@ The selected host is Linux. Build the portable library and UI here. Keep Windows
 
 ## 004 • Annual strategy
 One personal series, multiple immutable versions. The draft remains editable in parallel with the published projection. A change request carries the entire schema-whitelisted candidate and expected base. Reverting clones history to a draft and follows the same approval path. The end date is inclusive, one calendar year after the start minus one day (clamp leap day to month end before subtracting). Stable import keys map to UUIDs. Operational seeds are added once on first publication of that key. Plan JSON is canonical in the snapshot and projections support FK navigation. The active pointer determines status without editing history.
+
+## 005 • Execution
+Daily proposals use UTC minute windows derived from selected-zone wall time. Subtract the union of fixed blocks and elapsed minutes, reserve after subtraction, then cap. Clock gaps produce DST_GAP, ambiguous times select earlier UTC. Monthly recurrences skip missing days unless last_day is set. Occurrence keys retain original anchors when moved. Generate recurring tasks explicitly on demand to avoid automatic debt. Weekdays use Sunday 0 to Saturday 6. Recheck the complete proposal in the acceptance transaction.

@@ -59,6 +59,7 @@ impl App{
  "state"=>a.state(p,self.demo)?,
  "list"=>a.page(p)?,
  "health"=>health(&tx)?,
+ "proposal"=>json!(a.proposal(p)?),"calendar"=>json!(a.calendar(date(&p["from"])?,date(&p["to"])?)?),
  "validate_plan"=>{application::plans::validate(&p["doc"],p["publish"]==true)?;json!(true)},
  _=>{
  if let Some(old)=tx.query_row("select result from receipts where request_id=?",[&req],|row|row.get::<_,String>(0)).optional()?{return Ok(serde_json::from_str(&old)?)}

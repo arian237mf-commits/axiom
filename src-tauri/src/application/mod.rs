@@ -1,4 +1,5 @@
 use super::*;
+mod execution;
 pub(crate) mod plans;
 const HIDDEN:&[&str]=&["due_at_ms","completed_at_ms","occurrence_key","start_at_ms","end_at_ms","focus_session_id","converted_project_id","stage","policy_version","deleted_at_ms"];
 impl Service<'_>{
@@ -16,6 +17,7 @@ impl Service<'_>{
  let label=["title","front","metric_name","local_date","kind"].into_iter().find(|&x|!fields[x].is_null()).unwrap_or("id");
  result["options"][name]=json!(self.query(&format!("SELECT id,{label} AS title FROM {name} WHERE deleted_at_ms IS NULL ORDER BY updated_at_ms DESC,id LIMIT 500"),&[])?);}
  if p["route"]=="goals"{result["strategy"]=self.strategy()?;}
+ if p["route"]=="today"{result["day"]=self.one("SELECT * FROM daily_plans WHERE local_date=? ORDER BY revision_no DESC LIMIT 1",&[json!(self.today)])?;}
  Ok(result)}
  pub(crate) fn save(&self,p:&V)->R<V>{
  let t=s(&p["table"]);let id=&p["id"];check(CATALOG[t]["internal"]==false,"CHANGE_REQUEST_REQUIRED")?;
@@ -25,6 +27,7 @@ impl Service<'_>{
  let mut event="RecordSaved";
  if t=="life_areas"&&!id.is_null()&&self.one("SELECT id FROM allocation_rules WHERE area_id=? AND deleted_at_ms IS NULL",std::slice::from_ref(id))?!=V::Null{return Err(err("CHANGE_REQUEST_REQUIRED"))}
  if t=="metric_observations"{let m=self.get("goal_metrics",&d["metric_id"])?;check(m["type"]!="checkpoint"||d["value"]==0||d["value"]==1,"METRIC")?;}
+ self.validate_execution(t,id,&mut d,&old,&mut event)?;if event=="CalendarConflictOverride"&&p["override"]!=true{return Err(err("CONFLICT"))}
  // domain validation
  self.put(t,id,d,event)}
  pub(crate) fn mutate(&self,op:&str,p:&V)->R<V>{
@@ -33,6 +36,15 @@ impl Service<'_>{
  let old=self.one("select id from settings where key='user'",&[])?;
  self.put("settings",&old["id"],json!({"key":"user","value_json":p.to_string(),"schema_version":1}),"SettingsChanged")},
  "save"=>self.save(p),
+ "bulk"=>{let entries=list(&p["entries"]);check(!entries.is_empty()&&entries.len()<=10000,"LIMIT")?;
+ let mut ids=json!({});let mut count=0;
+ for item in entries{let mut data=item["data"].clone();let t=s(&item["table"]);check(matches!(t,"calendar_events"|"recurrence_rules"|"resources"|"flashcards"|"knowledge_nodes"|"knowledge_edges"|"languages"|"language_skills"|"visions"|"tasks"),"TABLE")?;
+ if t=="calendar_events"&&!data["external_uid"].is_null()&&self.one("SELECT id FROM calendar_events WHERE external_uid=? AND deleted_at_ms IS NULL",&[data["external_uid"].clone()])?.is_object(){continue}
+ for (f,v)in data.as_object_mut().ok_or(err("FIELDS"))?{if s(&CATALOG[t]["fields"][f]["kind"]).starts_with('@')&&s(v).starts_with('$'){*v=ids[s(v)].clone();check(!v.is_null(),"REFERENCE")?;}}
+ let id=self.save(&json!({"table":t,"data":data,"override":p["override"]}))?;
+ if item["key"].is_string(){ids[s(&item["key"])]=id;}count+=1;}
+ Ok(json!({"count":count}))},
+ "complete"|"split"=>self.task_action(op,p),"accept"=>self.accept(p),"occurrence"=>self.materialize(p),
  "draft"|"publish"|"request_change"|"decide"|"apply"=>self.plan(op,p),
  "trash"|"restore"=>{let t=s(&p["table"]);check(CATALOG[t]["internal"]==false,"CHANGE_REQUEST_REQUIRED")?;
  let x=if op=="trash"{json!(self.now)}else{V::Null};
