@@ -1,0 +1,2 @@
+# AXIOM
+Read docs/SPEC.md in full. It defines V1 and gates. Track each ID in docs/IMPLEMENTATION_STATUS.md and actual runs in docs/TEST_REPORT.md. Record engineering choices in docs/DECISIONS.md. Verify milestones in order. Never seed production progress. Keep all writes validated, revision-checked, transactional and auditable. Never send personal data externally. Never reset or silently repair data. Keep Persian RTL and English usable offline. No native release claims until the Windows matrix and section 17 pass.
