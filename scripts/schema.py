@@ -94,3 +94,26 @@ Path('src-tauri/migrations/001_base.sql').write_text('\n'.join(sql)+'CREATE TABL
 Path('src-tauri/migrations/002_indexes.sql').write_text('\n'.join(f'CREATE INDEX idx_{i} ON {v};' for i,v in enumerate(indexes)))
 Path('src/contracts/catalog.json').write_text(json.dumps(catalog,indent=2))
 
+# Additive upgrade. Earlier SQL and its checksums must remain byte-identical.
+sql=[]
+table('project_dependencies','prerequisite_id!:@projects project_id!:@projects reason', 'CHECK(prerequisite_id<>project_id)',unique='prerequisite_id,project_id')
+table('idea_links','idea_id!:@ideas related_id!:@ideas reason', 'CHECK(idea_id<>related_id)',unique='idea_id,related_id')
+table('language_records','language_id!:@languages skill_id:@language_skills kind!:grammar|reading|writing|listening|speaking|vocabulary local_date! title! outcome:long resource_id:@resources')
+private('plan_archives','version_id!:@plan_versions reason!',unique='version_id')
+private('review_policies','days!:json',unique='days')
+private('focus_contexts','session_id!:@focus_sessions project_id:@projects language_id:@languages timezone!',unique='session_id')
+table('allocation_exceptions','title! start_date! end_date! reason! shares_json!:json')
+sql += ['CREATE TABLE receipt_digests(request_id TEXT PRIMARY KEY REFERENCES receipts(request_id), digest TEXT NOT NULL) STRICT;',
+ 'CREATE INDEX weekly_revisions ON daily_plans(local_date,revision_no DESC);',
+ 'CREATE INDEX review_by_day ON review_logs(local_date,review_item_id);',
+ 'CREATE INDEX experiment_outcomes ON experiment_results(experiment_id,observed_date);',
+ 'CREATE INDEX linked_experiments ON experiments(project_id);',
+ 'CREATE INDEX previous_events ON audit_log(entity_id,at_ms);',
+ 'CREATE INDEX calendar_rules ON recurrence_rules(event_id) WHERE deleted_at_ms IS NULL;',
+ 'CREATE INDEX study_area_day ON study_sessions(area_id,local_date) WHERE deleted_at_ms IS NULL;',
+ 'CREATE INDEX study_by_language ON study_sessions(language_id,local_date);',
+ 'CREATE INDEX prerequisite_state ON task_dependencies(dependent_task_id) WHERE deleted_at_ms IS NULL;',
+ 'CREATE INDEX session_calendar ON study_sessions(local_date,duration_seconds) WHERE deleted_at_ms IS NULL;',
+ 'CREATE INDEX task_node_state ON task_knowledge_links(task_id) WHERE deleted_at_ms IS NULL;']
+Path('src-tauri/migrations/004_integrity.sql').write_text('\n'.join(sql)+'\n')
+Path('src/contracts/catalog.json').write_text(json.dumps(catalog,indent=2)+'\n')

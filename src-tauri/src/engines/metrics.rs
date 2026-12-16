@@ -1,7 +1,10 @@
 use super::*;
 use std::collections::BTreeMap;
 pub fn drift(planned: &[i64], actual: &[i64]) -> Option<f64> {
-    let total: i64 = actual.iter().sum();
+    if planned.iter().any(|v| !(0..=10000).contains(v)) || actual.iter().any(|v| *v < 0) {
+        return None;
+    }
+    let total = actual.iter().try_fold(0i64, |a, b| a.checked_add(*b))?;
     if total == 0 || planned.iter().sum::<i64>() != 10000 || planned.len() != actual.len() {
         return None;
     }

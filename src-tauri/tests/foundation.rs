@@ -5,7 +5,7 @@ use serde_json::json;
 #[test]
 fn empty_isolated_restart() {
     let mut a = Case::default();
-    assert_eq!(a.go("health", json!({}))["schema"], 3);
+    assert_eq!(a.go("health", json!({}))["schema"], 4);
     assert_eq!(a.list("tasks"), json!([]));
     let mut demo = App::open(a.root.path(), true).unwrap();
     assert_eq!(
@@ -69,10 +69,26 @@ fn upgrade_then_corrupt_checksum() {
     for i in 0..12 {
         db.execute_batch(&format!("DROP INDEX idx_{i}")).unwrap();
     }
+    // Reconstruct the same v1 fixture after adding migration 004.
+    for statement in include_str!("../migrations/004_integrity.sql")
+        .split(';')
+        .rev()
+    {
+        let tokens = statement.split_whitespace().collect::<Vec<_>>();
+        let name = match tokens.as_slice() {
+            ["CREATE", "UNIQUE", "INDEX", n, ..] | ["CREATE", "INDEX", n, ..] => {
+                format!("INDEX {n}")
+            }
+            ["CREATE", "TABLE", n, ..] => format!("TABLE {}", n.split('(').next().unwrap()),
+            [] => continue,
+            _ => panic!("unknown migration element"),
+        };
+        db.execute_batch(&format!("DROP {name}")).unwrap();
+    }
     db.execute_batch("delete from migrations where version>=2;pragma user_version=1")
         .unwrap();
     a.restart();
-    assert_eq!(a.go("health", json!({}))["schema"], 3);
+    assert_eq!(a.go("health", json!({}))["schema"], 4);
     assert!(
         a.root
             .path()

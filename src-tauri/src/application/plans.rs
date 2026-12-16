@@ -28,7 +28,12 @@ pub(crate) fn validate(doc: &V, publish: bool) -> R<()> {
     for (k, _) in TABLES.into_iter().chain([("seasons", "")]) {
         for (i, r) in list(&doc[k]).iter().enumerate() {
             for item in std::iter::once(r).chain(list(&r["metrics"])) {
-                if keys.insert(s(&item["key"]), k).is_some() {
+                let kind = if std::ptr::eq(item, r) {
+                    k
+                } else {
+                    "goal_metrics"
+                };
+                if keys.insert(s(&item["key"]), kind).is_some() {
                     return Err(detail("DUPLICATE", format!("$.{k}[{i}].key")));
                 }
                 for (f, v) in item.as_object().unwrap() {

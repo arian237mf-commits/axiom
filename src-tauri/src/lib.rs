@@ -234,11 +234,17 @@ impl App {
  "proposal"=>json!(a.proposal(p)?),"calendar"=>json!(a.calendar(date(&p["from"])?,date(&p["to"])?)?),
  "validate_plan"=>{application::plans::validate(&p["doc"],p["publish"]==true)?;json!(true)},
  _=>{
- if let Some(old)=tx.query_row("select result from receipts where request_id=?",[&req],|row|row.get::<_,String>(0)).optional()?{return Ok(serde_json::from_str(&old)?)}
+ let digest=hash(serde_json::to_vec(&(&r.op,p))?);
+ if let Some((old,signature))=tx.query_row("select result,digest from receipts left join receipt_digests using(request_id) where request_id=?",[&req],|row|Ok((row.get::<_,String>(0)?,row.get::<_,Option<String>>(1)?))).optional()?{
+ check(signature.as_ref()==Some(&digest),"REQUEST_REUSED")?;
+ return Ok(serde_json::from_str(&old)?)
+ }
  check(r.expected_revision==Some(rev),"STALE")?;
  let result=if TIMER.contains(&r.op.as_str()){a.focus(&r.op,p,elapsed)?}else{a.mutate(&r.op,p)?};
  if r.op!="reconcile"{
- tx.execute("insert into receipts values(?,?)",params![req,result.to_string()])?;}
+ tx.execute("insert into receipts values(?,?)",params![req,result.to_string()])?;
+ tx.execute("insert into receipt_digests values(?,?)",params![req,digest])?;
+ }
  result}
  };
         tx.commit()?;

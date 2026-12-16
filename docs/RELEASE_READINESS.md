@@ -2,12 +2,12 @@
 
 This build has open functional and environmental gates. No waiver has been applied. Native installation, restore on a clean Windows machine, shell behavior, offline traffic, accessibility and working-set measurements require Windows evidence. See WINDOWS_QA.md. An owner-approved plan is independent of software qualification.
 
-- COMPLETE_VERIFIED · 21
+- COMPLETE_VERIFIED · 22
 - COMPLETE_UNVERIFIED · 15
-- PARTIAL · 75
+- PARTIAL · 80
 - MISSING · 0
 - ENVIRONMENT_BLOCKED · 39
-- DEFECTIVE · 6
+- DEFECTIVE · 0
 
 ## Every open requirement and acceptance case
 
@@ -35,7 +35,7 @@ Requirement | Audit class | Dependencies | Module | Evidence source | Observed s
 | KNOW-03 | PARTIAL | ENG-04 | Atlas, Learning, learning.rs, engines/graph.rs | knowledge_and_dags | Graph validation, incomplete prerequisite view | Transitive paths, ordering and override coverage |
 | KNOW-04 | PARTIAL | ENG-04 | Atlas, Learning, learning.rs, engines/graph.rs | knowledge_and_dags | Self report stays unknown, assessment evidence counts | Age and last review display coverage |
 | KNOW-05 | PARTIAL | ENG-04 | Atlas, Learning, learning.rs, engines/graph.rs | B8, intervals_and_atomic_import | JSON reader and shared bulk transaction | Full graph round-trip, external links and rollback cases |
-| STUDY-01 | DEFECTIVE | KNOW-04, ENG-06 | Learning, learning.rs, Records | knowledge_and_dags, coverage_includes_offscreen_topics | Separate course coverage and evidence counts · Failure reproduced at baseline | Only rendered topics counted |
+| STUDY-01 | PARTIAL | KNOW-04, ENG-06 | Learning, learning.rs, Records | knowledge_and_dags, coverage_includes_offscreen_topics | Separate course coverage and evidence counts · Fixed and retested — Only rendered topics counted | Coverage alerts and course map QA pending |
 | STUDY-02 | COMPLETE_UNVERIFIED | KNOW-04, ENG-06 | Learning, learning.rs, Records | manual_session, annual_to_backup | Manual overlap rejected, timed study persisted | Verify bookmark continuation across resources |
 | STUDY-03 | PARTIAL | KNOW-04, ENG-06 | Learning, learning.rs, Records | annual_to_backup | Outcome and task completion from focus | Checklist flow and fast finish timing |
 | STUDY-04 | PARTIAL | KNOW-04, ENG-06 | Learning, learning.rs, Records | B5 | Problem records with unique keys and outcomes | Unique versus independent analytics and retry flow |
@@ -45,7 +45,7 @@ Requirement | Audit class | Dependencies | Module | Evidence source | Observed s
 | DAY-02 | PARTIAL | ENG-02, ENG-03 | Execution, execution.rs, engines/schedule.rs | planner, capacity, B9 | Bounded preview, accept and stale guard | Mode-specific override UX and slot edits |
 | DAY-03 | COMPLETE_UNVERIFIED | ENG-02, ENG-03 | Execution, execution.rs, engines/schedule.rs | planner, B3 | Done confirmed once after two calls, persistent reopen control | Verify all status transitions, defer and overdue boundaries |
 | DAY-04 | PARTIAL | ENG-02, ENG-03 | Execution, execution.rs, engines/schedule.rs | planner | Cycle rejection and explicit split implementation | Bulk actions, ordering and general undo |
-| DAY-05 | DEFECTIVE | ENG-02, ENG-03 | Execution, execution.rs, engines/schedule.rs | recurrence, inherited_deadline_and_cancelled_state | Materialization by occurrence key · Failure reproduced at baseline | Generated tasks lose timed deadline |
+| DAY-05 | PARTIAL | ENG-02, ENG-03 | Execution, execution.rs, engines/schedule.rs | recurrence, inherited_deadline_and_cancelled_state | Materialization by occurrence key · Fixed and retested — Generated tasks lose timed deadline | Habit and series controls still need full interaction tests |
 | DAY-06 | PARTIAL | ENG-02, ENG-03 | Execution, execution.rs, engines/schedule.rs | capacity, planner | Fixed subtraction, reserve, conflicts and cap | Optional stretch blocks and explicit manual constraints |
 | CAL-01 | PARTIAL | ENG-02 | Execution, execution.rs, contracts/ics.ts | B5, V4 | Local date fields and day, 7, 31 and 90 day lists | Calendar-aligned month and week grids, all-day tests |
 | CAL-02 | PARTIAL | ENG-02 | Execution, execution.rs, contracts/ics.ts | recurrence, explicit_deadline_and_all_day | Occurrence move, all-day bounds and capacity | Pointer resize and conflict matrix |
@@ -109,15 +109,15 @@ Requirement | Audit class | Dependencies | Module | Evidence source | Observed s
 | ENG-04 | PARTIAL | DATA-01, validated inputs | application/, engines/ | knowledge_and_dags, planner | Independent DAG checks and hard blockers | Transitive readiness, soft overrides and fuzz tests |
 | ENG-05 | PARTIAL | DATA-01, validated inputs | application/, engines/ | locked_versions, knowledge_and_dags | Evaluated weights, study output and evidence | Parent aggregation, coverage imbalance and missing data |
 | ENG-06 | PARTIAL | DATA-01, validated inputs | application/, engines/ | intervals_and_atomic_import | Stage, due scheduling and retry idempotency | Capacity-limited queue and full outcome matrix |
-| ENG-07 | DEFECTIVE | DATA-01, validated inputs | application/, engines/ | drift, complete_weeks_require_evidence, invalid_distribution_is_unknown | 15 percent example and exception-aware two-week trigger · Failure reproduced at baseline | Negative durations and targets accepted by drift helper |
+| ENG-07 | PARTIAL | DATA-01, validated inputs | application/, engines/ | drift, complete_weeks_require_evidence, invalid_distribution_is_unknown | 15 percent example and exception-aware two-week trigger · Fixed and retested — Negative durations and targets accepted by drift helper | Historical and exception-adjusted targets pending |
 | ENG-08 | PARTIAL | DATA-01, validated inputs | application/, engines/ | recovery | Preview savepoint, atomic defer with immutable day | Expired recurrence classification and interruption edges |
-| ENG-09 | DEFECTIVE | DATA-01, validated inputs | application/, engines/ | focus_unique_pause_and_capture, interrupted, invalid_duration_and_overstatement | Confirmed time ledger and uncertain reconciliation · Failure reproduced at baseline | Time correction exceeds session span |
+| ENG-09 | PARTIAL | DATA-01, validated inputs | application/, engines/ | focus_unique_pause_and_capture, interrupted, invalid_duration_and_overstatement | Confirmed time ledger and uncertain reconciliation · Fixed and retested — Time correction exceeds session span | Native clock and resume matrix pending |
 | ENG-10 | PARTIAL | DATA-01, validated inputs | application/, engines/ | search_dashboard, annual_to_backup | Normalized search and review snapshot | History scope, search indexing and all report fields |
 | DATA-01 | ENVIRONMENT_BLOCKED | SQLite, local filesystem | persistence/mod.rs, backup/mod.rs | empty_isolated_restart, PE | App-local subdirectories and transactional persistence | Windows file locks, traffic and upgrade |
 | DATA-02 | PARTIAL | SQLite, local filesystem | persistence/mod.rs, backup/mod.rs | archive_roundtrip, interrupted_restore_and_auto | Consistent SQLite backup and one dirty daily archive | Retention boundaries, automatic external path, cancel and disk failure |
-| DATA-03 | PARTIAL | SQLite, local filesystem | persistence/mod.rs, backup/mod.rs | hostile_and_corrupt, archive_roundtrip | Staging, hashes, schema, rollback and attachment checks | Old backup migration, count and size fuzzing, Windows reparse cases |
+| DATA-03 | PARTIAL | SQLite, local filesystem | persistence/mod.rs, backup/mod.rs | hostile_and_corrupt, archive_roundtrip, previous_releases_and_archives | Staging, hashes, schema, rollback and attachment checks · Validated source schema then staged and verified migration | Windows file locking, reparse testing and size fuzz |
 | SEC-01 | ENVIRONMENT_BLOCKED | IPC, capabilities | capabilities/, desktop/mod.rs, Learning | V2, retry_stale_and_injection, hostile_and_corrupt | CSP, field validation, sanitized notes and archive guards | Native permission audit, paths and penetration-resistance review |
-| SYNC-01 | DEFECTIVE | DATA-01, audit | sync/mod.rs, persistence/mod.rs | envelope_and_trash, receipt_binds_payload | Versioned local envelope, duplicate rejection and tombstones · Failure reproduced at baseline | Receipt not tied to command or body |
+| SYNC-01 | PARTIAL | DATA-01, audit | sync/mod.rs, persistence/mod.rs | envelope_and_trash, receipt_binds_payload | Versioned local envelope, duplicate rejection and tombstones · Fixed and retested — Receipt not tied to command or body | Older receipts cannot prove payload identity. They fail closed. |
 | NFR-01 | ENVIRONMENT_BLOCKED | Production build, §13 | desktop/, tests/stress.rs, scripts/ | PE, NSIS | x64 GUI binary compiled and packaged | Windows 10 and 11 compatibility |
 | NFR-02 | ENVIRONMENT_BLOCKED | Production build, §13 | desktop/, tests/stress.rs, scripts/ | B1–10 | Local harness and bundled assets | Windows offline workflows and network trace |
 | NFR-03 | ENVIRONMENT_BLOCKED | Production build, §13 | desktop/, tests/stress.rs, scripts/ | specified_volume | Backend timings in TEST_REPORT | Windows cold, warm, CPU and working set |
@@ -129,7 +129,6 @@ Requirement | Audit class | Dependencies | Module | Evidence source | Observed s
 | NFR-09 | ENVIRONMENT_BLOCKED | Production build, §13 | desktop/, tests/stress.rs, scripts/ | journal_privacy, PE | Local-only data service, generic notifications | Windows outbound trace and permissions |
 | NFR-10 | PARTIAL | Production build, §13 | desktop/, tests/stress.rs, scripts/ | B4, B6 | Capture and finish exercised | Timed usability study and native navigation |
 | AT-01 | PARTIAL | DASH-01 | Home, dashboard.rs | empty_isolated_restart, B5, B10 | Empty Draft entry and time zone confirmation | Complete native onboarding |
-| AT-04 | DEFECTIVE | GOAL-01 | Plans, plans.rs, engines/graph.rs | atomic_invalid, metrics_are_not_goal_keys | Missing area, goal cycle and unknown property leave no changes · Failure reproduced at baseline | Draft can reference metric as goal |
 | AT-05 | PARTIAL | GOAL-01 | Plans, plans.rs, engines/graph.rs | B9, concurrent_start_and_approval | Canonical snapshot reimport to second database remains Draft | Browser download and reimport with all optional fields |
 | AT-17 | PARTIAL | ANA-01 | Home, Behavior, reports.rs | drift, complete_weeks_require_evidence | 15 percent, no data, both-week recommendation and suppression | Adjusted allocation comparison |
 | AT-18 | PARTIAL | REC-01 | Behavior, reports.rs | recovery | Three missed dates and an explicit pause, no preview mutation | Seven-day case and fixed-deadline disposition |
@@ -137,7 +136,7 @@ Requirement | Audit class | Dependencies | Module | Evidence source | Observed s
 | AT-23 | PARTIAL | PROJ-01 | Research, research.rs | conversion_archive | Negative result remains after archive | Experiment report export and attachment verification |
 | AT-24 | ENVIRONMENT_BLOCKED | STUDY-01 | Learning, learning.rs, Records | V2 | Arabic text, math rendered, hostile HTML removed | Windows bidi layout and font verification |
 | AT-26 | PARTIAL | DATA-01 | persistence/mod.rs, backup/mod.rs | archive_roundtrip | Point-in-time snapshot and linked exclusion | Concurrent changes while creating large backup |
-| AT-29 | PARTIAL | DATA-01 | persistence/mod.rs, backup/mod.rs | upgrade_then_corrupt_checksum | Simulated v1 upgraded to v3, checksum mismatch stops open | Mid-migration interruption and recovery UI |
+| AT-29 | PARTIAL | DATA-01 | persistence/mod.rs, backup/mod.rs | upgrade_then_corrupt_checksum, previous_releases_and_archives, migration_fails_atomically | Simulated v1 upgraded to v3, checksum mismatch stops open · Versions 1 to 3 and ZIP staging upgraded to 4, failed DDL rolled back | Native recovery UI and package upgrade |
 | AT-30 | ENVIRONMENT_BLOCKED | NFR-01 | desktop/, tests/stress.rs, scripts/ | B1–10 | Local Rust transport exercised | Windows disconnected network and traffic checks |
 | AT-31 | ENVIRONMENT_BLOCKED | WIN-01 | desktop/mod.rs, app/native.tsx, scripts/qa.nsi | PE | Tray and single-instance compiled | Windows relaunch with timer and actual Quit |
 | AT-32 | ENVIRONMENT_BLOCKED | NOT-01 | notifications.rs, focus.rs, desktop/mod.rs | silence_digest | Quiet hour, digest and duplicate suppression | Windows resume, DND and real delivery |

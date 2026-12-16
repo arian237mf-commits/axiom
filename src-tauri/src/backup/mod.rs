@@ -52,15 +52,15 @@ fn schema(db: &Db) -> R<Vec<V>> {
         &[],
     )
 }
-fn inspect(dir: &Path, files: &[Entry]) -> R<V> {
+fn inspect(dir: &Path, files: &[Entry], version: usize) -> R<V> {
     let db = Db::open_with_flags(dir.join(DB), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     db.execute_batch("PRAGMA trusted_schema=OFF;PRAGMA query_only=ON;PRAGMA cell_size_check=ON;")?;
     check(
-        scalar(&db, "pragma user_version")? == MIGRATIONS.len() as i64,
+        scalar(&db, "pragma user_version")? == version as i64,
         "NEW_SCHEMA",
     )?;
     let mut clean = Db::open_in_memory()?;
-    migrate(&mut clean, dir)?;
+    migrate_to(&mut clean, dir, version)?;
     check(
         schema(&db)? == schema(&clean)?
             && rows(&db, "SELECT * FROM migrations ORDER BY version", &[])?
@@ -156,7 +156,10 @@ fn stage(root: &Path, path: &Path) -> R<(tempfile::TempDir, V)> {
         target.sync_all()?;
     }
     let m: Manifest = serde_json::from_slice(&fs::read(dir.path().join("manifest.json"))?)?;
-    check(m.schema == MIGRATIONS.len() && seen.contains(DB), "SCHEMA")?;
+    check(
+        (1..=MIGRATIONS.len()).contains(&m.schema) && seen.contains(DB),
+        "SCHEMA",
+    )?;
     seen.remove("manifest.json");
     for f in &m.files {
         check(seen.remove(&f.path), "MANIFEST")?;
@@ -164,10 +167,20 @@ fn stage(root: &Path, path: &Path) -> R<(tempfile::TempDir, V)> {
         check(digest == f.sha256 && size == f.size, "HASH")?;
     }
     check(seen.is_empty(), "MANIFEST")?;
-    let mut preview = inspect(dir.path(), &m.files)?;
+    let mut preview = inspect(dir.path(), &m.files, m.schema)?;
+    // Only the staging copy may be upgraded. Check the original schema before running SQL.
+    if m.schema < MIGRATIONS.len() {
+        fs::create_dir(dir.path().join("backups"))?;
+        let mut db = Db::open(dir.path().join(DB))?;
+        migrate(&mut db, dir.path())?;
+        db.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
+        drop(db);
+        preview = inspect(dir.path(), &m.files, MIGRATIONS.len())?;
+    }
+    preview["source_schema"] = json!(m.schema);
     preview["created"] = json!(m.created);
     preview["app"] = json!(m.app);
-    preview["schema"] = json!(m.schema);
+    preview["schema"] = json!(MIGRATIONS.len());
     Ok((dir, preview))
 }
 pub(crate) fn rollback(root: &Path) -> R<()> {

@@ -2,10 +2,11 @@ use super::*;
 pub(crate) static CATALOG: LazyLock<V> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../src/contracts/catalog.json")).unwrap()
 });
-pub(crate) const MIGRATIONS: [&str; 3] = [
+pub(crate) const MIGRATIONS: [&str; 4] = [
     include_str!("../../migrations/001_base.sql"),
     include_str!("../../migrations/002_indexes.sql"),
     include_str!("../../migrations/003_coverage.sql"),
+    include_str!("../../migrations/004_integrity.sql"),
 ];
 pub(crate) fn scalar(db: &Db, sql: &str) -> R<i64> {
     Ok(db.query_row(sql, [], |r| r.get(0))?)
@@ -24,6 +25,10 @@ pub(crate) fn health(db: &Db) -> R<V> {
     )
 }
 pub(crate) fn migrate(db: &mut Db, root: &Path) -> R<()> {
+    migrate_to(db, root, MIGRATIONS.len())
+}
+pub(crate) fn migrate_to(db: &mut Db, root: &Path, target: usize) -> R<()> {
+    check((1..=MIGRATIONS.len()).contains(&target), "NEW_SCHEMA")?;
     db.create_scalar_function(
         "normalize",
         1,
@@ -33,7 +38,7 @@ pub(crate) fn migrate(db: &mut Db, root: &Path) -> R<()> {
     db.busy_timeout(std::time::Duration::from_secs(5))?;
     db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL;")?;
     let version = scalar(db, "PRAGMA user_version")? as usize;
-    check(version <= MIGRATIONS.len(), "NEW_SCHEMA")?;
+    check(version <= target, "NEW_SCHEMA")?;
     if version > 0 {
         for (i, m) in MIGRATIONS.iter().take(version).enumerate() {
             check(
@@ -45,7 +50,7 @@ pub(crate) fn migrate(db: &mut Db, root: &Path) -> R<()> {
                 "MIGRATION_CHECKSUM",
             )?;
         }
-        if version < MIGRATIONS.len() {
+        if version < target {
             db.backup(
                 rusqlite::MAIN_DB,
                 root.join("backups")
@@ -65,7 +70,7 @@ pub(crate) fn migrate(db: &mut Db, root: &Path) -> R<()> {
             "create table migrations(version integer primary key,checksum text not null);",
         )?;
     }
-    for (i, m) in MIGRATIONS.iter().enumerate().skip(version) {
+    for (i, m) in MIGRATIONS.iter().take(target).enumerate().skip(version) {
         tx.execute_batch(m)?;
         tx.execute(
             "insert into migrations values(?,?)",
@@ -78,6 +83,9 @@ pub(crate) fn migrate(db: &mut Db, root: &Path) -> R<()> {
             "insert into devices values(?,?)",
             params![uid(), Utc::now().timestamp_millis()],
         )?;
+    }
+    if version < target {
+        health(&tx)?;
     }
     tx.commit()?;
     Ok(())

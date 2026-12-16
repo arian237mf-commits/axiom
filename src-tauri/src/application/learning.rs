@@ -117,7 +117,13 @@ impl Service<'_> {
             &[],
         )?;
         let mut courses: std::collections::BTreeMap<String, [i64; 4]> = Default::default();
-        for k in &nodes {
+        // Aggregate all topics independently of the rendering limit.
+        let summaries=self.query("WITH latest AS (SELECT e.node_id,e.claimed_level,row_number() OVER(PARTITION BY e.node_id ORDER BY effective_date DESC,e.created_at_ms DESC,e.id) ord FROM mastery_evidence e JOIN assessments a ON a.id=e.assessment_id AND a.node_id=e.node_id WHERE e.verified=1 AND e.deleted_at_ms IS NULL AND a.deleted_at_ms IS NULL)
+ SELECT k.course_scope_key,k.chapter,count(*) total,
+ sum(trim(coalesce(k.studied_output,''))!='' OR EXISTS(SELECT 1 FROM study_sessions ss WHERE ss.node_id=k.id AND ss.deleted_at_ms IS NULL AND trim(coalesce(ss.outcome,''))!='')) studied,
+ count(latest.node_id) assessed,coalesce(sum(latest.claimed_level>=3),0) mastered
+ FROM knowledge_nodes k LEFT JOIN latest ON latest.node_id=k.id AND latest.ord=1 WHERE k.deleted_at_ms IS NULL GROUP BY k.course_scope_key,k.chapter",&[])?;
+        for k in &summaries {
             let x = courses
                 .entry(format!(
                     "{} / {}",
@@ -125,10 +131,10 @@ impl Service<'_> {
                     s(&k["chapter"])
                 ))
                 .or_default();
-            x[0] += 1;
+            x[0] += n(&k["total"]);
             x[1] += n(&k["studied"]);
-            x[2] += i64::from(!k["level"].is_null());
-            x[3] += i64::from(n(&k["level"]) >= 3);
+            x[2] += n(&k["assessed"]);
+            x[3] += n(&k["mastered"]);
         }
         Ok(
             json!({"nodes":nodes,"edges":edges,"courses":courses,"total":scalar(self.db,"select count(*) from knowledge_nodes where deleted_at_ms is null")?}),

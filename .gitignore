@@ -6,3 +6,13 @@ test-results/
 playwright-report/
 *.sqlite*
 *.log
+artifacts/
+*.sqlite-wal
+*.sqlite-shm
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+*.zip
+*.exe

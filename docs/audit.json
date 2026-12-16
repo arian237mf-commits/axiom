@@ -1,38 +1,50 @@
 {
   "SYNC-01": [
-    "DEFECTIVE",
+    "PARTIAL",
     "receipt_binds_payload",
-    "Failure reproduced at baseline",
-    "Receipt not tied to command or body"
+    "Fixed and retested — Receipt not tied to command or body",
+    "Older receipts cannot prove payload identity. They fail closed."
   ],
   "STUDY-01": [
-    "DEFECTIVE",
+    "PARTIAL",
     "coverage_includes_offscreen_topics",
-    "Failure reproduced at baseline",
-    "Only rendered topics counted"
+    "Fixed and retested — Only rendered topics counted",
+    "Coverage alerts and course map QA pending"
   ],
   "DAY-05": [
-    "DEFECTIVE",
+    "PARTIAL",
     "inherited_deadline_and_cancelled_state",
-    "Failure reproduced at baseline",
-    "Generated tasks lose timed deadline"
+    "Fixed and retested — Generated tasks lose timed deadline",
+    "Habit and series controls still need full interaction tests"
   ],
   "ENG-07": [
-    "DEFECTIVE",
+    "PARTIAL",
     "invalid_distribution_is_unknown",
-    "Failure reproduced at baseline",
-    "Negative durations and targets accepted by drift helper"
+    "Fixed and retested — Negative durations and targets accepted by drift helper",
+    "Historical and exception-adjusted targets pending"
   ],
   "ENG-09": [
-    "DEFECTIVE",
+    "PARTIAL",
     "invalid_duration_and_overstatement",
-    "Failure reproduced at baseline",
-    "Time correction exceeds session span"
+    "Fixed and retested — Time correction exceeds session span",
+    "Native clock and resume matrix pending"
   ],
   "AT-04": [
-    "DEFECTIVE",
+    "COMPLETE_VERIFIED",
     "metrics_are_not_goal_keys",
-    "Failure reproduced at baseline",
-    "Draft can reference metric as goal"
+    "Fixed and retested — Draft can reference metric as goal",
+    "—"
+  ],
+  "AT-29": [
+    "PARTIAL",
+    "previous_releases_and_archives, migration_fails_atomically",
+    "Versions 1 to 3 and ZIP staging upgraded to 4, failed DDL rolled back",
+    "Native recovery UI and package upgrade"
+  ],
+  "DATA-03": [
+    "PARTIAL",
+    "previous_releases_and_archives",
+    "Validated source schema then staged and verified migration",
+    "Windows file locking, reparse testing and size fuzz"
   ]
 }

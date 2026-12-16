@@ -2011,5 +2011,140 @@
       }
     },
     "internal": true
+  },
+  "project_dependencies": {
+    "fields": {
+      "prerequisite_id": {
+        "kind": "@projects",
+        "required": true
+      },
+      "project_id": {
+        "kind": "@projects",
+        "required": true
+      },
+      "reason": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "idea_links": {
+    "fields": {
+      "idea_id": {
+        "kind": "@ideas",
+        "required": true
+      },
+      "related_id": {
+        "kind": "@ideas",
+        "required": true
+      },
+      "reason": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "language_records": {
+    "fields": {
+      "language_id": {
+        "kind": "@languages",
+        "required": true
+      },
+      "skill_id": {
+        "kind": "@language_skills",
+        "required": false
+      },
+      "kind": {
+        "kind": "grammar|reading|writing|listening|speaking|vocabulary",
+        "required": true
+      },
+      "local_date": {
+        "kind": "date",
+        "required": true
+      },
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "outcome": {
+        "kind": "long",
+        "required": false
+      },
+      "resource_id": {
+        "kind": "@resources",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "plan_archives": {
+    "fields": {
+      "version_id": {
+        "kind": "@plan_versions",
+        "required": true
+      },
+      "reason": {
+        "kind": "text",
+        "required": true
+      }
+    },
+    "internal": true
+  },
+  "review_policies": {
+    "fields": {
+      "days": {
+        "kind": "json",
+        "required": true
+      }
+    },
+    "internal": true
+  },
+  "focus_contexts": {
+    "fields": {
+      "session_id": {
+        "kind": "@focus_sessions",
+        "required": true
+      },
+      "project_id": {
+        "kind": "@projects",
+        "required": false
+      },
+      "language_id": {
+        "kind": "@languages",
+        "required": false
+      },
+      "timezone": {
+        "kind": "text",
+        "required": true
+      }
+    },
+    "internal": true
+  },
+  "allocation_exceptions": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "start_date": {
+        "kind": "date",
+        "required": true
+      },
+      "end_date": {
+        "kind": "date",
+        "required": true
+      },
+      "reason": {
+        "kind": "text",
+        "required": true
+      },
+      "shares_json": {
+        "kind": "json",
+        "required": true
+      }
+    },
+    "internal": false
   }
 }

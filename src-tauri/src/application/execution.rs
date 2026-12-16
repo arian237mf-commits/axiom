@@ -353,6 +353,7 @@ impl Service<'_> {
                 if t["status"] == "done" {
                     return Ok(id.clone());
                 }
+                check(t["status"] != "cancelled", "TASK")?;
                 check(p["confirm"] == true, "CONFIRM_DONE")?;
                 self.put(
                     "tasks",
@@ -394,7 +395,19 @@ impl Service<'_> {
             .unwrap()
             .retain(|k, _| !CATALOG["tasks"]["fields"][k].is_null());
         t["due_date"] = json!(date(&exception["replacement_date"]).unwrap_or(day));
-        t["due_at_ms"] = V::Null;
+        t["due_at_ms"] = if t["due_time"].is_null() {
+            V::Null
+        } else {
+            json!(stamp(
+                if rule["timezone"].is_null() {
+                    self.tz
+                } else {
+                    zone(&rule["timezone"])?
+                },
+                date(&t["due_date"])?,
+                time(&t["due_time"])?
+            )?)
+        };
         t["completed_at_ms"] = V::Null;
         t["status"] = json!("todo");
         t["occurrence_key"] = key;

@@ -128,7 +128,11 @@ impl Service<'_> {
                 "pause" => running = false,
                 "correct" => {
                     total = p["seconds"].as_i64().ok_or(err("DURATION"))?;
-                    check((0..=86400).contains(&total), "DURATION")?;
+                    let possible = (n(&row["confirmed_seconds"]) + unknown).min(86400);
+                    check(
+                        (0..=possible).contains(&total) && (limit == 0 || total <= limit),
+                        "DURATION",
+                    )?;
                     unknown = 0;
                     running = false;
                     event = "TimeCorrected";
