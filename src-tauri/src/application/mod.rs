@@ -1,5 +1,7 @@
+pub(crate) mod files;
 use super::*;
 mod execution;
+mod learning;
 pub(crate) mod plans;
 const HIDDEN:&[&str]=&["due_at_ms","completed_at_ms","occurrence_key","start_at_ms","end_at_ms","focus_session_id","converted_project_id","stage","policy_version","deleted_at_ms"];
 impl Service<'_>{
@@ -18,6 +20,8 @@ impl Service<'_>{
  result["options"][name]=json!(self.query(&format!("SELECT id,{label} AS title FROM {name} WHERE deleted_at_ms IS NULL ORDER BY updated_at_ms DESC,id LIMIT 500"),&[])?);}
  if p["route"]=="goals"{result["strategy"]=self.strategy()?;}
  if p["route"]=="today"{result["day"]=self.one("SELECT * FROM daily_plans WHERE local_date=? ORDER BY revision_no DESC LIMIT 1",&[json!(self.today)])?;}
+if matches!(s(&p["route"]),"resources"|"focus"){result["files"]=json!(self.query("SELECT id,resource_id,managed,original_name,size_bytes FROM attachments WHERE deleted_at_ms IS NULL ORDER BY created_at_ms DESC LIMIT 500",&[])?);}
+ if matches!(s(&p["route"]),"knowledge"|"study"|"languages"){result["queue"]=json!(self.queue()?);result["atlas"]=self.atlas()?;}
  Ok(result)}
  pub(crate) fn save(&self,p:&V)->R<V>{
  let t=s(&p["table"]);let id=&p["id"];check(CATALOG[t]["internal"]==false,"CHANGE_REQUEST_REQUIRED")?;
@@ -28,14 +32,18 @@ impl Service<'_>{
  if t=="life_areas"&&!id.is_null()&&self.one("SELECT id FROM allocation_rules WHERE area_id=? AND deleted_at_ms IS NULL",std::slice::from_ref(id))?!=V::Null{return Err(err("CHANGE_REQUEST_REQUIRED"))}
  if t=="metric_observations"{let m=self.get("goal_metrics",&d["metric_id"])?;check(m["type"]!="checkpoint"||d["value"]==0||d["value"]==1,"METRIC")?;}
  self.validate_execution(t,id,&mut d,&old,&mut event)?;if event=="CalendarConflictOverride"&&p["override"]!=true{return Err(err("CONFLICT"))}
+ self.learning(t,id,&mut d,&old,&mut event)?;
  // domain validation
- self.put(t,id,d,event)}
+ let active=d["active"]!=0;
+ let saved=self.put(t,id,d,event)?;
+ if id.is_null()&&t=="flashcards"{self.put("review_items",&V::Null,json!({"flashcard_id":saved,"stage":0,"policy_version":1,"active":active as i64,"due_date":self.today}),"ReviewScheduled")?;}
+ Ok(saved)}
  pub(crate) fn mutate(&self,op:&str,p:&V)->R<V>{
  match op{
  "settings"=>{zone(&p["timezone"])?;check(matches!(s(&p["locale"]),"fa"|"en")&&p.to_string().len()<32000,"SETTINGS")?;
  let old=self.one("select id from settings where key='user'",&[])?;
  self.put("settings",&old["id"],json!({"key":"user","value_json":p.to_string(),"schema_version":1}),"SettingsChanged")},
- "save"=>self.save(p),
+ "save"=>self.save(p),"grade"=>self.grade(p),
  "bulk"=>{let entries=list(&p["entries"]);check(!entries.is_empty()&&entries.len()<=10000,"LIMIT")?;
  let mut ids=json!({});let mut count=0;
  for item in entries{let mut data=item["data"].clone();let t=s(&item["table"]);check(matches!(t,"calendar_events"|"recurrence_rules"|"resources"|"flashcards"|"knowledge_nodes"|"knowledge_edges"|"languages"|"language_skills"|"visions"|"tasks"),"TABLE")?;

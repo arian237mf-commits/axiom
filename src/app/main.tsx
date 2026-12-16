@@ -16,9 +16,20 @@ import {CalendarCheck} from 'lucide-react'
 import {Today} from '../features/Execution'
 import {CalendarDays} from 'lucide-react'
 import {Calendar} from '../features/Execution'
+import {Network} from 'lucide-react'
+import {Knowledge} from '../features/Learning'
+import {BookOpen} from 'lucide-react'
+import {Study} from '../features/Learning'
+import {LanguagesIcon} from 'lucide-react'
+import {Languages} from '../features/Learning'
+import {Library} from 'lucide-react'
+import {Resources} from '../features/Learning'
 const routes:Record<string,{icon:typeof Menu,tables:string[],page:React.ComponentType}>={goals:{icon:Target,page:Goals,tables:["metric_observations","goal_knowledge_links"]},
 roadmap:{icon:Route,page:Roadmap,tables:["visions"]},today:{icon:CalendarCheck,page:Today,tables:["tasks","task_dependencies","task_knowledge_links","capacity_profiles","habits","habit_logs","recurrence_rules","recurrence_exceptions"]},
-calendar:{icon:CalendarDays,page:Calendar,tables:["calendar_events","recurrence_rules","recurrence_exceptions"]},settings:{icon:Settings2,tables:['life_areas'],page:Settings}}
+calendar:{icon:CalendarDays,page:Calendar,tables:["calendar_events","recurrence_rules","recurrence_exceptions"]},knowledge:{icon:Network,page:Knowledge,tables:["knowledge_nodes","knowledge_edges","assessments","mastery_evidence"]},
+study:{icon:BookOpen,page:Study,tables:["study_sessions","notes","problem_records","assessments","mastery_evidence","review_items"]},
+languages:{icon:LanguagesIcon,page:Languages,tables:["languages","language_skills","flashcards","assessments","review_items"]},
+resources:{icon:Library,page:Resources,tables:["resources","resource_links"]},settings:{icon:Settings2,tables:['life_areas'],page:Settings}}
 const current=()=>location.hash.slice(2) in routes?location.hash.slice(2):'settings'
 function Shell(){
 const [route,setRoute]=useState(current),[state,set]=useState<State>(),[error,fail]=useState(''),[busy,setBusy]=useState(false),[compact,toggle]=useState(false),[tick,refresh]=useState(0),[editor,show]=useState<{t:string,r:Row}>()

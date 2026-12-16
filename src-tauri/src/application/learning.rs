@@ -1,0 +1,52 @@
+use super::*;
+use engines::schedule::stamp;
+pub fn review(stage:usize,outcome:&str)->R<(usize,i64)>{
+ const DAYS:[i64;8]=[1,3,7,14,30,60,90,180];check(stage<8,"STAGE")?;
+ Ok(match outcome{"again"=>(0,1),"hard"=>(stage.saturating_sub(1),DAYS[stage.saturating_sub(1)]),"good"=>((stage+1).min(7),DAYS[stage]),"easy"=>((stage+2).min(7),DAYS[(stage+1).min(7)]),_=>return Err(err("GRADE"))})}
+impl Service<'_>{
+ pub(crate) fn grade(&self,p:&V)->R<V>{
+ let id=&p["id"];let item=self.get("review_items",id)?;
+ check(item["active"]!=0&&date(&item["due_date"])?<=self.today,"NOT_DUE")?;
+ let (next,days)=review(n(&item["stage"])as usize,s(&p["outcome"]))?;
+ let due=self.today+Duration::days(days);
+ self.put("review_items",id,json!({"stage":next,"due_date":due}),"Rescheduled")?;
+ self.put("review_logs",&V::Null,json!({"review_item_id":id,"outcome":p["outcome"],"stage_before":item["stage"],"stage_after":next,"due_before":item["due_date"],"due_after":due,"reviewed_at_ms":self.now,"local_date":self.today,"request_id":self.req,"session_id":p["session_id"]}),"ReviewSubmitted")}
+ pub(crate) fn check_session(&self,start:i64,end:i64,id:&V)->R<()>{
+ check(start<end&&end<=self.now,"FUTURE")?;
+ check(self.one("SELECT id FROM study_sessions WHERE deleted_at_ms IS NULL AND start_at_ms<? AND end_at_ms>? AND id<>? LIMIT 1",&[json!(end),json!(start),json!(s(id))])?.is_null(),"OVERLAP")}
+ pub(crate) fn learning(&self,t:&str,id:&V,d:&mut V,old:&V,event:&mut &str)->R<()>{
+ let mut r=old.clone();for(k,v)in d.as_object().unwrap(){r[k]=v.clone();}
+ match t{
+ "knowledge_nodes"|"knowledge_edges"=>*event="KnowledgeChanged",
+ "resources"=>if !r["uri"].is_null(){plans::valid_uri(&r["uri"])?},
+ "study_sessions"=>{
+ if !old["focus_session_id"].is_null(){for k in ["local_date","start","duration_seconds","timezone"]{check(r[k]==old[k],"FOCUS_TIME")?;}}
+ else{let tz=if r["timezone"].is_null(){self.tz}else{zone(&r["timezone"])?};
+ let start=stamp(tz,date(&r["local_date"])?,time(&r["start"])?)?;let duration=n(&r["duration_seconds"]);
+ check((1..=86400).contains(&duration),"DURATION")?;
+ let end=start+duration*1000;self.check_session(start,end,id)?;
+ d["timezone"]=json!(tz.to_string());d["start_at_ms"]=json!(start);d["end_at_ms"]=json!(end);}
+ if !r["resource_id"].is_null()&&!r["bookmark"].is_null(){self.put("resources",&r["resource_id"],json!({"bookmark":r["bookmark"]}),"BookmarkUpdated")?;}
+ *event="StudySessionFinished";},
+ "assessments"=>{check(date(&r["assessed_date"])?<=self.today&&r["max_score"].is_null()==r["raw_score"].is_null(),"ASSESSMENT")?;*event="AssessmentRecorded";},
+ "mastery_evidence"=>{check(date(&r["effective_date"])?<=self.today,"FUTURE")?;
+ if r["verified"]==1{let assessment=self.get("assessments",&r["assessment_id"])?;
+ check(assessment["node_id"]==r["node_id"]&&date(&assessment["assessed_date"])?<=date(&r["effective_date"])?,"EVIDENCE")?;}},
+ "review_items"=>{if id.is_null(){d["stage"]=json!(0);d["policy_version"]=json!(1);}},
+ _=>{}}
+ Ok(())}
+ pub(crate) fn queue(&self)->R<Vec<V>>{
+ self.query("SELECT r.*,coalesce(f.front,k.title,p.title,r.front) question,coalesce(f.back,k.description_md,p.solution_md,r.back) answer
+ FROM review_items r LEFT JOIN flashcards f ON r.flashcard_id=f.id LEFT JOIN knowledge_nodes k ON r.node_id=k.id LEFT JOIN problem_records p ON r.problem_id=p.id
+ WHERE r.deleted_at_ms IS NULL AND r.due_date<=? AND r.active IS NOT 0 AND f.deleted_at_ms IS NULL AND f.active IS NOT 0 AND k.deleted_at_ms IS NULL AND p.deleted_at_ms IS NULL
+ ORDER BY r.due_date,r.priority DESC,r.id LIMIT 100",&[json!(self.today)])}
+ pub(crate) fn atlas(&self)->R<V>{
+ let nodes=self.query("WITH evidence AS (SELECT e.*,row_number() OVER(PARTITION BY e.node_id ORDER BY effective_date DESC,e.created_at_ms DESC,e.id) rn FROM mastery_evidence e JOIN assessments a ON a.id=e.assessment_id WHERE e.verified=1 AND e.deleted_at_ms IS NULL AND a.deleted_at_ms IS NULL)
+ SELECT k.*,e.claimed_level level,e.effective_date, (trim(coalesce(k.studied_output,''))!='' OR EXISTS(SELECT 1 FROM study_sessions ss WHERE ss.node_id=k.id AND ss.deleted_at_ms IS NULL AND trim(coalesce(ss.outcome,''))!='')) studied
+ FROM knowledge_nodes k LEFT JOIN evidence e ON e.node_id=k.id AND e.rn=1 WHERE k.deleted_at_ms IS NULL ORDER BY k.sort_order,k.id LIMIT 500",&[])?;
+ let edges=self.query("SELECT * FROM knowledge_edges WHERE deleted_at_ms IS NULL ORDER BY id LIMIT 3000",&[])?;
+ let mut courses:std::collections::BTreeMap<String,[i64;4]>=Default::default();
+ for k in &nodes{let x=courses.entry(format!("{} / {}",s(&k["course_scope_key"]),s(&k["chapter"]))).or_default();x[0]+=1;x[1]+=n(&k["studied"]);x[2]+=i64::from(!k["level"].is_null());x[3]+=i64::from(n(&k["level"])>=3);}
+ Ok(json!({"nodes":nodes,"edges":edges,"courses":courses,"total":scalar(self.db,"select count(*) from knowledge_nodes where deleted_at_ms is null")?}))}
+}
+
