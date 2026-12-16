@@ -227,7 +227,7 @@ impl App {
  "health"=>health(&tx)?,
  "audit"=>json!(a.query("SELECT entity_type,action,at_ms,revision_after FROM audit_log ORDER BY at_ms DESC,id LIMIT 100",&[])?),
  "trash_list"=>{let mut data=vec![];for(t,fields)in CATALOG.as_object().unwrap(){if fields["internal"]==false{let label=if !fields["fields"]["title"].is_null(){"title"}else{"id"};data.extend(a.query(&format!("SELECT '{t}' AS entity,id,{label} title FROM {t} WHERE deleted_at_ms IS NOT NULL LIMIT 100"),&[])?);}}json!(data)},
- "report"=>a.report(p)?,
+ "path_for"=>a.path_for(&p["id"])?,"report"=>a.report(p)?,
 
 
  "preview_week"=>a.week(p,false)?,

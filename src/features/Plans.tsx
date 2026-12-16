@@ -42,8 +42,8 @@ function Wizard() {
   const [doc, set] = useState<Row>(() => structuredClone(draft || template)),
     [page, step] = useState("plan"),
     [verified, verify] = useState("");
-  const [parentDrop,reparent]=useState(false);
-  const [archiveReason,reasonForArchive]=useState("");
+  const [parentDrop, reparent] = useState(false);
+  const [archiveReason, reasonForArchive] = useState("");
   const [reason, setReason] = useState(""),
     [impact, cost] = useState(""),
     [evidence, attach] = useState("");
@@ -65,12 +65,21 @@ function Wizard() {
         onDrop={(e) => {
           e.preventDefault();
           const j = Number(e.dataTransfer.getData("text/plain"));
-          if(!e.dataTransfer.types.includes("text/plain")||j===i||nested)return;
-          if(parentDrop&&page==="goals"&&a[j]){
-            let cursor:Row|undefined=r;
-            const seen=new Set<string>()
-            while(cursor){if(cursor===a[j]||seen.has(cursor.key))return notify("CYCLE_DETECTED");seen.add(cursor.key);const key:string=cursor.parent_key;cursor=a.find(x=>x.key===key)}
-            a[j].parent_key=r.key;refresh();return
+          if (!e.dataTransfer.types.includes("text/plain") || j === i || nested)
+            return;
+          if (parentDrop && page === "goals" && a[j]) {
+            let cursor: Row | undefined = r;
+            const seen = new Set<string>();
+            while (cursor) {
+              if (cursor === a[j] || seen.has(cursor.key))
+                return notify("CYCLE_DETECTED");
+              seen.add(cursor.key);
+              const key: string = cursor.parent_key;
+              cursor = a.find((x) => x.key === key);
+            }
+            a[j].parent_key = r.key;
+            refresh();
+            return;
           }
           if (a[j]) {
             a.splice(i, 0, ...a.splice(j, 1));
@@ -86,7 +95,7 @@ function Wizard() {
                 area_key: doc.areas,
                 goal_key: doc.goals,
                 parent_key: doc.goals,
-                prerequisite_key:doc.goals,
+                prerequisite_key: doc.goals,
                 from_key: doc.knowledge_nodes,
                 to_key: doc.knowledge_nodes,
               };
@@ -140,7 +149,7 @@ function Wizard() {
               );
             })}
         </div>
-        {["goals","milestones"].includes(page) && !nested && (
+        {["goals", "milestones"].includes(page) && !nested && (
           <>
             <h3>{l("metrics")}</h3>
             {edit(r.metrics || [], definition.properties.metrics.items, true)}
@@ -204,7 +213,19 @@ function Wizard() {
         </div>
         {page !== "preview" ? (
           <>
-            {page==="goals"&&<label><input type="checkbox" checked={parentDrop} onChange={e=>reparent(e.target.checked)}/>{tr("کشیدن هدف روی هدف دیگر برای تعیین والد","Drop onto another goal to change parent")}</label>}
+            {page === "goals" && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={parentDrop}
+                  onChange={(e) => reparent(e.target.checked)}
+                />
+                {tr(
+                  "کشیدن هدف روی هدف دیگر برای تعیین والد",
+                  "Drop onto another goal to change parent",
+                )}
+              </label>
+            )}
             {edit(entries, specs[page].items || specs[page])}
             {page !== "plan" && (
               <button
@@ -298,8 +319,21 @@ function Wizard() {
             <article key={x.goal.id}>
               {x.goal.title} · {percent(x.value)} ·{" "}
               {tr("پوشش معیارها", "Metric coverage")} {percent(x.coverage)}
-              {x.goal.parent_goal_id && <p>{tr("زیرهدف","Child of")} · {scores.find((g:Row)=>g.goal.id===x.goal.parent_goal_id)?.goal.title}</p>}
-              {x.milestones.map((m:Row)=><p key={m.id}>{m.title} · {m.due_date} · {percent(m.value)} · {tr("پوشش","Coverage")} {percent(m.coverage)}</p>)}
+              {x.goal.parent_goal_id && (
+                <p>
+                  {tr("زیرهدف", "Child of")} ·{" "}
+                  {
+                    scores.find((g: Row) => g.goal.id === x.goal.parent_goal_id)
+                      ?.goal.title
+                  }
+                </p>
+              )}
+              {x.milestones.map((m: Row) => (
+                <p key={m.id}>
+                  {m.title} · {m.due_date} · {percent(m.value)} ·{" "}
+                  {tr("پوشش", "Coverage")} {percent(m.coverage)}
+                </p>
+              ))}
             </article>
           ))}
         </section>
@@ -350,11 +384,54 @@ function Wizard() {
       {versions.map((v: Row) => (
         <section key={v.id}>
           <h2>V{v.version_no}</h2>
-          <p>{v.id===active?l("active"):v.archive_reason?l("archived")+" · "+v.archive_reason:l("superseded")}</p>
-          <button onClick={()=>download("plan-v"+v.version_no+".json",JSON.parse(v.snapshot_json))}>JSON ↓</button>
-          {v.id!==active&&!v.archive_reason&&<details><summary>{tr("بایگانی نسخه","Archive version")}</summary>
-            <Field name="reason" value={archiveReason} onChange={v=>reasonForArchive(v||"")}/>
-            <button disabled={!archiveReason.trim()} onClick={async()=>{if(await confirm(tr("بایگانی بدون حذف تاریخچه؟","Archive and retain history?"))&&await run("archive_version",{id:v.id,reason:archiveReason,confirm:true}))reasonForArchive("")}}>{tr("تأیید","Confirm")}</button></details>}
+          <p>
+            {v.id === active
+              ? l("active")
+              : v.archive_reason
+                ? l("archived") + " · " + v.archive_reason
+                : l("superseded")}
+          </p>
+          <button
+            onClick={() =>
+              download(
+                "plan-v" + v.version_no + ".json",
+                JSON.parse(v.snapshot_json),
+              )
+            }
+          >
+            JSON ↓
+          </button>
+          {v.id !== active && !v.archive_reason && (
+            <details>
+              <summary>{tr("بایگانی نسخه", "Archive version")}</summary>
+              <Field
+                name="reason"
+                value={archiveReason}
+                onChange={(v) => reasonForArchive(v || "")}
+              />
+              <button
+                disabled={!archiveReason.trim()}
+                onClick={async () => {
+                  if (
+                    (await confirm(
+                      tr(
+                        "بایگانی بدون حذف تاریخچه؟",
+                        "Archive and retain history?",
+                      ),
+                    )) &&
+                    (await run("archive_version", {
+                      id: v.id,
+                      reason: archiveReason,
+                      confirm: true,
+                    }))
+                  )
+                    reasonForArchive("");
+                }}
+              >
+                {tr("تأیید", "Confirm")}
+              </button>
+            </details>
+          )}
           <code>{v.snapshot_hash}</code>
           {diff(published, JSON.parse(v.snapshot_json))}
           <button

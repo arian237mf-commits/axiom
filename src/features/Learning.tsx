@@ -230,6 +230,15 @@ function Coverage() {
           "Study with output · verified assessment · level 3 or above",
         )}
       </p>
+      {a?.warnings?.map((w: Row) => (
+        <article key={w.course}>
+          {w.course} · {w.exam.title} · {w.exam.start_date} · {w.open}/{w.total}{" "}
+          {tr(
+            "بدون خروجی مطالعه، مرور کلی پیشنهاد می‌شود",
+            "without study output. Consider a survey of the syllabus.",
+          )}
+        </article>
+      ))}
       {Object.entries<number[]>(a?.courses || {}).map(
         ([k, [all, studied, verified, passed]]) => (
           <article key={k}>

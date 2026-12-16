@@ -141,6 +141,11 @@ impl Service<'_> {
         match op {
             "settings" => {
                 zone(&p["timezone"])?;
+                learning::intervals(p)?;
+                check(
+                    s(&p["confirmed_courses"]).split([',', '،']).count() <= 100,
+                    "SETTINGS",
+                )?;
                 check(
                     p["calendar"].is_null() || matches!(s(&p["calendar"]), "gregory" | "persian"),
                     "SETTINGS",
@@ -150,6 +155,10 @@ impl Service<'_> {
                     "SETTINGS",
                 )?;
                 for (k, min, max) in [
+                    ("review_limit", 1, 200),
+                    ("fresh_days", 1, 3650),
+                    ("exam_days", 1, 365),
+                    ("window_days", 1, 90),
                     ("week_start", 0, 6),
                     ("reserve_bp", 0, 10000),
                     ("font_size", 13, 24),

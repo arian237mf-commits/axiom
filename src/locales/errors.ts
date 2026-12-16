@@ -1,5 +1,8 @@
 const errors: Record<string, [string, string]> = {
-  REQUEST_REUSED:["شناسه درخواست قبلاً استفاده شده است.","The request ID has already been used. Refresh and retry."],
+  REQUEST_REUSED: [
+    "شناسه درخواست قبلاً استفاده شده است.",
+    "The request ID has already been used. Refresh and retry.",
+  ],
   STALE: [
     "داده‌ها تغییر کرده‌اند. دوباره بارگیری و پیشنهاد را بازسازی کنید.",
     "Changes detected. Reload and regenerate the proposal.",

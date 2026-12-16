@@ -15,6 +15,7 @@ import { useApp, type Row } from "../app/context";
 export default function Atlas() {
   const { state, tr, l, edit, run, notify } = useApp(),
     { nodes: all, edges: links, total } = state.atlas;
+  const [detail, inspect] = useState<Row>();
   const [query, filter] = useState(""),
     [collapsed, hide] = useState<string[]>([]),
     [area, choose] = useState(""),
@@ -193,13 +194,54 @@ export default function Atlas() {
               {k.title} · {k.level ?? "—"}
             </button>
             <small>
-              {k.effective_date} ·{" "}
+              {k.effective_date}{" "}
+              {k.stale === 1 && tr("شاهد قدیمی", "Older evidence")} ·{" "}
+              {tr("جلسه", "Sessions")} {k.sessions} · {tr("مرور", "Review")}{" "}
+              {k.due || "—"} ·{" "}
               {missing.length
                 ? tr("پیش‌نیازهای باز", "Open prerequisites") +
                   " · " +
                   missing.join("، ")
-                : tr("آماده", "Ready")}
+                : tr("در نمای فعلی مانعی دیده نشد", "No blocker in this view")}
             </small>
+            <button
+              onClick={async () => {
+                if (detail?.id === k.id) inspect(undefined);
+                else {
+                  const d = await run("path_for", { id: k.id }, true);
+                  if (d) inspect({ ...d, id: k.id, rev: state.revision });
+                }
+              }}
+            >
+              {tr("مسیر کامل و شواهد", "Full prerequisites and evidence")}
+            </button>
+            {detail?.id === k.id && detail?.rev === state.revision && (
+              <section>
+                <h3>
+                  {tr("تمام پیش‌نیازها", "All prerequisites")} ·{" "}
+                  {detail?.path.length}
+                </h3>
+                {detail?.path.map((p: Row) => (
+                  <p key={p.id}>
+                    {p.title} · {p.level ?? "—"} / {p.required}{" "}
+                    {(p.level ?? -1) < p.required &&
+                      tr("نیاز به بررسی", "Needs review")}
+                  </p>
+                ))}
+                <h3>
+                  {tr("تاریخچه", "History")} · {detail?.history.length}
+                </h3>
+                {detail?.history.map((h: Row, i: number) => (
+                  <p key={i}>
+                    {h.effective_date} · {h.title} ·{" "}
+                    {h.verified
+                      ? h.claimed_level
+                      : tr("خوداظهاری", "Self-report")}{" "}
+                    · {h.notes}
+                  </p>
+                ))}
+              </section>
+            )}
           </article>
         );
       })}

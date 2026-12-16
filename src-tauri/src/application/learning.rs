@@ -1,13 +1,31 @@
 use super::*;
 use engines::schedule::stamp;
-pub fn review(stage: usize, outcome: &str) -> R<(usize, i64)> {
-    const DAYS: [i64; 8] = [1, 3, 7, 14, 30, 60, 90, 180];
+const DEFAULTS: [i64; 8] = [1, 3, 7, 14, 30, 60, 90, 180];
+pub(super) fn intervals(settings: &V) -> R<[i64; 8]> {
+    if settings["review_days"].is_null() {
+        return Ok(DEFAULTS);
+    }
+    let mut values = [0; 8];
+    let mut parts = s(&settings["review_days"]).split([',', '،']);
+    let mut prior = 0;
+    for v in &mut values {
+        *v = parts
+            .next()
+            .and_then(|p| p.trim().parse().ok())
+            .ok_or(err("SETTINGS"))?;
+        check(*v > prior && *v <= 3650, "SETTINGS")?;
+        prior = *v;
+    }
+    check(parts.next().is_none(), "SETTINGS")?;
+    Ok(values)
+}
+fn review(stage: usize, outcome: &str, days: [i64; 8]) -> R<(usize, i64)> {
     check(stage < 8, "STAGE")?;
     Ok(match outcome {
         "again" => (0, 1),
-        "hard" => (stage.saturating_sub(1), DAYS[stage.saturating_sub(1)]),
-        "good" => ((stage + 1).min(7), DAYS[stage]),
-        "easy" => ((stage + 2).min(7), DAYS[(stage + 1).min(7)]),
+        "hard" => (stage.saturating_sub(1), days[stage.saturating_sub(1)]),
+        "good" => ((stage + 1).min(7), days[stage]),
+        "easy" => ((stage + 2).min(7), days[(stage + 1).min(7)]),
         _ => return Err(err("GRADE")),
     })
 }
@@ -19,12 +37,35 @@ impl Service<'_> {
             item["active"] != 0 && date(&item["due_date"])? <= self.today,
             "NOT_DUE",
         )?;
-        let (next, days) = review(n(&item["stage"]) as usize, s(&p["outcome"]))?;
+        check(self.review_allowance(self.today)? > 0, "REVIEW_LIMIT")?;
+        if !item["flashcard_id"].is_null() {
+            check(
+                self.get("flashcards", &item["flashcard_id"])?["active"] != 0,
+                "NOT_DUE",
+            )?;
+        }
+        let policy = intervals(&self.settings)?;
+        let (next, days) = review(n(&item["stage"]) as usize, s(&p["outcome"]), policy)?;
+        let version = if policy == DEFAULTS {
+            1
+        } else {
+            let serialized = json!(json!(policy).to_string());
+            let sql = "SELECT rowid+1 version FROM review_policies WHERE days=?";
+            if self.one(sql, std::slice::from_ref(&serialized))?.is_null() {
+                self.put(
+                    "review_policies",
+                    &V::Null,
+                    json!({"days":serialized}),
+                    "ReviewPolicyRecorded",
+                )?;
+            }
+            n(&self.one(sql, &[serialized])?["version"])
+        };
         let due = self.today + Duration::days(days);
         self.put(
             "review_items",
             id,
-            json!({"stage":next,"due_date":due}),
+            json!({"stage":next,"due_date":due,"policy_version":version}),
             "Rescheduled",
         )?;
         self.put("review_logs",&V::Null,json!({"review_item_id":id,"outcome":p["outcome"],"stage_before":item["stage"],"stage_after":next,"due_before":item["due_date"],"due_after":due,"reviewed_at_ms":self.now,"local_date":self.today,"request_id":self.req,"session_id":p["session_id"]}),"ReviewSubmitted")
@@ -81,6 +122,9 @@ impl Service<'_> {
                         && r["max_score"].is_null() == r["raw_score"].is_null(),
                     "ASSESSMENT",
                 )?;
+                if !id.is_null() {
+                    check(self.one("SELECT id FROM mastery_evidence WHERE assessment_id=? AND verified=1 AND deleted_at_ms IS NULL AND (node_id IS NOT ? OR effective_date<?) LIMIT 1",&[id.clone(),r["node_id"].clone(),r["assessed_date"].clone()])?.is_null(),"EVIDENCE")?;
+                }
                 *event = "AssessmentRecorded";
             }
             "mastery_evidence" => {
@@ -117,12 +161,25 @@ impl Service<'_> {
         self.query("SELECT r.*,coalesce(f.front,k.title,p.title,r.front) question,coalesce(f.back,k.description_md,p.solution_md,r.back) answer
  FROM review_items r LEFT JOIN flashcards f ON r.flashcard_id=f.id LEFT JOIN knowledge_nodes k ON r.node_id=k.id LEFT JOIN problem_records p ON r.problem_id=p.id
  WHERE r.deleted_at_ms IS NULL AND r.due_date<=? AND r.active IS NOT 0 AND f.deleted_at_ms IS NULL AND f.active IS NOT 0 AND k.deleted_at_ms IS NULL AND p.deleted_at_ms IS NULL
- ORDER BY r.due_date,r.priority DESC,r.id LIMIT 100",&[json!(self.today)])
+ ORDER BY r.due_date,r.priority DESC,r.id LIMIT ?",&[json!(self.today),json!(self.review_allowance(self.today)?)])
+    }
+    pub(crate) fn path_for(&self, id: &V) -> R<V> {
+        self.get("knowledge_nodes", id)?;
+        let path=self.query("WITH RECURSIVE path(id,required) AS (
+        SELECT from_node_id,coalesce(required_level,3) FROM knowledge_edges WHERE to_node_id=? AND edge_type='prerequisite' AND deleted_at_ms IS NULL
+        UNION SELECT e.from_node_id,coalesce(e.required_level,3) FROM knowledge_edges e JOIN path p ON e.to_node_id=p.id WHERE e.edge_type='prerequisite' AND e.deleted_at_ms IS NULL)
+        SELECT k.id,k.title,max(p.required) required,(SELECT m.claimed_level FROM mastery_evidence m JOIN assessments a ON a.id=m.assessment_id AND a.node_id=m.node_id AND a.deleted_at_ms IS NULL WHERE m.node_id=k.id AND m.verified=1 AND m.deleted_at_ms IS NULL ORDER BY m.effective_date DESC,m.created_at_ms DESC,m.id LIMIT 1) level
+        FROM path p JOIN knowledge_nodes k ON k.id=p.id AND k.deleted_at_ms IS NULL GROUP BY k.id ORDER BY k.title,k.id",std::slice::from_ref(id))?;
+        let history=self.query("SELECT e.effective_date,e.claimed_level,e.verified,e.notes,a.title,a.result FROM mastery_evidence e LEFT JOIN assessments a ON a.id=e.assessment_id AND a.deleted_at_ms IS NULL WHERE e.node_id=? AND e.deleted_at_ms IS NULL ORDER BY e.effective_date DESC,e.created_at_ms DESC,e.id",std::slice::from_ref(id))?;
+        Ok(json!({"path":path,"history":history}))
     }
     pub(crate) fn atlas(&self) -> R<V> {
-        let nodes=self.query("WITH evidence AS (SELECT e.*,row_number() OVER(PARTITION BY e.node_id ORDER BY effective_date DESC,e.created_at_ms DESC,e.id) rn FROM mastery_evidence e JOIN assessments a ON a.id=e.assessment_id WHERE e.verified=1 AND e.deleted_at_ms IS NULL AND a.deleted_at_ms IS NULL)
- SELECT k.*,e.claimed_level level,e.effective_date, (trim(coalesce(k.studied_output,''))!='' OR EXISTS(SELECT 1 FROM study_sessions ss WHERE ss.node_id=k.id AND ss.deleted_at_ms IS NULL AND trim(coalesce(ss.outcome,''))!='')) studied
- FROM knowledge_nodes k LEFT JOIN evidence e ON e.node_id=k.id AND e.rn=1 WHERE k.deleted_at_ms IS NULL ORDER BY k.sort_order,k.id LIMIT 500",&[])?;
+        let nodes=self.query("WITH evidence AS (SELECT e.*,row_number() OVER(PARTITION BY e.node_id ORDER BY effective_date DESC,e.created_at_ms DESC,e.id) rn FROM mastery_evidence e JOIN assessments a ON a.id=e.assessment_id AND a.node_id=e.node_id WHERE e.verified=1 AND e.deleted_at_ms IS NULL AND a.deleted_at_ms IS NULL)
+ SELECT k.*,e.claimed_level level,e.effective_date, (e.effective_date<?) stale,
+ (SELECT count(*) FROM study_sessions ss WHERE ss.node_id=k.id AND ss.deleted_at_ms IS NULL) sessions,
+ (SELECT min(r.due_date) FROM review_items r WHERE r.node_id=k.id AND r.active IS NOT 0 AND r.deleted_at_ms IS NULL) due,
+ (trim(coalesce(k.studied_output,''))!='' OR EXISTS(SELECT 1 FROM study_sessions ss WHERE ss.node_id=k.id AND ss.deleted_at_ms IS NULL AND trim(coalesce(ss.outcome,''))!='')) studied
+ FROM knowledge_nodes k LEFT JOIN evidence e ON e.node_id=k.id AND e.rn=1 WHERE k.deleted_at_ms IS NULL ORDER BY k.sort_order,k.id LIMIT 500",&[json!(self.today-Duration::days(self.settings["fresh_days"].as_i64().unwrap_or(90).clamp(1,3650)))])?;
         let edges = self.query(
             "SELECT * FROM knowledge_edges WHERE deleted_at_ms IS NULL ORDER BY id LIMIT 3000",
             &[],
@@ -134,6 +191,27 @@ impl Service<'_> {
  sum(trim(coalesce(k.studied_output,''))!='' OR EXISTS(SELECT 1 FROM study_sessions ss WHERE ss.node_id=k.id AND ss.deleted_at_ms IS NULL AND trim(coalesce(ss.outcome,''))!='')) studied,
  count(latest.node_id) assessed,coalesce(sum(latest.claimed_level>=3),0) mastered
  FROM knowledge_nodes k LEFT JOIN latest ON latest.node_id=k.id AND latest.ord=1 WHERE k.deleted_at_ms IS NULL GROUP BY k.course_scope_key,k.chapter",&[])?;
+        let mut warnings = vec![];
+        for key in s(&self.settings["confirmed_courses"])
+            .split([',', '،'])
+            .map(str::trim)
+            .filter(|x| !x.is_empty())
+            .collect::<std::collections::BTreeSet<_>>()
+        {
+            let rows: Vec<_> = summaries
+                .iter()
+                .filter(|k| k["course_scope_key"] == key)
+                .collect();
+            let total: i64 = rows.iter().map(|k| n(&k["total"])).sum();
+            let studied: i64 = rows.iter().map(|k| n(&k["studied"])).sum();
+            if total == 0 || (total - studied) * 10 < 3 * total {
+                continue;
+            }
+            let exam=self.one("SELECT e.title,e.start_date FROM calendar_events e WHERE e.deleted_at_ms IS NULL AND e.kind='exam' AND e.start_date BETWEEN ? AND ? AND EXISTS(SELECT 1 FROM knowledge_nodes k WHERE k.area_id=e.area_id AND k.course_scope_key=? AND k.deleted_at_ms IS NULL) ORDER BY e.start_date,e.id LIMIT 1",&[json!(self.today),json!(self.today+Duration::days(self.settings["exam_days"].as_i64().unwrap_or(21).clamp(1,365))),json!(key)])?;
+            if !exam.is_null() {
+                warnings.push(json!({"course":key,"total":total,"open":total-studied,"exam":exam}));
+            }
+        }
         for k in &summaries {
             let x = courses
                 .entry(format!(
@@ -148,7 +226,7 @@ impl Service<'_> {
             x[3] += n(&k["mastered"]);
         }
         Ok(
-            json!({"nodes":nodes,"edges":edges,"courses":courses,"total":scalar(self.db,"select count(*) from knowledge_nodes where deleted_at_ms is null")?}),
+            json!({"warnings":warnings,"nodes":nodes,"edges":edges,"courses":courses,"total":scalar(self.db,"select count(*) from knowledge_nodes where deleted_at_ms is null")?}),
         )
     }
 }
