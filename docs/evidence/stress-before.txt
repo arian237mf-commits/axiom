@@ -1,0 +1,9 @@
+   Compiling axiom v1.0.0 (<repo>/src-tauri)
+    Finished `test` profile [unoptimized] target(s) in 6.07s
+     Running tests/stress.rs (src-tauri/target/debug/build/axiom/367c4ca72ee80837/out/stress-367c4ca72ee80837)
+
+running 1 test
+Rust debug fixture · reopen 2.391145ms · dashboard n=40 p50=36089us p95=72914us · knowledge DTO 11.584787785s · search 56.480539ms
+test specified_volume ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.75s

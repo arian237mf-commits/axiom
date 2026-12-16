@@ -1,0 +1,28 @@
+# From a Windows x64 Developer PowerShell with MSVC + Windows SDK installed.
+param([switch]$BuildInstaller)
+$ErrorActionPreference = 'Stop'
+Set-Location (Join-Path $PSScriptRoot '..')
+function Invoke-AxiomCheck {
+    param([scriptblock] $Check)
+    Write-Host $Check.ToString()
+    & $Check
+    if ($LASTEXITCODE -ne 0) { throw "Failed with exit code $LASTEXITCODE" }
+}
+Invoke-AxiomCheck { pnpm install --frozen-lockfile }
+Invoke-AxiomCheck { pnpm lint }
+Invoke-AxiomCheck { pnpm typecheck }
+Invoke-AxiomCheck { pnpm test }
+Invoke-AxiomCheck { pnpm build }
+Invoke-AxiomCheck { cargo fmt --manifest-path src-tauri/Cargo.toml -- --check }
+Invoke-AxiomCheck { cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings }
+Invoke-AxiomCheck { cargo test --manifest-path src-tauri/Cargo.toml --locked }
+Invoke-AxiomCheck { cargo build --manifest-path src-tauri/Cargo.toml --locked --features harness --bin harness }
+if (!$env:CHROMIUM) { Invoke-AxiomCheck { pnpm exec playwright install chromium } }
+Invoke-AxiomCheck { pnpm test:e2e }
+if ($BuildInstaller) {
+    Invoke-AxiomCheck { pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis }
+    $packages = Get-ChildItem 'src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe'
+    if (!$packages) { throw 'NSIS installer missing' }
+    $packages | Get-FileHash -Algorithm SHA256
+    $packages | Get-AuthenticodeSignature
+}

@@ -1,0 +1,8 @@
+    Finished `test` profile [unoptimized] target(s) in 0.14s
+     Running tests/stress.rs (src-tauri/target/debug/build/axiom/d3f564d4f464d9fa/out/stress-d3f564d4f464d9fa)
+
+running 1 test
+Rust debug fixture · reopen 3.752168ms · dashboard n=40 p50=22511us p95=27601us · knowledge DTO 89.635539ms · search 69.467395ms
+test specified_volume ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.00s

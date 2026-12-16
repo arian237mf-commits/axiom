@@ -1,0 +1,59 @@
+00e9d4b9a1fc262393234092f4aa5ec565479caed2801d2df01634a7429674eb  <build>/MicrosoftEdgeWebView2RuntimeInstallerX64.exe
+MakeNSIS v3.11-1 - Copyright 1999-2025 Contributors
+See the file COPYING for license details.
+Credits can be found in the Users Manual.
+
+Command line defined: "BINDIR=<repo>/src-tauri/target/x86_64-pc-windows-gnu/release"
+Command line defined: "WEBVIEW=<build>/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+Command line defined: "OUTDIR=<artifacts>"
+Processing script file: "scripts/qa.nsi" (UTF8)
+
+Processed 1 file, writing output (amd64-unicode):
+
+Output: "<artifacts>/AXIOM_1.0.0_x64_QA-setup.exe"
+Install: 3 pages (192 bytes), 1 section (4120 bytes), 429 instructions (12012 bytes), 197 strings (6240 bytes), 1 language table (266 bytes).
+Uninstall: 2 pages (192 bytes), 1 section (4120 bytes), 62 instructions (1736 bytes), 100 strings (2866 bytes), 1 language table (250 bytes).
+Datablock optimizer saved 1888 bytes (~0.0%).
+
+Using zlib compression.
+
+EXE header size:              117248 / 103936 bytes
+Install code:                   4050 / 21290 bytes
+Install data:              309365549 / 342928156 bytes
+Uninstall code+data:           11319 / 15639 bytes
+CRC (0xEFF2DE6A):                  4 / 4 bytes
+
+Total size:                309498170 / 343069025 bytes (90.2%)
+<artifacts>/AXIOM_1.0.0_x64_QA-setup.exe: PE32+ executable for MS Windows 5.01 (GUI), x86-64 (stripped to external PDB), 9 sections
+
+7-Zip (z) 25.01 (x64) : Copyright (c) 1999-2025 Igor Pavlov : 2025-08-03
+ 64-bit locale=C.UTF-8 Threads:3 OPEN_MAX:16384, ASM
+
+Scanning the drive for archives:
+1 file, 309498170 bytes (296 MiB)
+
+Testing archive: <artifacts>/AXIOM_1.0.0_x64_QA-setup.exe
+--
+Path = <artifacts>/AXIOM_1.0.0_x64_QA-setup.exe
+Type = Nsis
+Physical Size = 309498170
+Method = Deflate
+Solid = -
+64-bit = +
+Headers Size = 21262
+Embedded Stub Size = 117248
+SubType = NSIS-3 Unicode 64-bit BadCmd=13
+
+Everything is Ok
+
+Files: 10
+Size:       295406344
+Compressed: 309498170
+<repo>/src-tauri/target/x86_64-pc-windows-gnu/release/axiom.exe: OK
+<repo>/src-tauri/target/x86_64-pc-windows-gnu/release/WebView2Loader.dll: OK
+<build>/MicrosoftEdgeWebView2RuntimeInstallerX64.exe: OK
+docs/USER_GUIDE_FA.md: OK
+docs/RELEASE_NOTES.md: OK
+THIRD_PARTY_NOTICES.md: OK
+LICENSES.txt: OK
+5ce69a313cdc9b36c4441403fa8c3e9abbce46a5b335a31c8dda59ee44bcd089  <artifacts>/AXIOM_1.0.0_x64_QA-setup.exe

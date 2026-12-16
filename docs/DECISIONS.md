@@ -14,3 +14,19 @@ Daily proposals use UTC minute windows derived from selected-zone wall time. Sub
 
 ## 006 • Learning and focus
 Confirmed study_sessions are the only time ledger. Only assessments backed by a note of evidence and explicit verification establish levels. A flashcard creates a stage-zero item on the chosen local day. Grade uses calendar dates, not elapsed hours. Standalone cards and linked problems or nodes remain separate. Reject overlapping session intervals, including pauses in a focus envelope. The backend checkpoints at 30 seconds, rejects ambiguous intervals after process replacement, clock divergence or a gap over 45 seconds. The timer never infers completion. Local reminders record attempts before dispatch.
+
+## 007 • Representation and UI dependencies
+
+Use React state and a route-wide revision-invalidated snapshot. There is no independently writable frontend cache. This reduces stale derived state and carries the cost of larger re-reads. A shared catalog describes forms in two languages. Commands use Serde with action-specific validation and an outer Zod state check. The UI currently has dynamic JSON fields, so contract tests are essential. CSS variables and native dialog semantics replace a CSS utility toolkit and component library. Use local SVG charts with tabular equivalents, local date helpers and an agenda-style calendar. These choices save dependencies and leave extra work for calendar grids, resizing and accessibility. React Flow with an ELK worker remains the graph renderer.
+
+## 008 • Data protection and local extension
+
+Store a consistent SQLite snapshot and SHA-256 managed files in a stored ZIP under the application lock. Trade archive size for bounded extraction and simpler validation. Check the actual database schema against a fresh migration and reject unsupported versions. A rollback directory protects two directory renames across interruption. Pre-migration copies use the SQLite backup API. They require engineering recovery. Backups and the device outbox contain sensitive content. Ordinary local OS protection is the current trust boundary. Optional archive encryption has not been added. Avoiding a live sync process keeps local-only operation explicit.
+
+## 009 • Reporting and performance
+
+Keep two distinct totals for the first and latest accepted daily revisions. Suppress distribution drift for a filtered subset. Two consecutive completed rolling seven-day periods with sufficient samples can recommend a review. A recorded exception suppresses the recommendation. Shares currently come from the current projection. Historical allocations and adjusted exceptions still require additional work. Use ISO date indexes and a partial index for study outputs. The §13 fixture exposed a correlated scan across topics and sessions. Migration 003 cut the observed service time substantially. Bound the interactive graph projection to 500 nodes and 3000 edges. Normalized parameterized substring queries preserve original text and avoid FTS query syntax. Large, exhaustive search remains a performance risk.
+
+## 010 • Windows engineering delivery
+
+Use a target-specific Tauri shell, LLVM-MinGW and Rust Windows GNU target to produce a real x64 GUI binary on the available Linux host. A separate NSIS per-user QA script embeds Evergreen x64 and the loader. Release optimization level 1 reduced cross-link cost. Static PE inspection, archive test and byte comparisons validate the package contents. They cannot establish Windows behavior. The intended production build remains a Windows x64 MSVC Tauri NSIS build. No release identity, certificate or CI deployment was assumed. The current installer is labeled QA in its filename, welcome page and Start entry. The same app identifier keeps data compatibility possible and requires a separate test account to protect live data.

@@ -1,92 +1,367 @@
 pub(crate) mod files;
 use super::*;
-mod reports;
 pub(crate) mod dashboard;
-mod research;
 mod execution;
-mod learning;
 mod focus;
+mod learning;
 mod notifications;
 pub(crate) mod plans;
-const HIDDEN:&[&str]=&["due_at_ms","completed_at_ms","occurrence_key","start_at_ms","end_at_ms","focus_session_id","converted_project_id","stage","policy_version","deleted_at_ms"];
-impl Service<'_>{
- pub(crate) fn page(&self,p:&V)->R<V>{
- let t=s(&p["table"]);check(CATALOG[t].is_object()&&!matches!(t,"settings"|"attachments"),"TABLE")?;
- let offset=n(&p["offset"]).max(0);
- let filter=if p["trash"]==true{"deleted_at_ms IS NOT NULL"}else{"deleted_at_ms IS NULL"};
- let items=self.query(&format!("SELECT * FROM {t} WHERE {filter} ORDER BY updated_at_ms DESC,id LIMIT 100 OFFSET ?"),&[json!(offset)])?;
- let total=scalar(self.db,&format!("SELECT count(*) FROM {t} WHERE {filter}"))?;
- Ok(json!({"items":items,"total":total,"next_cursor":(offset+100<total).then_some(offset+100)}))}
- pub(crate) fn state(&self,p:&V,demo:bool)->R<V>{
- let mut result=json!({"route":p["route"],"today":self.today,"now":self.now,"revision":self.rev,"settings":self.settings,"demo":demo,"data":{},"options":{}});
- for t in list(&p["tables"]){result["data"][s(t)]=self.page(&json!({"table":t,"offset":p["offset"],"trash":p["trash"]}))?;}
- for t in list(&p["options"]){let name=s(t);let fields=&CATALOG[name]["fields"];check(fields.is_object(),"TABLE")?;
- let label=["title","front","metric_name","local_date","kind"].into_iter().find(|&x|!fields[x].is_null()).unwrap_or("id");
- result["options"][name]=json!(self.query(&format!("SELECT id,{label} AS title FROM {name} WHERE deleted_at_ms IS NULL ORDER BY updated_at_ms DESC,id LIMIT 500"),&[])?);}
- if p["route"]=="goals"{result["strategy"]=self.strategy()?;}
- if p["route"]=="today"{result["day"]=self.one("SELECT * FROM daily_plans WHERE local_date=? ORDER BY revision_no DESC LIMIT 1",&[json!(self.today)])?;}
-if matches!(s(&p["route"]),"resources"|"focus"){result["files"]=json!(self.query("SELECT id,resource_id,managed,original_name,size_bytes FROM attachments WHERE deleted_at_ms IS NULL ORDER BY created_at_ms DESC LIMIT 500",&[])?);}
- if matches!(s(&p["route"]),"knowledge"|"study"|"languages"){result["queue"]=json!(self.queue()?);result["atlas"]=self.atlas()?;}
- 
- result["focus"]=self.active()?;
- if p["route"]=="dashboard"{result["dashboard"]=self.dashboard(p)?;}
- if matches!(s(&p["route"]),"analytics"|"reviews"|"recovery"){result["report"]=self.report(&V::Null)?;}
- Ok(result)}
- pub(crate) fn save(&self,p:&V)->R<V>{
- let t=s(&p["table"]);let id=&p["id"];check(CATALOG[t]["internal"]==false,"CHANGE_REQUEST_REQUIRED")?;
- let mut d=p["data"].clone();let object=d.as_object().ok_or(err("FIELDS"))?;
- check(!object.is_empty()&&object.keys().all(|k|!HIDDEN.contains(&k.as_str())&&!CATALOG[t]["fields"][k].is_null()),"FIELD")?;
- let old=if id.is_null(){V::Null}else{self.get(t,id)?};
- let mut event="RecordSaved";
- if t=="life_areas"&&!id.is_null()&&self.one("SELECT id FROM allocation_rules WHERE area_id=? AND deleted_at_ms IS NULL",std::slice::from_ref(id))?!=V::Null{return Err(err("CHANGE_REQUEST_REQUIRED"))}
- if t=="metric_observations"{let m=self.get("goal_metrics",&d["metric_id"])?;check(m["type"]!="checkpoint"||d["value"]==0||d["value"]==1,"METRIC")?;}
- self.validate_execution(t,id,&mut d,&old,&mut event)?;if event=="CalendarConflictOverride"&&p["override"]!=true{return Err(err("CONFLICT"))}
- self.learning(t,id,&mut d,&old,&mut event)?;
- self.research(t,p,&mut d,&old,&mut event)?;
- 
- // domain validation
- let active=d["active"]!=0;
- let saved=self.put(t,id,d,event)?;
- if id.is_null()&&t=="flashcards"{self.put("review_items",&V::Null,json!({"flashcard_id":saved,"stage":0,"policy_version":1,"active":active as i64,"due_date":self.today}),"ReviewScheduled")?;}
- Ok(saved)}
- pub(crate) fn mutate(&self,op:&str,p:&V)->R<V>{
- match op{
- "settings"=>{zone(&p["timezone"])?;check(matches!(s(&p["locale"]),"fa"|"en")&&p.to_string().len()<32000,"SETTINGS")?;
- let old=self.one("select id from settings where key='user'",&[])?;
- self.put("settings",&old["id"],json!({"key":"user","value_json":p.to_string(),"schema_version":1}),"SettingsChanged")},
- "save"=>self.save(p),
- "purge"=>{let t=s(&p["table"]);let id=&p["id"];check(CATALOG[t]["internal"]==false&&p["confirm"]=="DELETE","CONFIRM")?;
- check(self.one(&format!("SELECT id FROM {t} WHERE id=? AND deleted_at_ms IS NOT NULL"),std::slice::from_ref(id))?.is_object(),"MISSING")?;
- check(self.one("SELECT key FROM plan_keys WHERE row_id=?",std::slice::from_ref(id))?.is_null(),"STRATEGIC")?;
- for (table,spec) in CATALOG.as_object().unwrap(){for(col,f) in spec["fields"].as_object().unwrap(){if s(&f["kind"])==format!("@{t}"){
- check(self.one(&format!("SELECT id FROM {table} WHERE {col}=? LIMIT 1"),std::slice::from_ref(id))?.is_null(),"DEPENDENCIES")?;}}}
- let prev=self.one(&format!("SELECT revision FROM {t} WHERE id=?"),std::slice::from_ref(id))?;
- self.db.execute(&format!("DELETE FROM {t} WHERE id=? AND deleted_at_ms IS NOT NULL"),[s(id)])?;
- self.log(t,id,"delete",n(&prev["revision"]),"Purged",&json!({"tombstone":true}))?;Ok(json!(true))},
- "record_review"=>self.review_report(p),"recover"=>self.recover(p),"reconcile"=>self.reconcile(),"snooze"=>self.snooze(p),
- "convert"=>self.convert(p),"grade"=>self.grade(p),
- "bulk"=>{let entries=list(&p["entries"]);check(!entries.is_empty()&&entries.len()<=10000,"LIMIT")?;
- let mut ids=json!({});let mut count=0;
- for item in entries{let mut data=item["data"].clone();let t=s(&item["table"]);check(matches!(t,"calendar_events"|"recurrence_rules"|"resources"|"flashcards"|"knowledge_nodes"|"knowledge_edges"|"languages"|"language_skills"|"visions"|"tasks"),"TABLE")?;
- if t=="calendar_events"&&!data["external_uid"].is_null()&&self.one("SELECT id FROM calendar_events WHERE external_uid=? AND deleted_at_ms IS NULL",&[data["external_uid"].clone()])?.is_object(){continue}
- for (f,v)in data.as_object_mut().ok_or(err("FIELDS"))?{if s(&CATALOG[t]["fields"][f]["kind"]).starts_with('@')&&s(v).starts_with('$'){*v=ids[s(v)].clone();check(!v.is_null(),"REFERENCE")?;}}
- let id=self.save(&json!({"table":t,"data":data,"override":p["override"]}))?;
- if item["key"].is_string(){ids[s(&item["key"])]=id;}count+=1;}
- Ok(json!({"count":count}))},
- "complete"|"split"=>self.task_action(op,p),"accept"=>self.accept(p),"occurrence"=>self.materialize(p),
- "draft"|"publish"|"request_change"|"decide"|"apply"=>self.plan(op,p),
- "trash"|"restore"=>{let t=s(&p["table"]);check(CATALOG[t]["internal"]==false,"CHANGE_REQUEST_REQUIRED")?;
- let id=&p["id"];let old=self.one(&format!("SELECT * FROM {t} WHERE id=?"),std::slice::from_ref(id))?;
- check(!old.is_null()&&old["deleted_at_ms"].is_null()==(op=="trash"),"MISSING")?;
- if t=="life_areas"{check(self.one("SELECT id FROM allocation_rules WHERE deleted_at_ms IS NULL AND area_id=?",std::slice::from_ref(id))?.is_null(),"CHANGE_REQUEST_REQUIRED")?;}
- if op=="trash"&&matches!(t,"tasks"|"knowledge_nodes"|"life_areas"|"resources"){for col in ["task_id","node_id","area_id","resource_id"]{check(self.active()?[col]!=*id,"ACTIVE")?;}}
- if op=="restore"{
- for (k,f) in CATALOG[t]["fields"].as_object().unwrap(){if let Some(target)=s(&f["kind"]).strip_prefix('@')&& !old[k].is_null(){self.get(target,&old[k])?;}}
- let mut event="";self.validate_execution(t,id,&mut json!({}),&old,&mut event)?;
- if t=="study_sessions"{self.check_session(n(&old["start_at_ms"]),n(&old["end_at_ms"]),id)?;}
- if t=="projects"{self.research(t,p,&mut old.clone(),&V::Null,&mut event)?;}}
- let x=if op=="trash"{json!(self.now)}else{V::Null};
- self.put(t,&p["id"],json!({"deleted_at_ms":x}),if op=="trash"{"Archived"}else{"Restored"})},
- _=>Err(err("COMMAND"))}}
-}
+mod reports;
+mod research;
+const HIDDEN: &[&str] = &[
+    "due_at_ms",
+    "completed_at_ms",
+    "occurrence_key",
+    "start_at_ms",
+    "end_at_ms",
+    "focus_session_id",
+    "converted_project_id",
+    "stage",
+    "policy_version",
+    "deleted_at_ms",
+];
+impl Service<'_> {
+    pub(crate) fn page(&self, p: &V) -> R<V> {
+        let t = s(&p["table"]);
+        check(
+            CATALOG[t].is_object() && !matches!(t, "settings" | "attachments"),
+            "TABLE",
+        )?;
+        let offset = n(&p["offset"]).max(0);
+        let filter = if p["trash"] == true {
+            "deleted_at_ms IS NOT NULL"
+        } else {
+            "deleted_at_ms IS NULL"
+        };
+        let items = self.query(
+            &format!(
+                "SELECT * FROM {t} WHERE {filter} ORDER BY updated_at_ms DESC,id LIMIT 100 OFFSET ?"
+            ),
+            &[json!(offset)],
+        )?;
+        let total = scalar(self.db, &format!("SELECT count(*) FROM {t} WHERE {filter}"))?;
+        Ok(
+            json!({"items":items,"total":total,"next_cursor":(offset+100<total).then_some(offset+100)}),
+        )
+    }
+    pub(crate) fn state(&self, p: &V, demo: bool) -> R<V> {
+        let mut result = json!({"route":p["route"],"today":self.today,"now":self.now,"revision":self.rev,"settings":self.settings,"demo":demo,"data":{},"options":{}});
+        for t in list(&p["tables"]) {
+            result["data"][s(t)] =
+                self.page(&json!({"table":t,"offset":p["offset"],"trash":p["trash"]}))?;
+        }
+        for t in list(&p["options"]) {
+            let name = s(t);
+            let fields = &CATALOG[name]["fields"];
+            check(fields.is_object(), "TABLE")?;
+            let label = ["title", "front", "metric_name", "local_date", "kind"]
+                .into_iter()
+                .find(|&x| !fields[x].is_null())
+                .unwrap_or("id");
+            result["options"][name]=json!(self.query(&format!("SELECT id,{label} AS title FROM {name} WHERE deleted_at_ms IS NULL ORDER BY updated_at_ms DESC,id LIMIT 500"),&[])?);
+        }
+        if p["route"] == "goals" {
+            result["strategy"] = self.strategy()?;
+        }
+        if p["route"] == "today" {
+            result["day"] = self.one(
+                "SELECT * FROM daily_plans WHERE local_date=? ORDER BY revision_no DESC LIMIT 1",
+                &[json!(self.today)],
+            )?;
+        }
+        if matches!(s(&p["route"]), "resources" | "focus") {
+            result["files"]=json!(self.query("SELECT id,resource_id,managed,original_name,size_bytes FROM attachments WHERE deleted_at_ms IS NULL ORDER BY created_at_ms DESC LIMIT 500",&[])?);
+        }
+        if matches!(s(&p["route"]), "knowledge" | "study" | "languages") {
+            result["queue"] = json!(self.queue()?);
+            result["atlas"] = self.atlas()?;
+        }
 
+        result["focus"] = self.active()?;
+        if p["route"] == "dashboard" {
+            result["dashboard"] = self.dashboard(p)?;
+        }
+        if matches!(s(&p["route"]), "analytics" | "reviews" | "recovery") {
+            result["report"] = self.report(&V::Null)?;
+        }
+        Ok(result)
+    }
+    pub(crate) fn save(&self, p: &V) -> R<V> {
+        let t = s(&p["table"]);
+        let id = &p["id"];
+        check(CATALOG[t]["internal"] == false, "CHANGE_REQUEST_REQUIRED")?;
+        let mut d = p["data"].clone();
+        let object = d.as_object().ok_or(err("FIELDS"))?;
+        check(
+            !object.is_empty()
+                && object
+                    .keys()
+                    .all(|k| !HIDDEN.contains(&k.as_str()) && !CATALOG[t]["fields"][k].is_null()),
+            "FIELD",
+        )?;
+        let old = if id.is_null() {
+            V::Null
+        } else {
+            self.get(t, id)?
+        };
+        let mut event = "RecordSaved";
+        if t == "life_areas"
+            && !id.is_null()
+            && self.one(
+                "SELECT id FROM allocation_rules WHERE area_id=? AND deleted_at_ms IS NULL",
+                std::slice::from_ref(id),
+            )? != V::Null
+        {
+            return Err(err("CHANGE_REQUEST_REQUIRED"));
+        }
+        if t == "metric_observations" {
+            let m = self.get("goal_metrics", &d["metric_id"])?;
+            check(
+                m["type"] != "checkpoint" || d["value"] == 0 || d["value"] == 1,
+                "METRIC",
+            )?;
+        }
+        self.validate_execution(t, id, &mut d, &old, &mut event)?;
+        if event == "CalendarConflictOverride" && p["override"] != true {
+            return Err(err("CONFLICT"));
+        }
+        self.learning(t, id, &mut d, &old, &mut event)?;
+        self.research(t, p, &mut d, &old, &mut event)?;
+
+        // domain validation
+        let active = d["active"] != 0;
+        let saved = self.put(t, id, d, event)?;
+        if id.is_null() && t == "flashcards" {
+            self.put("review_items",&V::Null,json!({"flashcard_id":saved,"stage":0,"policy_version":1,"active":active as i64,"due_date":self.today}),"ReviewScheduled")?;
+        }
+        Ok(saved)
+    }
+    pub(crate) fn mutate(&self, op: &str, p: &V) -> R<V> {
+        match op {
+            "settings" => {
+                zone(&p["timezone"])?;
+                check(
+                    p["calendar"].is_null() || matches!(s(&p["calendar"]), "gregory" | "persian"),
+                    "SETTINGS",
+                )?;
+                check(
+                    p["theme"].is_null() || matches!(s(&p["theme"]), "dark" | "light"),
+                    "SETTINGS",
+                )?;
+                for (k, min, max) in [
+                    ("week_start", 0, 6),
+                    ("reserve_bp", 0, 10000),
+                    ("font_size", 13, 24),
+                    ("daily_limit", 0, 100),
+                    ("recovery_days", 1, 365),
+                    ("sample_days", 1, 365),
+                    ("sample_minutes", 0, 100000),
+                    ("drift_info", 1, 100),
+                    ("drift_review", 1, 100),
+                    ("project_cap", 1, 100),
+                    ("pomodoro", 1, 180),
+                ] {
+                    if !p[k].is_null() {
+                        check(
+                            p[k].as_i64().is_some_and(|x| (min..=max).contains(&x)),
+                            "SETTINGS",
+                        )?;
+                    }
+                }
+                for k in ["morning", "quiet_start", "quiet_end"] {
+                    if !p[k].is_null() {
+                        time(&p[k])?;
+                    }
+                }
+                if !p["weights"].is_null() {
+                    let weights: [f64; 5] = serde_json::from_value(p["weights"].clone())?;
+                    check(
+                        weights.iter().all(|w| *w >= 0.)
+                            && (weights.iter().sum::<f64>() - 1.).abs() < 1e-6,
+                        "WEIGHTS",
+                    )?;
+                }
+                check(
+                    matches!(s(&p["locale"]), "fa" | "en") && p.to_string().len() < 32000,
+                    "SETTINGS",
+                )?;
+                let old = self.one("select id from settings where key='user'", &[])?;
+                self.put(
+                    "settings",
+                    &old["id"],
+                    json!({"key":"user","value_json":p.to_string(),"schema_version":1}),
+                    "SettingsChanged",
+                )
+            }
+            "save" => self.save(p),
+            "purge" => {
+                let t = s(&p["table"]);
+                let id = &p["id"];
+                check(
+                    CATALOG[t]["internal"] == false && p["confirm"] == "DELETE",
+                    "CONFIRM",
+                )?;
+                check(
+                    self.one(
+                        &format!("SELECT id FROM {t} WHERE id=? AND deleted_at_ms IS NOT NULL"),
+                        std::slice::from_ref(id),
+                    )?
+                    .is_object(),
+                    "MISSING",
+                )?;
+                check(
+                    self.one(
+                        "SELECT key FROM plan_keys WHERE row_id=?",
+                        std::slice::from_ref(id),
+                    )?
+                    .is_null(),
+                    "STRATEGIC",
+                )?;
+                for (table, spec) in CATALOG.as_object().unwrap() {
+                    for (col, f) in spec["fields"].as_object().unwrap() {
+                        if s(&f["kind"]) == format!("@{t}") {
+                            check(
+                                self.one(
+                                    &format!("SELECT id FROM {table} WHERE {col}=? LIMIT 1"),
+                                    std::slice::from_ref(id),
+                                )?
+                                .is_null(),
+                                "DEPENDENCIES",
+                            )?;
+                        }
+                    }
+                }
+                let prev = self.one(
+                    &format!("SELECT revision FROM {t} WHERE id=?"),
+                    std::slice::from_ref(id),
+                )?;
+                self.db.execute(
+                    &format!("DELETE FROM {t} WHERE id=? AND deleted_at_ms IS NOT NULL"),
+                    [s(id)],
+                )?;
+                self.log(
+                    t,
+                    id,
+                    "delete",
+                    n(&prev["revision"]),
+                    "Purged",
+                    &json!({"tombstone":true}),
+                )?;
+                Ok(json!(true))
+            }
+            "record_review" => self.review_report(p),
+            "recover" => self.recover(p),
+            "reconcile" => self.reconcile(),
+            "snooze" => self.snooze(p),
+            "convert" => self.convert(p),
+            "grade" => self.grade(p),
+            "bulk" => {
+                let entries = list(&p["entries"]);
+                check(!entries.is_empty() && entries.len() <= 10000, "LIMIT")?;
+                let mut ids = json!({});
+                let mut count = 0;
+                for item in entries {
+                    let mut data = item["data"].clone();
+                    let t = s(&item["table"]);
+                    check(
+                        matches!(
+                            t,
+                            "calendar_events"
+                                | "recurrence_rules"
+                                | "resources"
+                                | "flashcards"
+                                | "knowledge_nodes"
+                                | "knowledge_edges"
+                                | "languages"
+                                | "language_skills"
+                                | "visions"
+                                | "tasks"
+                        ),
+                        "TABLE",
+                    )?;
+                    if t=="calendar_events"&&!data["external_uid"].is_null()&&self.one("SELECT id FROM calendar_events WHERE external_uid=? AND deleted_at_ms IS NULL",&[data["external_uid"].clone()])?.is_object(){continue}
+                    if t == "recurrence_rules"
+                        && s(&data["event_id"]).starts_with('$')
+                        && ids[s(&data["event_id"])].is_null()
+                    {
+                        continue;
+                    }
+                    for (f, v) in data.as_object_mut().ok_or(err("FIELDS"))? {
+                        if s(&CATALOG[t]["fields"][f]["kind"]).starts_with('@')
+                            && s(v).starts_with('$')
+                        {
+                            *v = ids[s(v)].clone();
+                            check(!v.is_null(), "REFERENCE")?;
+                        }
+                    }
+                    let id = self.save(&json!({"table":t,"data":data,"override":p["override"]}))?;
+                    if item["key"].is_string() {
+                        ids[s(&item["key"])] = id;
+                    }
+                    count += 1;
+                }
+                Ok(json!({"count":count}))
+            }
+            "complete" | "split" => self.task_action(op, p),
+            "accept" => self.accept(p),
+            "occurrence" => self.materialize(p),
+            "draft" | "publish" | "request_change" | "decide" | "apply" => self.plan(op, p),
+            "trash" | "restore" => {
+                let t = s(&p["table"]);
+                check(CATALOG[t]["internal"] == false, "CHANGE_REQUEST_REQUIRED")?;
+                let id = &p["id"];
+                let old = self.one(
+                    &format!("SELECT * FROM {t} WHERE id=?"),
+                    std::slice::from_ref(id),
+                )?;
+                check(
+                    !old.is_null() && old["deleted_at_ms"].is_null() == (op == "trash"),
+                    "MISSING",
+                )?;
+                if t == "life_areas" {
+                    check(self.one("SELECT id FROM allocation_rules WHERE deleted_at_ms IS NULL AND area_id=?",std::slice::from_ref(id))?.is_null(),"CHANGE_REQUEST_REQUIRED")?;
+                }
+                if op == "trash"
+                    && matches!(t, "tasks" | "knowledge_nodes" | "life_areas" | "resources")
+                {
+                    for col in ["task_id", "node_id", "area_id", "resource_id"] {
+                        check(self.active()?[col] != *id, "ACTIVE")?;
+                    }
+                }
+                if op == "restore" {
+                    for (k, f) in CATALOG[t]["fields"].as_object().unwrap() {
+                        if let Some(target) = s(&f["kind"]).strip_prefix('@')
+                            && !old[k].is_null()
+                        {
+                            self.get(target, &old[k])?;
+                        }
+                    }
+                    let mut event = "";
+                    self.validate_execution(t, id, &mut json!({}), &old, &mut event)?;
+                    if t == "study_sessions" {
+                        self.check_session(n(&old["start_at_ms"]), n(&old["end_at_ms"]), id)?;
+                    }
+                    if t == "projects" {
+                        self.research(t, p, &mut old.clone(), &V::Null, &mut event)?;
+                    }
+                }
+                let x = if op == "trash" {
+                    json!(self.now)
+                } else {
+                    V::Null
+                };
+                self.put(
+                    t,
+                    &p["id"],
+                    json!({"deleted_at_ms":x}),
+                    if op == "trash" {
+                        "Archived"
+                    } else {
+                        "Restored"
+                    },
+                )
+            }
+            _ => Err(err("COMMAND")),
+        }
+    }
+}

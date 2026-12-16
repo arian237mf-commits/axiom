@@ -1,0 +1,34 @@
+# Webview boundary
+
+The shell registers dispatch, companion, resource, archive_file and native. Each checks the window label. The widget receives a narrow view and can request main-window navigation. Only the main webview may dispatch business operations or use pickers. Capability files grant event subscription, main dialog messaging and full-screen control. No webview SQL, command-line execution, or arbitrary filesystem interface is provided.
+
+## Request and response
+
+The React client creates a UUID and sends a request through Tauri invoke. The outer Rust struct denies unrecognized fields. expected_revision is required for ordinary mutations. It is the workspace revision returned by state. On STALE refresh and ask the user to reconsider mutable input. Preserve the original UUID for a transport-level retry of an identical write. Check the current data before retrying file, workspace and restore operations. They use separate safety checks.
+
+```json
+{
+  "op": "state",
+  "request_id": "28b5d783-23d5-4c2d-8fd8-f64123528cff",
+  "payload": {"route":"today","tables":["tasks"],"options":["life_areas"]}
+}
+```
+
+A successful state includes route, today, now, revision, demo, settings, data, options and focus. The route adds dashboard, day, strategy, queue, atlas or report where needed. Lists have items, total and an optional next_cursor offset. Data pages default to 100 rows. Option lists cap at 500. For a mutation such as save, payload carries table, optional id and data containing allowed editable fields. Success normally returns the ID or operation-specific JSON. The error object carries code, message_key, details and retryable. Validation can include a field path. The UI refreshes snapshots after committed changes.
+
+| Operations | Principal payload and ownership |
+| --- | --- |
+| state, list, record, search, dashboard, report, audit, health, trash_list | Bounded table requests, optional q, area, goal, status, date or report period. State uses the shared Zod boundary. Domain rules and catalog restrictions are in Rust. |
+| save, bulk, settings, trash, restore, purge | Generic fields are catalog-whitelisted. Bulk supports selected entity types and reference substitution inside one transaction. restore is row-level. purge requires DELETE and dependency checks. |
+| validate_plan, draft, publish, request_change, decide, apply | Validated doc, optional publish validation, reason, evidence and impact, request id, decision and explicit override. See schemas/plan-import.schema.json. |
+| proposal, accept, calendar, occurrence, complete, split | Date and wall-time inputs, identifiers, explicit completion, or an input and matching proposal fingerprint. The backend recomputes accepted blocks. |
+| start, pause, resume, heartbeat, correct, finish, discard | Mode, optional linked rows and session ID. Correct takes confirmed seconds. Finish accepts outcome and optional task completion. The scheduler supplies checkpoints. |
+| convert, grade, record_review, preview_recovery, recover | Idea ID and consent, review item and outcome, reporting range, or proposed changes and plan. Preview uses a rollback savepoint. |
+| reconcile, snooze | Local scheduler and reminder ID with delay. Dispatch attempts are recorded separately from OS display. |
+| backups, backup, verify, replace, workspace | Internal archive name, typed confirmation or demo selector. The backend resolves archive names inside the managed location. |
+| resource, archive_file, native | Separate native commands. User-selected file copy or link, explicit resource open, archive import/export, enable/disable/status or quit. |
+| companion | Summary or request to show capture, focus or dashboard in main. No journal body or arbitrary row query. |
+
+Application writes append typed event names with lightweight metadata and a separate local change payload. See schemas/sync-envelope.schema.json. The v1 file codec checks UUIDs, version, operation, positive sequence and duplicate event/device-sequence identities. SyncTransport is an extension point. No connection, replay, pairing, conflict resolution or background network service ships in this build.
+
+The payload layer includes dynamic JSON, shared field metadata and per-action Rust validators. Full generated static DTO coverage and independently validated schemas for each operation remain engineering work. Tests use the same Rust application with a temporary root over stdin. This test-only binary is behind the harness feature and excluded from the QA installer.

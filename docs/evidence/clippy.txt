@@ -1,0 +1,2 @@
+   Compiling axiom v1.0.0 (<repo>/src-tauri)
+    Finished `dev` profile [unoptimized] target(s) in 1.38s

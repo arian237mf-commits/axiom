@@ -1,0 +1,5 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema","title":"Local change envelope","type":"object","additionalProperties":false,
+ "properties":{"schema_version":{"const":1},"event_id":{"type":"string","format":"uuid"},"device_id":{"type":"string","format":"uuid"},"device_seq":{"type":"integer","minimum":1},"entity_type":{"type":"string","minLength":1},"entity_id":{"type":"string","format":"uuid"},"operation":{"enum":["create","update","delete"]},"base_revision":{"type":"integer","minimum":0},"payload_json":{"type":"string","contentMediaType":"application/json"},"created_at_ms":{"type":"integer"}},
+ "required":["schema_version","event_id","device_id","device_seq","entity_type","entity_id","operation","base_revision","payload_json","created_at_ms"]
+}

@@ -1,61 +1,685 @@
-import {useState,useEffect} from 'react'
-import {CalendarDays,ChevronLeft,ChevronRight,Play,Compass,Plus,Search,CheckCheck,BookOpenCheck,Clock3,ArrowUpRight,Activity,History,Layers3} from 'lucide-react'
-import {useApp,Modal,Field,type Row} from '../app/context'
-import {api,catalog} from '../contracts/api'
-import {Summary} from './Behavior'
-import {Export} from '../components/Tools'
-export const groups=[['dashboard','today','focus'],['calendar','goals','roadmap','knowledge','study','languages','projects','ideas','resources'],['analytics','reviews','recovery','journal'],['settings']]
-export function Bar({busy,routes}:{busy:boolean,routes:string[]}){
-const {state,run,tr,l,fmt,go,edit,notify}=useApp()
-const [dialog,open]=useState(''),[q,set]=useState(''),[kind,choose]=useState('tasks'),[hits,show]=useState<Row[]>([]),[filters,filter]=useState<Row>({})
-const start=(d:string)=>{set('');open(d)}
-useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if(e.ctrlKey&&['k','n'].includes(e.key.toLowerCase())&&!document.querySelector('dialog[open]')){e.preventDefault();start(e.key.toLowerCase()==='k'?'search':'capture')}}
-const quick=()=>start('capture')
-window.addEventListener('keydown',onKey);window.addEventListener('quick',quick);return()=>{window.removeEventListener('keydown',onKey);window.removeEventListener('quick',quick)}},[])
-useEffect(()=>{let active=true;if(!q.trim()||dialog!=='search'){show([]);return}
-const timer=setTimeout(()=>api('search',{q,...filters}).then(v=>{if(active)show(v)}).catch(()=>notify('SEARCH')),160);return()=>{active=false;clearTimeout(timer)}},[q,dialog,filters])
-return <><button className="plain" aria-label={tr('بازگشت','Back')} onClick={()=>history.back()}><History/></button>
-<button className="search" onClick={()=>start('search')}><Search/>{tr('جست‌وجو','Search')}<kbd className="push" dir="ltr">Ctrl K</kbd></button>
-{state.focus&&<button className="chosen" onClick={()=>go('focus')}><Clock3/>{l(state.focus.state)}</button>}
-<small className="push"><CheckCheck/>{busy?'…':tr('ذخیره محلی','Local')}</small><bdi>{fmt(state.today)}</bdi>
-<button className="primary" onClick={()=>start('capture')}><Plus/>{tr('ثبت سریع','Capture')}</button>
-{dialog&&<Modal title={dialog==='search'?tr('جست‌وجو و فرمان‌ها','Search & commands'):tr('ثبت سریع','Capture')} close={()=>open('')}>
-<form onSubmit={async e=>{e.preventDefault();if(dialog==='capture'&&q.trim()&&await run('save',{table:kind,data:{title:q,status:'inbox'}}))open('')}}><input className="wide" autoFocus required aria-label={l('title')} value={q} onChange={e=>set(e.target.value)}/>
-{dialog==='capture'?<footer>{['tasks','ideas'].map(k=><button key={k} type="button" className={kind===k?'chosen':''} onClick={()=>choose(k)}>{l(k)}</button>)}<button className="primary push">{tr('ذخیره','Save')}</button></footer>:<><div className="line">{['area','status','date'].map(k=><Field key={k} name={k} kind={k==='area'?'@life_areas':k==='status'?'text':'date'} value={filters[k]} onChange={x=>filter({...filters,[k]:x})}/>)}</div>
-{hits.map(r=><button key={r.id} type="button" className="result" onClick={async()=>{open('');go(r.route);if(!catalog[r.entity].internal){const record=await run('record',{table:r.entity,id:r.id},true);if(record)edit(r.entity,record)}}}>{l(r.entity)} · {r.title}</button>)}
-<div className="line tabs">{routes.filter(k=>(k+l(k)).toLowerCase().includes(q.toLowerCase())).map(k=><button type="button" key={k} onClick={()=>{go(k);open('')}}>{l(k)}</button>)}</div></>}</form></Modal>}</>}
-function CompassArt(){return <svg aria-hidden className="art" viewBox="0 0 440 256" fill="none">
-{Array.from({length:13},(_,i)=><path key={i} d={'M -10 '+(230-i*11)+' Q 80 '+(150-i*12)+' 162 '+(191-i*10)+' T 336 '+(143-i*12)+' T 470 '+(121-i*11)} stroke="#93fbdf" opacity=".1"/>)}
-<g transform="translate(272,124) rotate(23)">{[47,79,95,112].map((r,i)=><circle key={r} r={r} stroke="#a2f6e7" opacity={i===1?0.7:0.25} strokeDasharray={i===2?'1 5':'none'}/>)}
-{Array.from({length:48},(_,i)=><path key={i} transform={'rotate('+i*7.5+')'} d={'M0 -81 V-'+(i%4?86:92)} stroke="#befff3" opacity=".75"/>)}
-<path d="M0 -76L18 5 0 76 -18 -5Z" fill="#236a71"/><path d="M0 -76L18 5 0 0 -18 -5Z" fill="#6ef6d3"/><path d="M0 -76V0L-18 -5Z" fill="#edfffa"/><path d="M0 0V76L-18 -5Z" fill="#58b8af"/><circle r="7" fill="#10364a" stroke="#bbfff0" strokeWidth="3"/></g></svg>}
-export function Dashboard(){const {state,fa,prefs,run,go,l,tr,fmt}=useApp();const d=state.dashboard
-if(!d)return null
-const Next=fa?ChevronLeft:ChevronRight
-const task=d.tasks[0],r=d.report,fresh=!d.mission
-const start=async()=>{if(!state.focus&&task){if(!await run('start',{task_id:task.id,mode:'quick',resource_id:task.resource_id}))return}go(state.focus||task?'focus':fresh?'goals':'today')}
-const widgets:Record<string,React.ReactNode>={
-priorities:<section><div className="line"><Layers3/><h2>{tr('اولویت‌های امروز','Today’s priorities')}</h2><button className="plain push" aria-label={l('today')} onClick={()=>go('today')}><Next/></button></div>{d.tasks.map((t:Row,i:number)=><article key={t.id}><button className="plain" onClick={()=>go('today')}><span className="badge">{i+1}</span>{t.title} · {t.estimated_minutes??'—'}′</button></article>)}
-{!task&&<div className="blank"><p>{tr('هنوز کاری برای امروز انتخاب نشده است.','No priorities selected today.')}</p><button onClick={()=>go('today')}><Plus/>{tr('برنامه‌ریزی امروز','Plan today')}</button></div>}</section>,
-events:<section><div className="line"><CalendarDays/><h2>{tr('هفت روز آینده','Next seven days')}</h2><button className="plain push" aria-label={l('calendar')} onClick={()=>go('calendar')}><Next/></button></div>
-{d.events.length?d.events.map((e:Row)=><article key={e.id+e.start_at_ms}><button className="plain" onClick={()=>go('calendar')}>{e.title} · {new Date(e.start_at_ms).toLocaleString(fa?'fa-IR':'en-GB',{timeZone:prefs.timezone||'UTC'})}</button></article>):<div className="blank"><p>{tr('رویدادی ثبت نشده است.','No events scheduled.')}</p><button onClick={()=>go('calendar')}><Plus/>{tr('تنظیم تقویم','Set up calendar')}</button></div>}</section>,
-areas:<section className="full"><div className="line"><Activity/><h2>{l('areas')}</h2><button className="plain push" onClick={()=>go('analytics')}>{tr('تحلیل','Analytics')}<ArrowUpRight/></button></div>
-{d.areas.length?d.areas.map((a:Row)=><article key={a.id} className="line"><strong>{a.title}</strong><small>{tr('پوشش','Coverage')} {a.topics?a.studied+'/'+a.topics:'—'}</small><small>{tr('دارای شاهد','Assessed')} {a.verified}/{a.topics}</small><span className="push">{r.distribution.areas[a.id]?.seconds?Math.round(r.distribution.areas[a.id].seconds/60)+'′':'—'}</span></article>):<p className="empty">{tr('پس از انتخاب حوزه‌ها، پوشش و شواهد یادگیری اینجا دیده می‌شوند.','Choose areas to see coverage and evidence here.')}</p>}</section>,
-week:<section className="full"><div className="line"><BookOpenCheck/><h2>{tr('مرور و خروجی‌ها','Reviews & outputs')}</h2><button className="push" onClick={()=>go('study')}>{d.due} {tr('مرور موعددار','reviews due')}</button><button onClick={()=>go('reviews')}>{r.outputs} {tr('خروجی','outputs')}</button></div>{d.deadlines.map((v:Row)=><article key={v.id}>{v.title} · {fmt(v.due_date)}</article>)}</section>}
-return <><section className="hero"><CompassArt/><div className="heroCopy"><div className="line"><Compass/> {fresh?tr('برنامه سالانه · پیش‌نویس','Annual plan · Draft'):d.phase?.title||d.mission.title}</div>
-<h2>{state.focus?tr('ادامه تمرکز','Resume focus'):task?.title||d.next?.title||tr('مسیر سالت را ترسیم کن','Chart your year')}</h2>
-<p>{task?.next_action||d.next?.why||d.mission?.why||tr('از زمان آزاد و یک هدف شروع کن. برنامه تا تأیید تو پیش‌نویس می‌ماند.','Start with your available time and one goal. You decide when to publish.')}</p>
-<button onClick={start}>{task||state.focus?<Play/>:<Next/>}{state.focus?l('focus'):task?tr('شروع ۵ دقیقه','Start 5 minutes'):fresh?(d.draft?tr('ادامه تنظیمات','Continue setup'):tr('ساخت برنامه سالانه','Create annual plan')):l('today')}</button></div></section>
-{fresh&&<section className="line setup"><b>{tr('راه‌اندازی','Setup')}</b>{['settings','goals','knowledge'].map((k,i)=><button key={k} className="plain" onClick={()=>go(k)}><span className="badge">{i+1}</span>{[tr('زبان و زمان','Language & time'),tr('هدف و ظرفیت','Goals & capacity'),tr('ارزیابی اولیه','Assessment')][i]}</button>)}</section>}
-{r.recover&&<section><button onClick={()=>go('recovery')}>{tr('بررسی وقفه یا ثبت‌های جاافتاده','Check for missed logs or a break')}</button></section>}
-<div className="grid widgets">{(prefs.reverse_widgets?Object.keys(widgets).reverse():Object.keys(widgets)).filter(k=>!prefs['hide_'+k]).map(k=><div className={['areas','week'].includes(k)?'full':''} key={k}>{widgets[k]}</div>)}</div></>}
-export function Analytics(){const {state,run,tr,l}=useApp();const [d,set]=useState<Row>({from:state.report?.from,to:state.today}),[data,show]=useState<Row>()
-const r=data||state.report;if(!r)return null
-const max=Math.max(1,...r.series.flatMap((x:Row)=>x.cumulative)),colors=['#bc751c','#377eb4','#099e8e']
-return <><section><div className="line">{Object.entries({from:'date',to:'date',area:'@life_areas',goal:'@goals'}).map(([k,kind])=><Field key={k} name={k} kind={kind} value={d[k]} onChange={x=>set({...d,[k]:x})}/>)}<button className="primary" onClick={async()=>show(await run('report',d,true))}>{tr('محاسبه','Calculate')}</button></div><Summary report={r}/></section>
-<section><h2>{tr('دقایق تجمعی','Cumulative minutes')}</h2><div className="line">{['baseline','adjusted','actual'].map((k,i)=><span key={k} style={{borderBottom:'4px solid '+colors[i]}}>{l(k)}</span>)}</div>
-<svg viewBox="0 0 700 185" width="100%" role="img" aria-label={l('analytics')}>{colors.map((c,i)=><polyline key={c} points={r.series.map((x:Row,j:number)=>[12+j*673/Math.max(1,r.series.length-1),172-x.cumulative[i]*160/max].join(',')).join(' ')} fill="none" stroke={c} strokeWidth="3"/>)}</svg>
-<div className="line">{r.series.map((x:Row)=><span key={x.day} title={x.day+' · '+(x.seconds??'—')} className="heat" style={{background:x.seconds?'var(--accent)':'var(--line)',opacity:x.seconds?Math.min(1,.3+x.seconds/14400):1}}/>)}</div>
-<table><thead><tr>{['date','baseline','adjusted','actual','outputs'].map(k=><th key={k}>{l(k)}</th>)}</tr></thead><tbody>{r.series.map((x:Row)=><tr key={x.day}><td>{x.day}</td><td>{x.base??'—'}</td><td>{x.adjusted??'—'}</td><td>{x.seconds==null?'—':(x.seconds/60).toFixed(1)}</td><td>{x.outputs??'—'}</td></tr>)}</tbody></table>
-<Export t="daily" data={r.series}/></section>
-<section><h2>{tr('سهم هدف و عملکرد','Target and actual allocation')}</h2>{Object.entries<Row>(r.distribution.areas).map(([k,x])=><article key={k}>{x.title||tr('بدون حوزه','Unassigned')} · {x.target/100}% / {r.distribution.seconds?(x.seconds*100/r.distribution.seconds).toFixed(1)+'%':'—'}<progress value={x.seconds} max={r.distribution.seconds||1}/></article>)}<p>{tr('اختلاف توزیع برابر نصف مجموع قدرمطلق فاصله سهم‌ها است.','Drift is half the sum of absolute share differences.')}</p><Export t="progress" data={[r]}/></section></>}
+import { useState, useEffect } from "react";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Play,
+  Compass,
+  Plus,
+  Search,
+  CheckCheck,
+  BookOpenCheck,
+  Clock3,
+  ArrowUpRight,
+  Activity,
+  History,
+  Layers3,
+} from "lucide-react";
+import { useApp, Modal, Field, type Row } from "../app/context";
+import { api, catalog } from "../contracts/api";
+import { Summary } from "./Behavior";
+import { Export } from "../components/Tools";
+export const groups = [
+  ["dashboard", "today", "focus"],
+  [
+    "calendar",
+    "goals",
+    "roadmap",
+    "knowledge",
+    "study",
+    "languages",
+    "projects",
+    "ideas",
+    "resources",
+  ],
+  ["analytics", "reviews", "recovery", "journal"],
+  ["settings"],
+];
+export function Bar({ busy, routes }: { busy: boolean; routes: string[] }) {
+  const { state, run, tr, l, fmt, go, edit, notify } = useApp();
+  const [dialog, open] = useState(""),
+    [q, set] = useState(""),
+    [kind, choose] = useState("tasks"),
+    [hits, show] = useState<Row[]>([]),
+    [filters, filter] = useState<Row>({});
+  const start = (d: string) => {
+    set("");
+    open(d);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (
+        e.ctrlKey &&
+        ["k", "n"].includes(e.key.toLowerCase()) &&
+        !document.querySelector("dialog[open]")
+      ) {
+        e.preventDefault();
+        start(e.key.toLowerCase() === "k" ? "search" : "capture");
+      }
+    };
+    const quick = () => start("capture");
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("quick", quick);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("quick", quick);
+    };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    if (!q.trim() || dialog !== "search") {
+      show([]);
+      return;
+    }
+    const timer = setTimeout(
+      () =>
+        api("search", { q, ...filters })
+          .then((v) => {
+            if (active) show(v);
+          })
+          .catch(() => notify("SEARCH")),
+      160,
+    );
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [q, dialog, filters]);
+  return (
+    <>
+      <button
+        className="plain"
+        aria-label={tr("بازگشت", "Back")}
+        onClick={() => history.back()}
+      >
+        <History />
+      </button>
+      <button className="search" onClick={() => start("search")}>
+        <Search />
+        {tr("جست‌وجو", "Search")}
+        <kbd className="push" dir="ltr">
+          Ctrl K
+        </kbd>
+      </button>
+      {state.focus && (
+        <button className="chosen" onClick={() => go("focus")}>
+          <Clock3 />
+          {l(state.focus.state)}
+        </button>
+      )}
+      <small className="push">
+        <CheckCheck />
+        {busy ? "…" : tr("ذخیره محلی", "Local")}
+      </small>
+      <bdi>{fmt(state.today)}</bdi>
+      <button className="primary" onClick={() => start("capture")}>
+        <Plus />
+        {tr("ثبت سریع", "Capture")}
+      </button>
+      {dialog && (
+        <Modal
+          title={
+            dialog === "search"
+              ? tr("جست‌وجو و فرمان‌ها", "Search & commands")
+              : tr("ثبت سریع", "Capture")
+          }
+          close={() => open("")}
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (
+                dialog === "capture" &&
+                q.trim() &&
+                (await run("save", {
+                  table: kind,
+                  data: { title: q, status: "inbox" },
+                }))
+              )
+                open("");
+            }}
+          >
+            <input
+              className="wide"
+              autoFocus
+              required
+              aria-label={l("title")}
+              value={q}
+              onChange={(e) => set(e.target.value)}
+            />
+            {dialog === "capture" ? (
+              <footer>
+                {["tasks", "ideas"].map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={kind === k ? "chosen" : ""}
+                    onClick={() => choose(k)}
+                  >
+                    {l(k)}
+                  </button>
+                ))}
+                <button className="primary push">{tr("ذخیره", "Save")}</button>
+              </footer>
+            ) : (
+              <>
+                <div className="line">
+                  {["area", "status", "date"].map((k) => (
+                    <Field
+                      key={k}
+                      name={k}
+                      kind={
+                        k === "area"
+                          ? "@life_areas"
+                          : k === "status"
+                            ? "text"
+                            : "date"
+                      }
+                      value={filters[k]}
+                      onChange={(x) => filter({ ...filters, [k]: x })}
+                    />
+                  ))}
+                </div>
+                {hits.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    className="result"
+                    onClick={async () => {
+                      open("");
+                      go(r.route);
+                      if (!catalog[r.entity].internal) {
+                        const record = await run(
+                          "record",
+                          { table: r.entity, id: r.id },
+                          true,
+                        );
+                        if (record) edit(r.entity, record);
+                      }
+                    }}
+                  >
+                    {l(r.entity)} · {r.title}
+                  </button>
+                ))}
+                <div className="line tabs">
+                  {routes
+                    .filter((k) =>
+                      (k + l(k)).toLowerCase().includes(q.toLowerCase()),
+                    )
+                    .map((k) => (
+                      <button
+                        type="button"
+                        key={k}
+                        onClick={() => {
+                          go(k);
+                          open("");
+                        }}
+                      >
+                        {l(k)}
+                      </button>
+                    ))}
+                </div>
+              </>
+            )}
+          </form>
+        </Modal>
+      )}
+    </>
+  );
+}
+function CompassArt() {
+  return (
+    <svg aria-hidden className="art" viewBox="0 0 440 256" fill="none">
+      {Array.from({ length: 13 }, (_, i) => (
+        <path
+          key={i}
+          d={
+            "M -10 " +
+            (230 - i * 11) +
+            " Q 80 " +
+            (150 - i * 12) +
+            " 162 " +
+            (191 - i * 10) +
+            " T 336 " +
+            (143 - i * 12) +
+            " T 470 " +
+            (121 - i * 11)
+          }
+          stroke="#93fbdf"
+          opacity=".1"
+        />
+      ))}
+      <g transform="translate(272,124) rotate(23)">
+        {[47, 79, 95, 112].map((r, i) => (
+          <circle
+            key={r}
+            r={r}
+            stroke="#a2f6e7"
+            opacity={i === 1 ? 0.7 : 0.25}
+            strokeDasharray={i === 2 ? "1 5" : "none"}
+          />
+        ))}
+        {Array.from({ length: 48 }, (_, i) => (
+          <path
+            key={i}
+            transform={"rotate(" + i * 7.5 + ")"}
+            d={"M0 -81 V-" + (i % 4 ? 86 : 92)}
+            stroke="#befff3"
+            opacity=".75"
+          />
+        ))}
+        <path d="M0 -76L18 5 0 76 -18 -5Z" fill="#236a71" />
+        <path d="M0 -76L18 5 0 0 -18 -5Z" fill="#6ef6d3" />
+        <path d="M0 -76V0L-18 -5Z" fill="#edfffa" />
+        <path d="M0 0V76L-18 -5Z" fill="#58b8af" />
+        <circle r="7" fill="#10364a" stroke="#bbfff0" strokeWidth="3" />
+      </g>
+    </svg>
+  );
+}
+export function Dashboard() {
+  const { state, fa, prefs, run, go, l, tr, fmt } = useApp();
+  const [zone, setZone] = useState(
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+  );
+  const d = state.dashboard;
+  if (!d) return null;
+  const Next = fa ? ChevronLeft : ChevronRight;
+  const task = d.tasks[0],
+    r = d.report,
+    fresh = !d.mission;
+  const start = async () => {
+    if (!state.focus && task) {
+      if (
+        !(await run("start", {
+          task_id: task.id,
+          mode: "quick",
+          resource_id: task.resource_id,
+        }))
+      )
+        return;
+    }
+    go(state.focus || task ? "focus" : fresh ? "goals" : "today");
+  };
+  const widgets: Record<string, React.ReactNode> = {
+    priorities: (
+      <section>
+        <div className="line">
+          <Layers3 />
+          <h2>{tr("اولویت‌های امروز", "Today’s priorities")}</h2>
+          <button
+            className="plain push"
+            aria-label={l("today")}
+            onClick={() => go("today")}
+          >
+            <Next />
+          </button>
+        </div>
+        {d.tasks.map((t: Row, i: number) => (
+          <article key={t.id}>
+            <button className="plain" onClick={() => go("today")}>
+              <span className="badge">{i + 1}</span>
+              {t.title} · {t.estimated_minutes ?? "—"}′
+            </button>
+          </article>
+        ))}
+        {!task && (
+          <div className="blank">
+            <p>
+              {tr(
+                "هنوز کاری برای امروز انتخاب نشده است.",
+                "No priorities selected today.",
+              )}
+            </p>
+            <button onClick={() => go("today")}>
+              <Plus />
+              {tr("برنامه‌ریزی امروز", "Plan today")}
+            </button>
+          </div>
+        )}
+      </section>
+    ),
+    events: (
+      <section>
+        <div className="line">
+          <CalendarDays />
+          <h2>{tr("هفت روز آینده", "Next seven days")}</h2>
+          <button
+            className="plain push"
+            aria-label={l("calendar")}
+            onClick={() => go("calendar")}
+          >
+            <Next />
+          </button>
+        </div>
+        {d.events.length ? (
+          d.events.map((e: Row) => (
+            <article key={e.id + e.start_at_ms}>
+              <button className="plain" onClick={() => go("calendar")}>
+                {e.title} ·{" "}
+                {new Date(e.start_at_ms).toLocaleString(
+                  fa ? "fa-IR" : "en-GB",
+                  { timeZone: prefs.timezone || "UTC" },
+                )}
+              </button>
+            </article>
+          ))
+        ) : (
+          <div className="blank">
+            <p>{tr("رویدادی ثبت نشده است.", "No events scheduled.")}</p>
+            <button onClick={() => go("calendar")}>
+              <Plus />
+              {tr("تنظیم تقویم", "Set up calendar")}
+            </button>
+          </div>
+        )}
+      </section>
+    ),
+    areas: (
+      <section className="full">
+        <div className="line">
+          <Activity />
+          <h2>{l("areas")}</h2>
+          <button className="plain push" onClick={() => go("analytics")}>
+            {tr("تحلیل", "Analytics")}
+            <ArrowUpRight />
+          </button>
+        </div>
+        {d.areas.length ? (
+          d.areas.map((a: Row) => (
+            <article key={a.id} className="line">
+              <strong>{a.title}</strong>
+              <small>
+                {tr("پوشش", "Coverage")}{" "}
+                {a.topics ? a.studied + "/" + a.topics : "—"}
+              </small>
+              <small>
+                {tr("دارای شاهد", "Assessed")} {a.verified}/{a.topics}
+              </small>
+              <span className="push">
+                {r.distribution.areas[a.id]?.seconds
+                  ? Math.round(r.distribution.areas[a.id].seconds / 60) + "′"
+                  : "—"}
+              </span>
+            </article>
+          ))
+        ) : (
+          <p className="empty">
+            {tr(
+              "پس از انتخاب حوزه‌ها، پوشش و شواهد یادگیری اینجا دیده می‌شوند.",
+              "Choose areas to see coverage and evidence here.",
+            )}
+          </p>
+        )}
+      </section>
+    ),
+    week: (
+      <section className="full">
+        <div className="line">
+          <BookOpenCheck />
+          <h2>{tr("مرور و خروجی‌ها", "Reviews & outputs")}</h2>
+          <button className="push" onClick={() => go("study")}>
+            {d.due} {tr("مرور موعددار", "reviews due")}
+          </button>
+          <button onClick={() => go("reviews")}>
+            {r.outputs} {tr("خروجی", "outputs")}
+          </button>
+        </div>
+        {d.deadlines.map((v: Row) => (
+          <article key={v.id}>
+            {v.title} · {fmt(v.due_date)}
+          </article>
+        ))}
+      </section>
+    ),
+  };
+  return (
+    <>
+      <section className="hero">
+        <CompassArt />
+        <div className="heroCopy">
+          <div className="line">
+            <Compass />{" "}
+            {fresh
+              ? tr("برنامه سالانه · پیش‌نویس", "Annual plan · Draft")
+              : d.phase?.title || d.mission.title}
+          </div>
+          <h2>
+            {state.focus
+              ? tr("ادامه تمرکز", "Resume focus")
+              : task?.title ||
+                d.next?.title ||
+                tr("مسیر سالت را ترسیم کن", "Chart your year")}
+          </h2>
+          <p>
+            {task?.next_action ||
+              d.next?.why ||
+              d.mission?.why ||
+              tr(
+                "از زمان آزاد و یک هدف شروع کن. برنامه تا تأیید تو پیش‌نویس می‌ماند.",
+                "Start with your available time and one goal. You decide when to publish.",
+              )}
+          </p>
+          <button onClick={start}>
+            {task || state.focus ? <Play /> : <Next />}
+            {state.focus
+              ? l("focus")
+              : task
+                ? tr("شروع ۵ دقیقه", "Start 5 minutes")
+                : fresh
+                  ? d.draft
+                    ? tr("ادامه تنظیمات", "Continue setup")
+                    : tr("ساخت برنامه سالانه", "Create annual plan")
+                  : l("today")}
+          </button>
+        </div>
+      </section>
+      {fresh && (
+        <section className="line setup">
+          <b>{tr("راه‌اندازی", "Setup")}</b>
+          {["settings", "goals", "knowledge"].map((k, i) => (
+            <button key={k} className="plain" onClick={() => go(k)}>
+              <span className="badge">{i + 1}</span>
+              {
+                [
+                  tr("زبان و زمان", "Language & time"),
+                  tr("هدف و ظرفیت", "Goals & capacity"),
+                  tr("ارزیابی اولیه", "Assessment"),
+                ][i]
+              }
+            </button>
+          ))}
+        </section>
+      )}
+      {!prefs.timezone && (
+        <section className="line">
+          <label>
+            {tr(
+              "پیش از زمان‌بندی، منطقه زمانی را تأیید کنید",
+              "Confirm your time zone before scheduling",
+            )}
+            <input
+              value={zone}
+              dir="ltr"
+              onChange={(e) => setZone(e.target.value)}
+              list="zones"
+            />
+          </label>
+          <datalist id="zones">
+            {Intl.supportedValuesOf("timeZone").map((z) => (
+              <option key={z} value={z} />
+            ))}
+          </datalist>
+          <button
+            onClick={() =>
+              run("settings", {
+                locale: fa ? "fa" : "en",
+                ...prefs,
+                timezone: zone,
+              })
+            }
+          >
+            {tr("تأیید منطقه زمانی", "Confirm time zone")}
+          </button>
+          <small>
+            {tr(
+              "تا پیش از تأیید، زمان بر مبنای UTC است.",
+              "UTC is used until confirmation.",
+            )}
+          </small>
+        </section>
+      )}
+      {r.recover && (
+        <section>
+          <button onClick={() => go("recovery")}>
+            {tr(
+              "بررسی وقفه یا ثبت‌های جاافتاده",
+              "Check for missed logs or a break",
+            )}
+          </button>
+        </section>
+      )}
+      <div className="grid widgets">
+        {(prefs.reverse_widgets
+          ? Object.keys(widgets).reverse()
+          : Object.keys(widgets)
+        )
+          .filter((k) => !prefs["hide_" + k])
+          .map((k) => (
+            <div
+              className={["areas", "week"].includes(k) ? "full" : ""}
+              key={k}
+            >
+              {widgets[k]}
+            </div>
+          ))}
+      </div>
+    </>
+  );
+}
+export function Analytics() {
+  const { state, run, tr, l } = useApp();
+  const [d, set] = useState<Row>({ from: state.report?.from, to: state.today }),
+    [data, show] = useState<Row>();
+  const r = data || state.report;
+  if (!r) return null;
+  const max = Math.max(1, ...r.series.flatMap((x: Row) => x.cumulative)),
+    colors = ["#bc751c", "#377eb4", "#099e8e"];
+  return (
+    <>
+      <section>
+        <div className="line">
+          {Object.entries({
+            from: "date",
+            to: "date",
+            area: "@life_areas",
+            goal: "@goals",
+          }).map(([k, kind]) => (
+            <Field
+              key={k}
+              name={k}
+              kind={kind}
+              value={d[k]}
+              onChange={(x) => set({ ...d, [k]: x })}
+            />
+          ))}
+          <button
+            className="primary"
+            onClick={async () => show(await run("report", d, true))}
+          >
+            {tr("محاسبه", "Calculate")}
+          </button>
+        </div>
+        <Summary report={r} />
+      </section>
+      <section>
+        <h2>{tr("دقایق تجمعی", "Cumulative minutes")}</h2>
+        <div className="line">
+          {["baseline", "adjusted", "actual"].map((k, i) => (
+            <span key={k} style={{ borderBottom: "4px solid " + colors[i] }}>
+              {l(k)}
+            </span>
+          ))}
+        </div>
+        <svg
+          viewBox="0 0 700 185"
+          width="100%"
+          role="img"
+          aria-label={l("analytics")}
+        >
+          {colors.map((c, i) => (
+            <polyline
+              key={c}
+              points={r.series
+                .map((x: Row, j: number) =>
+                  [
+                    12 + (j * 673) / Math.max(1, r.series.length - 1),
+                    172 - (x.cumulative[i] * 160) / max,
+                  ].join(","),
+                )
+                .join(" ")}
+              fill="none"
+              stroke={c}
+              strokeWidth="3"
+            />
+          ))}
+        </svg>
+        <div className="line">
+          {r.series.map((x: Row) => (
+            <span
+              key={x.day}
+              title={x.day + " · " + (x.seconds ?? "—")}
+              className="heat"
+              style={{
+                background: x.seconds ? "var(--accent)" : "var(--line)",
+                opacity: x.seconds ? Math.min(1, 0.3 + x.seconds / 14400) : 1,
+              }}
+            />
+          ))}
+        </div>
+        <table>
+          <thead>
+            <tr>
+              {["date", "baseline", "adjusted", "actual", "outputs"].map(
+                (k) => (
+                  <th key={k}>{l(k)}</th>
+                ),
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {r.series.map((x: Row) => (
+              <tr key={x.day}>
+                <td>{x.day}</td>
+                <td>{x.base ?? "—"}</td>
+                <td>{x.adjusted ?? "—"}</td>
+                <td>{x.seconds == null ? "—" : (x.seconds / 60).toFixed(1)}</td>
+                <td>{x.outputs ?? "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <Export t="daily" data={r.series} />
+      </section>
+      <section>
+        <h2>{tr("سهم هدف و عملکرد", "Target and actual allocation")}</h2>
+        {Object.entries<Row>(r.distribution.areas).map(([k, x]) => (
+          <article key={k}>
+            {x.title || tr("بدون حوزه", "Unassigned")} · {x.target / 100}% /{" "}
+            {r.distribution.seconds
+              ? ((x.seconds * 100) / r.distribution.seconds).toFixed(1) + "%"
+              : "—"}
+            <progress value={x.seconds} max={r.distribution.seconds || 1} />
+          </article>
+        ))}
+        <p>
+          {tr(
+            "اختلاف توزیع برابر نصف مجموع قدرمطلق فاصله سهم‌ها است.",
+            "Drift is half the sum of absolute share differences.",
+          )}
+        </p>
+        <Export t="progress" data={[r]} />
+      </section>
+    </>
+  );
+}

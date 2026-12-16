@@ -90,7 +90,7 @@ for name in ['audit_log','domain_events','sync_events','plan_versions','review_l
  for action in ['UPDATE','DELETE']:
   sql.append(f"CREATE TRIGGER protect_{name}_{action} BEFORE {action} ON {name} BEGIN SELECT RAISE(ABORT,'IMMUTABLE'); END;")
 indexes=['tasks(status,due_date,area_id)','calendar_events(start_date,end_date)','study_sessions(local_date,area_id)','review_items(active,due_date)','knowledge_edges(to_node_id,from_node_id)','goals(series_id,parent_goal_id)','audit_log(entity_type,entity_id,at_ms)','reminders(status,due_at_ms)','sync_events(device_id,device_seq)','plan_series(active_version_id)','study_sessions(start_at_ms,end_at_ms)','mastery_evidence(node_id,effective_date)']
-Path('src-tauri/migrations/001_base.sql').write_text('\n'.join(sql))
+Path('src-tauri/migrations/001_base.sql').write_text('\n'.join(sql)+'CREATE TABLE plan_keys(key TEXT PRIMARY KEY,kind TEXT NOT NULL,row_id TEXT UNIQUE NOT NULL);\n')
 Path('src-tauri/migrations/002_indexes.sql').write_text('\n'.join(f'CREATE INDEX idx_{i} ON {v};' for i,v in enumerate(indexes)))
 Path('src/contracts/catalog.json').write_text(json.dumps(catalog,indent=2))
 

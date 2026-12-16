@@ -1,0 +1,95 @@
+const errors: Record<string, [string, string]> = {
+  STALE: [
+    "داده‌ها تغییر کرده‌اند. دوباره بارگیری و پیشنهاد را بازسازی کنید.",
+    "Changes detected. Reload and regenerate the proposal.",
+  ],
+  CHANGE_REQUEST_REQUIRED: [
+    "برای تغییر برنامه منتشرشده، درخواست تغییر ثبت کنید.",
+    "Edit the draft and request a strategic change.",
+  ],
+  DURATION: [
+    "مدت باید بیش از صفر و حداکثر یک روز باشد.",
+    "Use a positive duration of at most one day.",
+  ],
+  ACTIVE: [
+    "ابتدا جلسه جاری را پایان دهید.",
+    "Finish the active session first.",
+  ],
+  UNKNOWN_CAPACITY: [
+    "بازه آزاد روز یا ظرفیت هفتگی را مشخص کنید.",
+    "Enter a free window or configure weekday capacity.",
+  ],
+  EVIDENCE: [
+    "ارزیابی همین مفهوم و شاهد معتبر لازم است.",
+    "Use a matching assessment and evidence.",
+  ],
+  OVERLAP: [
+    "این بازه با یک رکورد موجود همپوشانی دارد.",
+    "This interval overlaps an existing record.",
+  ],
+  CYCLE_DETECTED: ["این پیوند چرخه ایجاد می‌کند.", "The link creates a cycle."],
+  TIMEZONE: ["نام منطقه زمانی IANA معتبر نیست.", "Use an IANA time zone."],
+  WINDOW: [
+    "پایان بازه باید بعد از شروع باشد.",
+    "End time must follow start time.",
+  ],
+  ASSESSMENT: [
+    "تاریخ و نمره خام و کل را بررسی کنید.",
+    "Check the assessment date and both scores.",
+  ],
+  LESSON: [
+    "آموخته و گام بعدی یا علت توقف را بنویسید.",
+    "Enter a lesson and next action or reason to stop.",
+  ],
+  DATE: ["تاریخ را بررسی کنید.", "Check date values."],
+  TIME: ["زمان را با ساعت و دقیقه مشخص کنید.", "Enter hours and minutes."],
+  FUTURE: [
+    "فعالیت آینده قابل ثبت نیست.",
+    "An activity cannot be recorded in the future.",
+  ],
+  CONSTRAINT: [
+    "فیلدهای الزامی، تکرار رکورد یا محدوده مقادیر را بررسی کنید.",
+    "Check required fields, duplicates and value ranges.",
+  ],
+  YEAR: [
+    "بازه برنامه باید دقیقاً دوازده ماه باشد.",
+    "Choose an exact twelve-month period.",
+  ],
+  GOAL: ["حداقل یک هدف لازم است.", "Add at least one goal."],
+  ALLOCATION: [
+    "مجموع سهم‌ها باید ۱۰٬۰۰۰ باشد.",
+    "Allocations must add up to 10,000.",
+  ],
+  CONFIRM_DONE: [
+    "برای تکمیل از دکمه انجام شد استفاده کنید.",
+    "Use the Complete button to finish a task.",
+  ],
+  DEPENDENCIES: [
+    "رکوردهای مرتبط مانع حذف دائمی هستند.",
+    "Linked records prevent permanent deletion.",
+  ],
+  ARCHIVE: ["بایگانی معتبر نیست.", "The archive is invalid."],
+  DST_GAP: [
+    "زمان انتخابی در منطقه مورد نظر وجود ندارد.",
+    "This local time does not exist due to a clock change.",
+  ],
+  URL: ["نشانی معتبر وب لازم است.", "Use a valid HTTP or HTTPS URL."],
+  REBASE: [
+    "برنامه تغییر کرده است. اختلاف را دوباره بررسی کنید.",
+    "The active version has changed. Review the difference again.",
+  ],
+  HASH: ["صحت فایل تأیید نشد.", "The file hash does not match."],
+  REASON: ["دلیل را وارد کنید.", "Provide a reason."],
+  SCHEMA: ["ساختار فایل را بررسی کنید.", "Check the file schema."],
+  METRIC: [
+    "هدف و مبنا باید معلوم و متفاوت باشند.",
+    "Baseline and target must be known and different.",
+  ],
+};
+export function message(code: string, fa: boolean) {
+  return (
+    (errors[code] || ["عملیات انجام نشد.", "Operation failed."])[fa ? 0 : 1] +
+    " · " +
+    code
+  );
+}

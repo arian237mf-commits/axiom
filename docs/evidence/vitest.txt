@@ -1,0 +1,9 @@
+$ vitest run
+
+ RUN  v4.1.12 <repo>
+
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  00:53:29
+   Duration  1.93s (transform 234ms, setup 0ms, import 810ms, tests 153ms, environment 808ms)

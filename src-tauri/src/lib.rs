@@ -1,80 +1,236 @@
-use chrono::{NaiveDate as Date,NaiveTime as Time,Utc,TimeZone,Duration,Datelike,Timelike};
+use chrono::{Datelike, Duration, NaiveDate as Date, NaiveTime as Time, TimeZone, Timelike, Utc};
 use chrono_tz::Tz;
-use rusqlite::{Connection as Db,params,OptionalExtension};
-use serde_json::{Value as V,json};
-use sha2::{Digest,Sha256};
-use std::{fs,path::{Path,PathBuf},sync::LazyLock,collections::{HashSet,HashMap}};
+use rusqlite::{Connection as Db, OptionalExtension, params};
+use serde_json::{Value as V, json};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+    path::{Path, PathBuf},
+    sync::LazyLock,
+};
 use uuid::Uuid;
 mod backup;
-pub mod sync;
 mod persistence;
+pub mod sync;
 use persistence::*;
 mod application;
 
 pub mod engines;
 
-#[derive(Debug,serde::Serialize)]
-pub struct Error{pub code:String,message_key:String,pub details:String,retryable:bool}
-type R<T>=Result<T,Error>;
-fn err(code:&str)->Error{Error{code:code.into(),message_key:code.into(),details:String::new(),retryable:code=="STALE"}}
-fn detail(code:&str,d:impl ToString)->Error{Error{details:d.to_string(),..err(code)}}
-fn check(ok:bool,c:&str)->R<()>{if ok{Ok(())}else{Err(err(c))}}
-impl From<rusqlite::Error> for Error{fn from(e:rusqlite::Error)->Error{
- match e.sqlite_error_code(){Some(rusqlite::ErrorCode::ConstraintViolation)=>err("CONSTRAINT"),_=>{#[cfg(debug_assertions)]eprintln!("db: {e}");err("DATABASE")}}}}
-impl From<std::io::Error> for Error{fn from(_:std::io::Error)->Error{err("IO")}}
-impl From<serde_json::Error> for Error{fn from(_:serde_json::Error)->Error{err("INVALID_JSON")}}
-fn uid()->String{Uuid::new_v4().to_string()}
-fn hash(s:impl AsRef<[u8]>)->String{format!("{:x}",Sha256::digest(s))}
-fn s(v:&V)->&str{v.as_str().unwrap_or("")}
-fn n(v:&V)->i64{v.as_i64().unwrap_or(0)}
-fn list(v:&V)->&[V]{v.as_array().map(Vec::as_slice).unwrap_or(&[])}
-fn date(v:&V)->R<Date>{s(v).parse().map_err(|_|err("DATE"))}
-fn time(v:&V)->R<Time>{Time::parse_from_str(s(v),"%H:%M").map_err(|_|err("TIME"))}
-fn zone(v:&V)->R<Tz>{s(v).parse().map_err(|_|err("TIMEZONE"))}
-fn parse(v:&V)->R<V>{Ok(serde_json::from_str(s(v))?)}
+#[derive(Debug, serde::Serialize)]
+pub struct Error {
+    pub code: String,
+    message_key: String,
+    pub details: String,
+    retryable: bool,
+}
+type R<T> = Result<T, Error>;
+fn err(code: &str) -> Error {
+    Error {
+        code: code.into(),
+        message_key: code.into(),
+        details: String::new(),
+        retryable: code == "STALE",
+    }
+}
+fn detail(code: &str, d: impl ToString) -> Error {
+    Error {
+        details: d.to_string(),
+        ..err(code)
+    }
+}
+fn check(ok: bool, c: &str) -> R<()> {
+    if ok { Ok(()) } else { Err(err(c)) }
+}
+impl From<rusqlite::Error> for Error {
+    fn from(e: rusqlite::Error) -> Error {
+        match e.sqlite_error_code() {
+            Some(rusqlite::ErrorCode::ConstraintViolation) => err("CONSTRAINT"),
+            _ => {
+                #[cfg(debug_assertions)]
+                eprintln!("db: {e}");
+                err("DATABASE")
+            }
+        }
+    }
+}
+impl From<std::io::Error> for Error {
+    fn from(_: std::io::Error) -> Error {
+        err("IO")
+    }
+}
+impl From<serde_json::Error> for Error {
+    fn from(_: serde_json::Error) -> Error {
+        err("INVALID_JSON")
+    }
+}
+fn uid() -> String {
+    Uuid::new_v4().to_string()
+}
+fn hash(s: impl AsRef<[u8]>) -> String {
+    format!("{:x}", Sha256::digest(s))
+}
+fn s(v: &V) -> &str {
+    v.as_str().unwrap_or("")
+}
+fn n(v: &V) -> i64 {
+    v.as_i64().unwrap_or(0)
+}
+fn list(v: &V) -> &[V] {
+    v.as_array().map(Vec::as_slice).unwrap_or(&[])
+}
+fn date(v: &V) -> R<Date> {
+    let day: Date = s(v).parse().map_err(|_| err("DATE"))?;
+    check((1800..=2300).contains(&day.year()), "DATE")?;
+    Ok(day)
+}
+fn time(v: &V) -> R<Time> {
+    Time::parse_from_str(s(v), "%H:%M").map_err(|_| err("TIME"))
+}
+fn zone(v: &V) -> R<Tz> {
+    s(v).parse().map_err(|_| err("TIMEZONE"))
+}
+fn parse(v: &V) -> R<V> {
+    Ok(serde_json::from_str(s(v))?)
+}
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Request{pub op:String,pub request_id:Uuid,pub expected_revision:Option<i64>,#[serde(default)]pub payload:V}
-pub struct App{db:Db,root:PathBuf,demo:bool,clock:Option<(std::time::Instant,i64)>}
-pub(crate) struct Service<'a>{db:&'a Db,now:i64,req:String,rev:i64,settings:V,today:Date,tz:Tz}
-impl App{
- pub fn open(path:impl AsRef<Path>,demo:bool)->R<Self>{
- let root=path.as_ref().join(if demo{"demo"}else{"production"});
- backup::rollback(&root)?;
- for d in ["database","attachments","backups","exports","logs","config"]{fs::create_dir_all(root.join(d))?;}
- let mut db=Db::open(root.join("database/main.sqlite"))?;
- migrate(&mut db,&root)?;
- let mut app=Self{db,root,demo,clock:None};
- if demo && scalar(&app.db,"SELECT count(*) FROM tasks")?==0{app.run(Request{op:"save".into(),request_id:Uuid::new_v4(),expected_revision:Some(revision(&app.db)?),payload:json!({"table":"tasks","data":{"title":"نمونه · مرور یک تعریف","status":"todo","estimated_minutes":5}})})?;}
- Ok(app)}
- pub fn run(&mut self,r:Request)->R<V>{let elapsed=self.clock.map(|(t,_)|t.elapsed().as_millis() as i64);self.call(r,Utc::now().timestamp_millis(),elapsed)}
- pub fn at(&mut self,r:Request,now:i64)->R<V>{let elapsed=self.clock.map(|(_,then)|now-then);self.call(r,now,elapsed)}
- fn call(&mut self,r:Request,now:i64,elapsed:Option<i64>)->R<V>{
- const TIMER:&[&str]=&["start","resume","pause","correct","discard","finish","heartbeat"];
- match r.op.as_str(){
- "purge"=>{check(r.payload["confirm"]=="DELETE"&&r.expected_revision==Some(revision(&self.db)?),"CONFIRM")?;self.backup("manual")?;},
- "backup"=>return self.backup("manual"),"backups"=>return Ok(json!(self.backups()?)),"verify"=>return self.verify(s(&r.payload["name"])),
- "replace"=>return self.replace(r.payload["name"].as_str(),s(&r.payload["confirm"]),r.expected_revision.ok_or(err("STALE"))?),
- "workspace"=>{check(r.expected_revision==Some(revision(&self.db)?),"STALE")?;check(!self.is_active()?,"ACTIVE")?;let demo=r.payload["demo"]==true;*self=App::open(self.root.parent().ok_or(err("PATH"))?,demo)?;return Ok(json!(true))},
- _=>{}}
- let tx=self.db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
- let req=r.request_id.to_string();
- let rev=revision(&tx)?;
- let settings:V=serde_json::from_str(&tx.query_row("SELECT value_json FROM settings WHERE key='user'",[],|r|r.get::<_,String>(0)).optional()?.unwrap_or_else(||"{}".into()))?;
- let tz=zone(&settings["timezone"]).unwrap_or(chrono_tz::UTC);
- let today=chrono::DateTime::from_timestamp_millis(now).ok_or(err("DATE"))?.with_timezone(&tz).date_naive();
- let a=Service{db:&tx,now,req:req.clone(),rev,settings,today,tz};
- let p=&r.payload;
- check(p.to_string().len()<=8_388_608,"LIMIT")?;
- let v=match r.op.as_str(){
+pub struct Request {
+    pub op: String,
+    pub request_id: Uuid,
+    pub expected_revision: Option<i64>,
+    #[serde(default)]
+    pub payload: V,
+}
+pub struct App {
+    db: Db,
+    root: PathBuf,
+    demo: bool,
+    clock: Option<(std::time::Instant, i64)>,
+}
+pub(crate) struct Service<'a> {
+    db: &'a Db,
+    now: i64,
+    req: String,
+    rev: i64,
+    settings: V,
+    today: Date,
+    tz: Tz,
+}
+impl App {
+    pub fn open(path: impl AsRef<Path>, demo: bool) -> R<Self> {
+        let root = path.as_ref().join(if demo { "demo" } else { "production" });
+        backup::rollback(&root)?;
+        for d in [
+            "database",
+            "attachments",
+            "backups",
+            "exports",
+            "logs",
+            "config",
+        ] {
+            fs::create_dir_all(root.join(d))?;
+        }
+        let mut db = Db::open(root.join("database/main.sqlite"))?;
+        migrate(&mut db, &root)?;
+        let mut app = Self {
+            db,
+            root,
+            demo,
+            clock: None,
+        };
+        if demo && scalar(&app.db, "SELECT count(*) FROM tasks")? == 0 {
+            app.run(Request{op:"save".into(),request_id:Uuid::new_v4(),expected_revision:Some(revision(&app.db)?),payload:json!({"table":"tasks","data":{"title":"نمونه · مرور یک تعریف","status":"todo","estimated_minutes":5}})})?;
+        }
+        Ok(app)
+    }
+    pub fn run(&mut self, r: Request) -> R<V> {
+        let elapsed = self.clock.map(|(t, _)| t.elapsed().as_millis() as i64);
+        self.call(r, Utc::now().timestamp_millis(), elapsed)
+    }
+    pub fn at(&mut self, r: Request, now: i64) -> R<V> {
+        let elapsed = self.clock.map(|(_, then)| now - then);
+        self.call(r, now, elapsed)
+    }
+    fn call(&mut self, r: Request, now: i64, elapsed: Option<i64>) -> R<V> {
+        const TIMER: &[&str] = &[
+            "start",
+            "resume",
+            "pause",
+            "correct",
+            "discard",
+            "finish",
+            "heartbeat",
+        ];
+        match r.op.as_str() {
+            "purge" => {
+                check(
+                    r.payload["confirm"] == "DELETE"
+                        && r.expected_revision == Some(revision(&self.db)?),
+                    "CONFIRM",
+                )?;
+                self.backup("manual")?;
+            }
+            "backup" => return self.backup("manual"),
+            "backups" => return Ok(json!(self.backups()?)),
+            "verify" => return self.verify(s(&r.payload["name"])),
+            "replace" => {
+                return self.replace(
+                    r.payload["name"].as_str(),
+                    s(&r.payload["confirm"]),
+                    r.expected_revision.ok_or(err("STALE"))?,
+                );
+            }
+            "workspace" => {
+                check(r.expected_revision == Some(revision(&self.db)?), "STALE")?;
+                check(!self.is_active()?, "ACTIVE")?;
+                let demo = r.payload["demo"] == true;
+                *self = App::open(self.root.parent().ok_or(err("PATH"))?, demo)?;
+                return Ok(json!(true));
+            }
+            _ => {}
+        }
+        let tx = self
+            .db
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let req = r.request_id.to_string();
+        let rev = revision(&tx)?;
+        let settings: V = serde_json::from_str(
+            &tx.query_row(
+                "SELECT value_json FROM settings WHERE key='user'",
+                [],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?
+            .unwrap_or_else(|| "{}".into()),
+        )?;
+        let tz = zone(&settings["timezone"]).unwrap_or(chrono_tz::UTC);
+        let today = chrono::DateTime::from_timestamp_millis(now)
+            .ok_or(err("DATE"))?
+            .with_timezone(&tz)
+            .date_naive();
+        let a = Service {
+            db: &tx,
+            now,
+            req: req.clone(),
+            rev,
+            settings,
+            today,
+            tz,
+        };
+        let p = &r.payload;
+        check(p.to_string().len() <= 8_388_608, "LIMIT")?;
+        let v=match r.op.as_str(){
  "state"=>a.state(p,self.demo)?,
  "list"=>a.page(p)?,"search"=>a.search(p)?,"record"=>{let t=s(&p["table"]);check(CATALOG[t]["internal"]==false,"TABLE")?;a.get(t,&p["id"])?},"dashboard"=>a.dashboard(p)?,
  "health"=>health(&tx)?,
  "audit"=>json!(a.query("SELECT entity_type,action,at_ms,revision_after FROM audit_log ORDER BY at_ms DESC,id LIMIT 100",&[])?),
  "trash_list"=>{let mut data=vec![];for(t,fields)in CATALOG.as_object().unwrap(){if fields["internal"]==false{let label=if !fields["fields"]["title"].is_null(){"title"}else{"id"};data.extend(a.query(&format!("SELECT '{t}' AS entity,id,{label} title FROM {t} WHERE deleted_at_ms IS NOT NULL LIMIT 100"),&[])?);}}json!(data)},
  "report"=>a.report(p)?,
- 
- 
+
+
+ "preview_recovery"=>{tx.execute_batch("SAVEPOINT recovery_preview")?;a.recovery_changes(p)?;let proposal=a.proposal(&p["input"])?;tx.execute_batch("ROLLBACK TO recovery_preview; RELEASE recovery_preview")?;json!(proposal)},
  "proposal"=>json!(a.proposal(p)?),"calendar"=>json!(a.calendar(date(&p["from"])?,date(&p["to"])?)?),
  "validate_plan"=>{application::plans::validate(&p["doc"],p["publish"]==true)?;json!(true)},
  _=>{
@@ -85,6 +241,10 @@ impl App{
  tx.execute("insert into receipts values(?,?)",params![req,result.to_string()])?;}
  result}
  };
- tx.commit()?;if TIMER.contains(&r.op.as_str()){self.clock=Some((std::time::Instant::now(),now));}Ok(v)}
+        tx.commit()?;
+        if TIMER.contains(&r.op.as_str()) {
+            self.clock = Some((std::time::Instant::now(), now));
+        }
+        Ok(v)
+    }
 }
-

@@ -1,0 +1,127 @@
+   Compiling axiom v1.0.0 (<repo>/src-tauri)
+    Finished `test` profile [unoptimized] target(s) in 2.66s
+     Running unittests src/lib.rs (target/debug/build/axiom/7d571ce9b068173d/out/axiom-7d571ce9b068173d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/axiom/ba2b2065d11c8832/out/axiom-ba2b2065d11c8832)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/acceptance.rs (target/debug/build/axiom/eba423d8bfc303c4/out/acceptance-eba423d8bfc303c4)
+
+running 4 tests
+test dst_fold_gap_and_month_end ... ok
+test explicit_deadline_and_all_day ... ok
+test concurrent_start_and_approval ... ok
+test review_calendar_outcomes ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+
+     Running tests/behavior.rs (target/debug/build/axiom/5608ab7ff85cebd6/out/behavior-5608ab7ff85cebd6)
+
+running 6 tests
+test drift ... ok
+test focus_unique_pause_and_capture ... ok
+test complete_weeks_require_evidence ... ok
+test interrupted ... ok
+test recovery ... ok
+test silence_digest ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/data.rs (target/debug/build/axiom/77d6eef8044bf747/out/data-77d6eef8044bf747)
+
+running 4 tests
+test envelope_and_trash ... ok
+test hostile_and_corrupt ... ok
+test interrupted_restore_and_auto ... ok
+test archive_roundtrip ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/execution.rs (target/debug/build/axiom/2dcb638589e64ff2/out/execution-2dcb638589e64ff2)
+
+running 3 tests
+test capacity ... ok
+test planner ... ok
+test recurrence ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/files.rs (target/debug/build/axiom/0c4fe31403966f10/out/files-0c4fe31403966f10)
+
+running 1 test
+test managed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/foundation.rs (target/debug/build/axiom/37e4835b8360867d/out/foundation-37e4835b8360867d)
+
+running 3 tests
+test retry_stale_and_injection ... ok
+test empty_isolated_restart ... ok
+test upgrade_then_corrupt_checksum ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/journey.rs (target/debug/build/axiom/1ceddc2e3a0d843a/out/journey-1ceddc2e3a0d843a)
+
+running 2 tests
+test deletion_gates ... ok
+test annual_to_backup ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+
+     Running tests/learning.rs (target/debug/build/axiom/c93ec5a1bd464801/out/learning-c93ec5a1bd464801)
+
+running 3 tests
+test intervals_and_atomic_import ... ok
+test manual_session ... ok
+test knowledge_and_dags ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/research.rs (target/debug/build/axiom/0451834b0181e64e/out/research-0451834b0181e64e)
+
+running 2 tests
+test journal_privacy ... ok
+test conversion_archive ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/search.rs (target/debug/build/axiom/bcd5410bb17265df/out/search-bcd5410bb17265df)
+
+running 1 test
+test search_dashboard ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/strategy.rs (target/debug/build/axiom/0500f6afe3733ba6/out/strategy-0500f6afe3733ba6)
+
+running 3 tests
+test atomic_invalid ... ok
+test vision_scenarios ... ok
+test locked_versions ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/stress.rs (target/debug/build/axiom/d3f564d4f464d9fa/out/stress-d3f564d4f464d9fa)
+
+running 1 test
+test specified_volume ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.33s
+
+   Doc-tests axiom
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling axiom v1.0.0 (<repo>/src-tauri)
+    Finished `dev` profile [unoptimized] target(s) in 0.77s
