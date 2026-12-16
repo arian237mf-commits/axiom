@@ -1,0 +1,12 @@
+CREATE INDEX idx_0 ON tasks(status,due_date,area_id);
+CREATE INDEX idx_1 ON calendar_events(start_date,end_date);
+CREATE INDEX idx_2 ON study_sessions(local_date,area_id);
+CREATE INDEX idx_3 ON review_items(active,due_date);
+CREATE INDEX idx_4 ON knowledge_edges(to_node_id,from_node_id);
+CREATE INDEX idx_5 ON goals(series_id,parent_goal_id);
+CREATE INDEX idx_6 ON audit_log(entity_type,entity_id,at_ms);
+CREATE INDEX idx_7 ON reminders(status,due_at_ms);
+CREATE INDEX idx_8 ON sync_events(device_id,device_seq);
+CREATE INDEX idx_9 ON plan_series(active_version_id);
+CREATE INDEX idx_10 ON study_sessions(start_at_ms,end_at_ms);
+CREATE INDEX idx_11 ON mastery_evidence(node_id,effective_date);

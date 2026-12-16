@@ -1,0 +1,2 @@
+export const names:Record<string,string>={settings:'تنظیمات و داده',life_areas:'حوزه‌های زندگی',title:'عنوان',active:'فعال',color:'رنگ',icon:'نماد',sort_order:'ترتیب',timezone:'منطقهٔ زمانی',locale:'زبان',theme:'ظاهر',week_start:'شروع هفته',calendar:'تقویم',dark:'تیره',light:'روشن',persian:'شمسی',gregory:'میلادی',display_name:'نام دلخواه',reduced_motion:'کاهش حرکت',font_size:'اندازهٔ متن',en:'English',fa:'فارسی',journal_entries:'دفتر شخصی'}
+

@@ -1,0 +1,2015 @@
+{
+  "profiles": {
+    "fields": {
+      "display_name": {
+        "kind": "text",
+        "required": false
+      },
+      "locale": {
+        "kind": "text",
+        "required": false
+      },
+      "timezone": {
+        "kind": "text",
+        "required": false
+      },
+      "week_start": {
+        "kind": "int",
+        "required": false
+      },
+      "active_plan_series_id": {
+        "kind": "@plan_series",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "settings": {
+    "fields": {
+      "profile_id": {
+        "kind": "@profiles",
+        "required": false
+      },
+      "key": {
+        "kind": "text",
+        "required": true
+      },
+      "value_json": {
+        "kind": "json",
+        "required": true
+      },
+      "schema_version": {
+        "kind": "int",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "life_areas": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "color": {
+        "kind": "color",
+        "required": false
+      },
+      "icon": {
+        "kind": "text",
+        "required": false
+      },
+      "active": {
+        "kind": "bool",
+        "required": false
+      },
+      "sort_order": {
+        "kind": "int",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "visions": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "why": {
+        "kind": "long",
+        "required": false
+      },
+      "horizon_start": {
+        "kind": "date",
+        "required": false
+      },
+      "horizon_end": {
+        "kind": "date",
+        "required": false
+      },
+      "status": {
+        "kind": "possible|confirmed|deferred",
+        "required": false
+      },
+      "scenario": {
+        "kind": "text",
+        "required": false
+      },
+      "risk": {
+        "kind": "text",
+        "required": false
+      },
+      "outputs": {
+        "kind": "text",
+        "required": false
+      },
+      "next_action": {
+        "kind": "text",
+        "required": false
+      },
+      "prerequisite": {
+        "kind": "@visions",
+        "required": false
+      },
+      "goal_id": {
+        "kind": "@goals",
+        "required": false
+      },
+      "notes": {
+        "kind": "long",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "plan_series": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "start_date": {
+        "kind": "date",
+        "required": false
+      },
+      "end_date": {
+        "kind": "date",
+        "required": false
+      },
+      "active_version_id": {
+        "kind": "@plan_versions",
+        "required": false
+      },
+      "draft_json": {
+        "kind": "json",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "plan_versions": {
+    "fields": {
+      "series_id": {
+        "kind": "@plan_series",
+        "required": true
+      },
+      "version_no": {
+        "kind": "positive",
+        "required": true
+      },
+      "snapshot_json": {
+        "kind": "json",
+        "required": true
+      },
+      "snapshot_hash": {
+        "kind": "text",
+        "required": true
+      },
+      "published_at_ms": {
+        "kind": "int",
+        "required": true
+      },
+      "parent_version_id": {
+        "kind": "@plan_versions",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "change_requests": {
+    "fields": {
+      "series_id": {
+        "kind": "@plan_series",
+        "required": true
+      },
+      "base_version_id": {
+        "kind": "@plan_versions",
+        "required": true
+      },
+      "patch_json": {
+        "kind": "json",
+        "required": true
+      },
+      "reason": {
+        "kind": "text",
+        "required": true
+      },
+      "evidence": {
+        "kind": "text",
+        "required": false
+      },
+      "impact_json": {
+        "kind": "json",
+        "required": false
+      },
+      "status": {
+        "kind": "pending|approved|rejected|cancelled|applied|draft",
+        "required": true
+      },
+      "effective_after_ms": {
+        "kind": "int",
+        "required": false
+      },
+      "decision_at_ms": {
+        "kind": "int",
+        "required": false
+      },
+      "applied_version_id": {
+        "kind": "@plan_versions",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "goals": {
+    "fields": {
+      "stable_id": {
+        "kind": "text",
+        "required": false
+      },
+      "series_id": {
+        "kind": "@plan_series",
+        "required": false
+      },
+      "area_id": {
+        "kind": "@life_areas",
+        "required": false
+      },
+      "parent_goal_id": {
+        "kind": "@goals",
+        "required": false
+      },
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "why": {
+        "kind": "text",
+        "required": false
+      },
+      "due_date": {
+        "kind": "date",
+        "required": false
+      },
+      "priority": {
+        "kind": "text",
+        "required": false
+      },
+      "status": {
+        "kind": "text",
+        "required": false
+      },
+      "sort_order": {
+        "kind": "int",
+        "required": false
+      },
+      "weight": {
+        "kind": "positive",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "milestones": {
+    "fields": {
+      "goal_id": {
+        "kind": "@goals",
+        "required": true
+      },
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "due_date": {
+        "kind": "date",
+        "required": false
+      },
+      "weight": {
+        "kind": "positive",
+        "required": false
+      },
+      "status": {
+        "kind": "text",
+        "required": false
+      },
+      "evidence_required": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "goal_metrics": {
+    "fields": {
+      "goal_id": {
+        "kind": "@goals",
+        "required": false
+      },
+      "milestone_id": {
+        "kind": "@milestones",
+        "required": false
+      },
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "type": {
+        "kind": "text",
+        "required": false
+      },
+      "direction": {
+        "kind": "text",
+        "required": false
+      },
+      "baseline": {
+        "kind": "number",
+        "required": false
+      },
+      "target": {
+        "kind": "number",
+        "required": false
+      },
+      "unit": {
+        "kind": "text",
+        "required": false
+      },
+      "weight": {
+        "kind": "positive",
+        "required": false
+      },
+      "evidence_required": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "metric_observations": {
+    "fields": {
+      "metric_id": {
+        "kind": "@goal_metrics",
+        "required": true
+      },
+      "value": {
+        "kind": "number",
+        "required": true
+      },
+      "evidence": {
+        "kind": "text",
+        "required": true
+      },
+      "source": {
+        "kind": "text",
+        "required": false
+      },
+      "observed_date": {
+        "kind": "date",
+        "required": true
+      },
+      "correction_of": {
+        "kind": "@metric_observations",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "goal_knowledge_links": {
+    "fields": {
+      "goal_id": {
+        "kind": "@goals",
+        "required": true
+      },
+      "knowledge_node_id": {
+        "kind": "@knowledge_nodes",
+        "required": true
+      },
+      "required_level": {
+        "kind": "level",
+        "required": false
+      },
+      "required": {
+        "kind": "bool",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "allocation_rules": {
+    "fields": {
+      "plan_series_id": {
+        "kind": "@plan_series",
+        "required": false
+      },
+      "area_id": {
+        "kind": "@life_areas",
+        "required": false
+      },
+      "target_bp": {
+        "kind": "bp",
+        "required": false
+      },
+      "start_date": {
+        "kind": "date",
+        "required": false
+      },
+      "end_date": {
+        "kind": "date",
+        "required": false
+      },
+      "override_reason": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "capacity_profiles": {
+    "fields": {
+      "weekday": {
+        "kind": "int",
+        "required": true
+      },
+      "start": {
+        "kind": "time",
+        "required": true
+      },
+      "end": {
+        "kind": "time",
+        "required": true
+      },
+      "daily_cap_minutes": {
+        "kind": "int",
+        "required": false
+      },
+      "reserve_bp": {
+        "kind": "bp",
+        "required": false
+      },
+      "start_date": {
+        "kind": "date",
+        "required": false
+      },
+      "end_date": {
+        "kind": "date",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "daily_plans": {
+    "fields": {
+      "local_date": {
+        "kind": "date",
+        "required": true
+      },
+      "timezone": {
+        "kind": "text",
+        "required": false
+      },
+      "plan_version_id": {
+        "kind": "@plan_versions",
+        "required": false
+      },
+      "revision_no": {
+        "kind": "positive",
+        "required": false
+      },
+      "baseline_revision": {
+        "kind": "@daily_plans",
+        "required": false
+      },
+      "mode": {
+        "kind": "text",
+        "required": false
+      },
+      "capacity_minutes": {
+        "kind": "int",
+        "required": false
+      },
+      "proposal_json": {
+        "kind": "json",
+        "required": false
+      },
+      "accepted_at_ms": {
+        "kind": "int",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "daily_plan_items": {
+    "fields": {
+      "daily_plan_id": {
+        "kind": "@daily_plans",
+        "required": true
+      },
+      "task_id": {
+        "kind": "@tasks",
+        "required": false
+      },
+      "review_item_id": {
+        "kind": "@review_items",
+        "required": false
+      },
+      "estimate_minutes": {
+        "kind": "positive",
+        "required": false
+      },
+      "sort_order": {
+        "kind": "int",
+        "required": false
+      },
+      "planned_status": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "projects": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "area_id": {
+        "kind": "@life_areas",
+        "required": false
+      },
+      "goal_id": {
+        "kind": "@goals",
+        "required": false
+      },
+      "problem": {
+        "kind": "long",
+        "required": false
+      },
+      "why": {
+        "kind": "text",
+        "required": false
+      },
+      "scope": {
+        "kind": "text",
+        "required": false
+      },
+      "outputs": {
+        "kind": "text",
+        "required": false
+      },
+      "success_criteria": {
+        "kind": "text",
+        "required": false
+      },
+      "hypothesis": {
+        "kind": "text",
+        "required": false
+      },
+      "milestone": {
+        "kind": "text",
+        "required": false
+      },
+      "status": {
+        "kind": "draft|active|paused|completed|archived",
+        "required": true
+      },
+      "project_type": {
+        "kind": "research|university|personal",
+        "required": true
+      },
+      "next_action": {
+        "kind": "text",
+        "required": false
+      },
+      "workflow_stage": {
+        "kind": "literature|hypothesis|model|baseline|prototype|experiment|analysis|report",
+        "required": false
+      },
+      "reason": {
+        "kind": "text",
+        "required": false
+      },
+      "budget_minutes": {
+        "kind": "positive",
+        "required": false
+      },
+      "commit_ref": {
+        "kind": "text",
+        "required": false
+      },
+      "resource_id": {
+        "kind": "@resources",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "tasks": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "area_id": {
+        "kind": "@life_areas",
+        "required": false
+      },
+      "goal_id": {
+        "kind": "@goals",
+        "required": false
+      },
+      "milestone_id": {
+        "kind": "@milestones",
+        "required": false
+      },
+      "project_id": {
+        "kind": "@projects",
+        "required": false
+      },
+      "parent_task_id": {
+        "kind": "@tasks",
+        "required": false
+      },
+      "resource_id": {
+        "kind": "@resources",
+        "required": false
+      },
+      "description": {
+        "kind": "long",
+        "required": false
+      },
+      "next_action": {
+        "kind": "text",
+        "required": false
+      },
+      "estimated_minutes": {
+        "kind": "positive",
+        "required": false
+      },
+      "priority": {
+        "kind": "normal|low|high|critical",
+        "required": false
+      },
+      "status": {
+        "kind": "inbox|todo|in_progress|blocked|done|cancelled",
+        "required": true
+      },
+      "due_date": {
+        "kind": "date",
+        "required": false
+      },
+      "due_time": {
+        "kind": "time",
+        "required": false
+      },
+      "snoozed_until": {
+        "kind": "date",
+        "required": false
+      },
+      "fixed": {
+        "kind": "bool",
+        "required": false
+      },
+      "sort_order": {
+        "kind": "int",
+        "required": false
+      },
+      "reason": {
+        "kind": "text",
+        "required": false
+      },
+      "occurrence_key": {
+        "kind": "text",
+        "required": false
+      },
+      "completed_at_ms": {
+        "kind": "int",
+        "required": false
+      },
+      "due_at_ms": {
+        "kind": "int",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "task_dependencies": {
+    "fields": {
+      "prerequisite_task_id": {
+        "kind": "@tasks",
+        "required": true
+      },
+      "dependent_task_id": {
+        "kind": "@tasks",
+        "required": true
+      },
+      "hard": {
+        "kind": "bool",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "task_knowledge_links": {
+    "fields": {
+      "task_id": {
+        "kind": "@tasks",
+        "required": true
+      },
+      "node_id": {
+        "kind": "@knowledge_nodes",
+        "required": true
+      },
+      "required_level": {
+        "kind": "level",
+        "required": false
+      },
+      "hard": {
+        "kind": "bool",
+        "required": false
+      },
+      "override_reason": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "recurrence_rules": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "task_id": {
+        "kind": "@tasks",
+        "required": false
+      },
+      "event_id": {
+        "kind": "@calendar_events",
+        "required": false
+      },
+      "habit_id": {
+        "kind": "@habits",
+        "required": false
+      },
+      "frequency": {
+        "kind": "daily|weekly|monthly|weekdays",
+        "required": true
+      },
+      "days": {
+        "kind": "text",
+        "required": false
+      },
+      "start_date": {
+        "kind": "date",
+        "required": true
+      },
+      "end_date": {
+        "kind": "date",
+        "required": false
+      },
+      "timezone": {
+        "kind": "text",
+        "required": false
+      },
+      "paused": {
+        "kind": "bool",
+        "required": false
+      },
+      "last_day": {
+        "kind": "bool",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "recurrence_exceptions": {
+    "fields": {
+      "rule_id": {
+        "kind": "@recurrence_rules",
+        "required": true
+      },
+      "occurrence_date": {
+        "kind": "date",
+        "required": true
+      },
+      "exception_type": {
+        "kind": "skip|move",
+        "required": true
+      },
+      "replacement_date": {
+        "kind": "date",
+        "required": false
+      },
+      "start": {
+        "kind": "time",
+        "required": false
+      },
+      "end": {
+        "kind": "time",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "calendar_events": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "area_id": {
+        "kind": "@life_areas",
+        "required": false
+      },
+      "task_id": {
+        "kind": "@tasks",
+        "required": false
+      },
+      "kind": {
+        "kind": "event|exam|study|rest|class",
+        "required": false
+      },
+      "start_date": {
+        "kind": "date",
+        "required": true
+      },
+      "end_date": {
+        "kind": "date",
+        "required": false
+      },
+      "start": {
+        "kind": "time",
+        "required": false
+      },
+      "end": {
+        "kind": "time",
+        "required": false
+      },
+      "all_day": {
+        "kind": "bool",
+        "required": false
+      },
+      "blocks_capacity": {
+        "kind": "bool",
+        "required": false
+      },
+      "fixed": {
+        "kind": "bool",
+        "required": false
+      },
+      "timezone": {
+        "kind": "text",
+        "required": true
+      },
+      "external_uid": {
+        "kind": "text",
+        "required": false
+      },
+      "start_at_ms": {
+        "kind": "int",
+        "required": false
+      },
+      "end_at_ms": {
+        "kind": "int",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "habits": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "area_id": {
+        "kind": "@life_areas",
+        "required": false
+      },
+      "minimum_quantity": {
+        "kind": "number",
+        "required": false
+      },
+      "unit": {
+        "kind": "text",
+        "required": false
+      },
+      "active": {
+        "kind": "bool",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "habit_logs": {
+    "fields": {
+      "habit_id": {
+        "kind": "@habits",
+        "required": true
+      },
+      "local_date": {
+        "kind": "date",
+        "required": true
+      },
+      "status": {
+        "kind": "done|skipped|missed",
+        "required": true
+      },
+      "value": {
+        "kind": "number",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "knowledge_nodes": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "area_id": {
+        "kind": "@life_areas",
+        "required": false
+      },
+      "description_md": {
+        "kind": "long",
+        "required": false
+      },
+      "why": {
+        "kind": "text",
+        "required": false
+      },
+      "mastery_rubric": {
+        "kind": "long",
+        "required": false
+      },
+      "course_scope_key": {
+        "kind": "text",
+        "required": false
+      },
+      "chapter": {
+        "kind": "text",
+        "required": false
+      },
+      "exercises": {
+        "kind": "text",
+        "required": false
+      },
+      "resource_id": {
+        "kind": "@resources",
+        "required": false
+      },
+      "sort_order": {
+        "kind": "int",
+        "required": false
+      },
+      "x": {
+        "kind": "number",
+        "required": false
+      },
+      "y": {
+        "kind": "number",
+        "required": false
+      },
+      "studied_output": {
+        "kind": "long",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "knowledge_edges": {
+    "fields": {
+      "from_node_id": {
+        "kind": "@knowledge_nodes",
+        "required": true
+      },
+      "to_node_id": {
+        "kind": "@knowledge_nodes",
+        "required": true
+      },
+      "edge_type": {
+        "kind": "prerequisite|part_of|related|application|generalizes",
+        "required": true
+      },
+      "required_level": {
+        "kind": "level",
+        "required": false
+      },
+      "hard": {
+        "kind": "bool",
+        "required": false
+      },
+      "override_reason": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "resources": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "kind": {
+        "kind": "book|paper|course|link|file|video",
+        "required": true
+      },
+      "author": {
+        "kind": "text",
+        "required": false
+      },
+      "uri": {
+        "kind": "text",
+        "required": false
+      },
+      "status": {
+        "kind": "text",
+        "required": false
+      },
+      "reference_text": {
+        "kind": "text",
+        "required": false
+      },
+      "bookmark": {
+        "kind": "text",
+        "required": false
+      },
+      "notes_md": {
+        "kind": "long",
+        "required": false
+      },
+      "doi": {
+        "kind": "text",
+        "required": false
+      },
+      "tags": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "resource_links": {
+    "fields": {
+      "resource_id": {
+        "kind": "@resources",
+        "required": true
+      },
+      "goal_id": {
+        "kind": "@goals",
+        "required": false
+      },
+      "node_id": {
+        "kind": "@knowledge_nodes",
+        "required": false
+      },
+      "project_id": {
+        "kind": "@projects",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "attachments": {
+    "fields": {
+      "resource_id": {
+        "kind": "@resources",
+        "required": true
+      },
+      "managed": {
+        "kind": "bool",
+        "required": false
+      },
+      "original_name": {
+        "kind": "text",
+        "required": false
+      },
+      "relative_path": {
+        "kind": "text",
+        "required": false
+      },
+      "external_path": {
+        "kind": "text",
+        "required": false
+      },
+      "sha256": {
+        "kind": "text",
+        "required": false
+      },
+      "size_bytes": {
+        "kind": "int",
+        "required": false
+      },
+      "mime": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "notes": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "body_md": {
+        "kind": "long",
+        "required": false
+      },
+      "area_id": {
+        "kind": "@life_areas",
+        "required": false
+      },
+      "node_id": {
+        "kind": "@knowledge_nodes",
+        "required": false
+      },
+      "resource_id": {
+        "kind": "@resources",
+        "required": false
+      },
+      "tags": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "study_sessions": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "task_id": {
+        "kind": "@tasks",
+        "required": false
+      },
+      "node_id": {
+        "kind": "@knowledge_nodes",
+        "required": false
+      },
+      "area_id": {
+        "kind": "@life_areas",
+        "required": false
+      },
+      "goal_id": {
+        "kind": "@goals",
+        "required": false
+      },
+      "resource_id": {
+        "kind": "@resources",
+        "required": false
+      },
+      "language_id": {
+        "kind": "@languages",
+        "required": false
+      },
+      "focus_session_id": {
+        "kind": "@focus_sessions",
+        "required": false
+      },
+      "local_date": {
+        "kind": "date",
+        "required": true
+      },
+      "start": {
+        "kind": "time",
+        "required": true
+      },
+      "duration_seconds": {
+        "kind": "positive",
+        "required": true
+      },
+      "outcome": {
+        "kind": "long",
+        "required": false
+      },
+      "bookmark": {
+        "kind": "text",
+        "required": false
+      },
+      "next_action": {
+        "kind": "text",
+        "required": false
+      },
+      "checklist": {
+        "kind": "text",
+        "required": false
+      },
+      "timezone": {
+        "kind": "text",
+        "required": false
+      },
+      "start_at_ms": {
+        "kind": "int",
+        "required": false
+      },
+      "end_at_ms": {
+        "kind": "int",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "problem_records": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "node_id": {
+        "kind": "@knowledge_nodes",
+        "required": false
+      },
+      "resource_id": {
+        "kind": "@resources",
+        "required": false
+      },
+      "reference_text": {
+        "kind": "text",
+        "required": false
+      },
+      "attempt_md": {
+        "kind": "long",
+        "required": false
+      },
+      "solution_md": {
+        "kind": "long",
+        "required": false
+      },
+      "error_type": {
+        "kind": "text",
+        "required": false
+      },
+      "independent": {
+        "kind": "bool",
+        "required": false
+      },
+      "insight": {
+        "kind": "text",
+        "required": false
+      },
+      "status": {
+        "kind": "open|retry|solved",
+        "required": false
+      },
+      "unique_problem_key": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "assessments": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "area_id": {
+        "kind": "@life_areas",
+        "required": false
+      },
+      "node_id": {
+        "kind": "@knowledge_nodes",
+        "required": false
+      },
+      "language_skill_id": {
+        "kind": "@language_skills",
+        "required": false
+      },
+      "type": {
+        "kind": "text",
+        "required": true
+      },
+      "assessed_date": {
+        "kind": "date",
+        "required": true
+      },
+      "raw_score": {
+        "kind": "number",
+        "required": false
+      },
+      "max_score": {
+        "kind": "number",
+        "required": false
+      },
+      "rubric": {
+        "kind": "long",
+        "required": true
+      },
+      "result": {
+        "kind": "pass|partial|fail",
+        "required": true
+      },
+      "conditions": {
+        "kind": "text",
+        "required": false
+      },
+      "source": {
+        "kind": "text",
+        "required": true
+      },
+      "resource_id": {
+        "kind": "@resources",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "mastery_evidence": {
+    "fields": {
+      "node_id": {
+        "kind": "@knowledge_nodes",
+        "required": true
+      },
+      "assessment_id": {
+        "kind": "@assessments",
+        "required": false
+      },
+      "evidence_kind": {
+        "kind": "self|assessment",
+        "required": true
+      },
+      "claimed_level": {
+        "kind": "level",
+        "required": true
+      },
+      "verified": {
+        "kind": "bool",
+        "required": false
+      },
+      "effective_date": {
+        "kind": "date",
+        "required": true
+      },
+      "notes": {
+        "kind": "long",
+        "required": false
+      },
+      "resource_id": {
+        "kind": "@resources",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "review_items": {
+    "fields": {
+      "node_id": {
+        "kind": "@knowledge_nodes",
+        "required": false
+      },
+      "flashcard_id": {
+        "kind": "@flashcards",
+        "required": false
+      },
+      "problem_id": {
+        "kind": "@problem_records",
+        "required": false
+      },
+      "front": {
+        "kind": "text",
+        "required": false
+      },
+      "back": {
+        "kind": "text",
+        "required": false
+      },
+      "stage": {
+        "kind": "int",
+        "required": false
+      },
+      "due_date": {
+        "kind": "date",
+        "required": true
+      },
+      "policy_version": {
+        "kind": "int",
+        "required": false
+      },
+      "active": {
+        "kind": "bool",
+        "required": false
+      },
+      "priority": {
+        "kind": "int",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "review_logs": {
+    "fields": {
+      "review_item_id": {
+        "kind": "@review_items",
+        "required": true
+      },
+      "outcome": {
+        "kind": "text",
+        "required": true
+      },
+      "stage_before": {
+        "kind": "int",
+        "required": false
+      },
+      "stage_after": {
+        "kind": "int",
+        "required": false
+      },
+      "due_before": {
+        "kind": "date",
+        "required": false
+      },
+      "due_after": {
+        "kind": "date",
+        "required": false
+      },
+      "reviewed_at_ms": {
+        "kind": "int",
+        "required": false
+      },
+      "local_date": {
+        "kind": "date",
+        "required": false
+      },
+      "request_id": {
+        "kind": "text",
+        "required": true
+      },
+      "session_id": {
+        "kind": "@study_sessions",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "languages": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "code": {
+        "kind": "text",
+        "required": true
+      },
+      "area_id": {
+        "kind": "@life_areas",
+        "required": false
+      },
+      "active": {
+        "kind": "bool",
+        "required": false
+      },
+      "target": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "language_skills": {
+    "fields": {
+      "language_id": {
+        "kind": "@languages",
+        "required": true
+      },
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "target": {
+        "kind": "text",
+        "required": false
+      },
+      "self_reported_level": {
+        "kind": "text",
+        "required": false
+      },
+      "sample": {
+        "kind": "long",
+        "required": false
+      },
+      "resource_id": {
+        "kind": "@resources",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "flashcards": {
+    "fields": {
+      "language_id": {
+        "kind": "@languages",
+        "required": false
+      },
+      "front": {
+        "kind": "text",
+        "required": true
+      },
+      "back": {
+        "kind": "text",
+        "required": true
+      },
+      "tags": {
+        "kind": "text",
+        "required": false
+      },
+      "resource_id": {
+        "kind": "@resources",
+        "required": false
+      },
+      "active": {
+        "kind": "bool",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "focus_sessions": {
+    "fields": {
+      "task_id": {
+        "kind": "@tasks",
+        "required": false
+      },
+      "area_id": {
+        "kind": "@life_areas",
+        "required": false
+      },
+      "node_id": {
+        "kind": "@knowledge_nodes",
+        "required": false
+      },
+      "resource_id": {
+        "kind": "@resources",
+        "required": false
+      },
+      "mode": {
+        "kind": "text",
+        "required": false
+      },
+      "state": {
+        "kind": "running|paused|finished|discarded",
+        "required": true
+      },
+      "started_at_ms": {
+        "kind": "int",
+        "required": false
+      },
+      "ended_at_ms": {
+        "kind": "int",
+        "required": false
+      },
+      "confirmed_seconds": {
+        "kind": "int",
+        "required": false
+      },
+      "heartbeat_at_ms": {
+        "kind": "int",
+        "required": false
+      },
+      "unconfirmed_seconds": {
+        "kind": "int",
+        "required": false
+      },
+      "start_request_id": {
+        "kind": "text",
+        "required": true
+      },
+      "limit_seconds": {
+        "kind": "int",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "focus_segments": {
+    "fields": {
+      "session_id": {
+        "kind": "@focus_sessions",
+        "required": true
+      },
+      "started_at_ms": {
+        "kind": "int",
+        "required": false
+      },
+      "ended_at_ms": {
+        "kind": "int",
+        "required": false
+      },
+      "confirmed_seconds": {
+        "kind": "int",
+        "required": false
+      },
+      "state": {
+        "kind": "text",
+        "required": false
+      },
+      "reason": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "ideas": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "body_md": {
+        "kind": "long",
+        "required": false
+      },
+      "tags": {
+        "kind": "text",
+        "required": false
+      },
+      "area_id": {
+        "kind": "@life_areas",
+        "required": false
+      },
+      "status": {
+        "kind": "inbox|incubating|research|candidate|converted|archived",
+        "required": true
+      },
+      "eligible_review_date": {
+        "kind": "date",
+        "required": false
+      },
+      "relevance": {
+        "kind": "text",
+        "required": false
+      },
+      "value": {
+        "kind": "text",
+        "required": false
+      },
+      "cost": {
+        "kind": "text",
+        "required": false
+      },
+      "prerequisite": {
+        "kind": "text",
+        "required": false
+      },
+      "experiment": {
+        "kind": "text",
+        "required": false
+      },
+      "converted_project_id": {
+        "kind": "@projects",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "experiments": {
+    "fields": {
+      "project_id": {
+        "kind": "@projects",
+        "required": true
+      },
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "hypothesis": {
+        "kind": "text",
+        "required": false
+      },
+      "model_version": {
+        "kind": "text",
+        "required": false
+      },
+      "dataset_ref": {
+        "kind": "text",
+        "required": false
+      },
+      "parameters_json": {
+        "kind": "json",
+        "required": false
+      },
+      "seed": {
+        "kind": "int",
+        "required": false
+      },
+      "hardware": {
+        "kind": "text",
+        "required": false
+      },
+      "baseline_ref": {
+        "kind": "text",
+        "required": false
+      },
+      "status": {
+        "kind": "text",
+        "required": false
+      },
+      "notes": {
+        "kind": "long",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "experiment_results": {
+    "fields": {
+      "experiment_id": {
+        "kind": "@experiments",
+        "required": true
+      },
+      "metric_name": {
+        "kind": "text",
+        "required": true
+      },
+      "value": {
+        "kind": "number",
+        "required": false
+      },
+      "unit": {
+        "kind": "text",
+        "required": true
+      },
+      "outcome": {
+        "kind": "positive|negative|inconclusive",
+        "required": true
+      },
+      "evidence_ref": {
+        "kind": "text",
+        "required": false
+      },
+      "notes": {
+        "kind": "long",
+        "required": false
+      },
+      "next_action": {
+        "kind": "text",
+        "required": false
+      },
+      "resource_id": {
+        "kind": "@resources",
+        "required": false
+      },
+      "observed_date": {
+        "kind": "date",
+        "required": true
+      }
+    },
+    "internal": false
+  },
+  "journal_entries": {
+    "fields": {
+      "title": {
+        "kind": "text",
+        "required": true
+      },
+      "local_date": {
+        "kind": "date",
+        "required": true
+      },
+      "body_md": {
+        "kind": "long",
+        "required": false
+      },
+      "tags": {
+        "kind": "text",
+        "required": false
+      },
+      "goal_id": {
+        "kind": "@goals",
+        "required": false
+      },
+      "idea_id": {
+        "kind": "@ideas",
+        "required": false
+      },
+      "session_id": {
+        "kind": "@study_sessions",
+        "required": false
+      },
+      "energy": {
+        "kind": "text",
+        "required": false
+      },
+      "mood": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "periodic_reviews": {
+    "fields": {
+      "kind": {
+        "kind": "text",
+        "required": false
+      },
+      "range_start": {
+        "kind": "date",
+        "required": false
+      },
+      "range_end": {
+        "kind": "date",
+        "required": false
+      },
+      "plan_version_id": {
+        "kind": "@plan_versions",
+        "required": false
+      },
+      "snapshot_json": {
+        "kind": "json",
+        "required": false
+      },
+      "notes": {
+        "kind": "text",
+        "required": false
+      },
+      "decisions": {
+        "kind": "text",
+        "required": false
+      },
+      "next_action": {
+        "kind": "text",
+        "required": false
+      },
+      "next_date": {
+        "kind": "date",
+        "required": false
+      },
+      "status": {
+        "kind": "text",
+        "required": false
+      },
+      "reviewed_at_ms": {
+        "kind": "int",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "interruptions": {
+    "fields": {
+      "start_date": {
+        "kind": "date",
+        "required": true
+      },
+      "end_date": {
+        "kind": "date",
+        "required": false
+      },
+      "reason": {
+        "kind": "text",
+        "required": false
+      },
+      "capacity_override": {
+        "kind": "int",
+        "required": false
+      },
+      "excluded_from_consistency": {
+        "kind": "bool",
+        "required": false
+      },
+      "status": {
+        "kind": "pause|exception|closed",
+        "required": false
+      }
+    },
+    "internal": false
+  },
+  "recovery_runs": {
+    "fields": {
+      "interruption_id": {
+        "kind": "@interruptions",
+        "required": false
+      },
+      "input_snapshot_json": {
+        "kind": "json",
+        "required": false
+      },
+      "proposal_json": {
+        "kind": "json",
+        "required": false
+      },
+      "accepted_at_ms": {
+        "kind": "int",
+        "required": false
+      },
+      "outcome_json": {
+        "kind": "json",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "reminders": {
+    "fields": {
+      "kind": {
+        "kind": "text",
+        "required": false
+      },
+      "target_ref": {
+        "kind": "text",
+        "required": false
+      },
+      "due_at_ms": {
+        "kind": "int",
+        "required": false
+      },
+      "timezone": {
+        "kind": "text",
+        "required": false
+      },
+      "dedupe_key": {
+        "kind": "text",
+        "required": true
+      },
+      "status": {
+        "kind": "text",
+        "required": false
+      },
+      "snooze_until_ms": {
+        "kind": "int",
+        "required": false
+      },
+      "attempt_count": {
+        "kind": "int",
+        "required": false
+      },
+      "dispatched_at_ms": {
+        "kind": "int",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "tags": {
+    "fields": {
+      "label": {
+        "kind": "text",
+        "required": false
+      },
+      "normalized_label": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "entity_tags": {
+    "fields": {
+      "tag_id": {
+        "kind": "@tags",
+        "required": false
+      },
+      "entity_type": {
+        "kind": "text",
+        "required": false
+      },
+      "entity_id": {
+        "kind": "text",
+        "required": false
+      }
+    },
+    "internal": true
+  },
+  "import_jobs": {
+    "fields": {
+      "kind": {
+        "kind": "text",
+        "required": false
+      },
+      "source_hash": {
+        "kind": "text",
+        "required": false
+      },
+      "status": {
+        "kind": "text",
+        "required": false
+      },
+      "preview_json": {
+        "kind": "json",
+        "required": false
+      },
+      "committed_at_ms": {
+        "kind": "int",
+        "required": false
+      },
+      "report_json": {
+        "kind": "json",
+        "required": false
+      }
+    },
+    "internal": true
+  }
+}

@@ -1,0 +1,23 @@
+mod common;
+use common::Case;
+use axiom::*;
+use serde_json::json;
+#[test]fn empty_isolated_restart(){
+ let mut a=Case::default();assert_eq!(a.go("health",json!({}))["schema"],2);
+ assert_eq!(a.list("tasks"),json!([]));
+ let mut demo=App::open(a.root.path(),true).unwrap();assert_eq!(demo.run(Request{op:"list".into(),payload:json!({"table":"tasks"}),request_id:uuid::Uuid::new_v4(),expected_revision:None}).unwrap()["total"],1);
+ let id=a.save("life_areas",json!({"title":"جبر"}));a.restart();assert_eq!(a.list("life_areas")[0]["id"],id);assert_eq!(a.list("tasks"),json!([]));
+}
+#[test]fn retry_stale_and_injection(){
+ let mut a=Case::default();let token=uuid::Uuid::new_v4();let request=|request_id|Request{op:"save".into(),request_id,expected_revision:Some(0),payload:json!({"table":"life_areas","data":{"title":"A"}})};
+ let id=a.app.run(request(token)).unwrap();assert_eq!(a.app.run(request(token)).unwrap(),id);
+ assert_eq!(a.app.run(request(uuid::Uuid::new_v4())).unwrap_err().code,"STALE");
+ assert!(a.tryit("save",json!({"table":"life_areas","data":{"id) values(1)--":"A"}})).is_err());assert_eq!(a.rev(),1);
+}
+#[test]fn upgrade_then_corrupt_checksum(){
+ let mut a=Case::default();a.save("life_areas",json!({"title":"safe"}));
+ let db=a.db();for i in 0..12{db.execute_batch(&format!("DROP INDEX idx_{i}")).unwrap();}
+ db.execute_batch("delete from migrations where version=2;pragma user_version=1").unwrap();
+ a.restart(); assert_eq!(a.go("health",json!({}))["schema"],2);assert!(a.root.path().join("production/backups").read_dir().unwrap().next().is_some());
+ db.execute_batch("update migrations set checksum='bad'").unwrap();assert!(App::open(a.root.path(),false).is_err());assert_eq!(a.list("life_areas")[0]["title"],"safe");
+}

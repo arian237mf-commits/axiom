@@ -1,0 +1,34 @@
+import {useState,useEffect,useRef} from 'react'
+import {createRoot} from 'react-dom/client'
+import '@fontsource-variable/vazirmatn'
+import '../styles/main.css'
+import {Menu,Settings2,CheckCheck} from 'lucide-react'
+import {api,stateSchema,type State} from '../contracts/api'
+import {Context,label,optionsFor,type Row} from './context'
+import {Settings} from '../features/Settings'
+import {Editor} from '../components/Records'
+import mark from '../assets/mark.svg'
+const routes:Record<string,{icon:typeof Menu,tables:string[],page:React.ComponentType}>={settings:{icon:Settings2,tables:['life_areas'],page:Settings}}
+const current=()=>location.hash.slice(2) in routes?location.hash.slice(2):'settings'
+function Shell(){
+const [route,setRoute]=useState(current),[state,set]=useState<State>(),[error,fail]=useState(''),[busy,setBusy]=useState(false),[compact,toggle]=useState(false),[tick,refresh]=useState(0),[editor,show]=useState<{t:string,r:Row}>()
+const go=(r:string)=>location.hash='/'+r
+const update=()=>refresh(t=>t+1)
+const fa=state?.settings.locale!=='en'
+function report(e:any){fail((fa?'عملیات انجام نشد · ':'Operation failed · ')+(e?.code||'IPC')+' '+(e?.details||''))}
+const locked=useRef(false)
+async function run(op:string,p:Row={},read=false){if(locked.current)return;locked.current=true;setBusy(true);fail('')
+try{const v=await api(op,p,read?undefined:state?.revision);if(!read)update();return v}catch(e){report(e)}finally{locked.current=false;setBusy(false)}}
+useEffect(()=>{function nav(){setRoute(current());show(undefined);window.scrollTo(0,0)}window.addEventListener('hashchange',nav);return()=>window.removeEventListener('hashchange',nav)},[])
+useEffect(()=>{let active=true;const tables=routes[route].tables;api('state',{route,tables,options:optionsFor(tables)}).then(v=>{if(active)set(stateSchema.parse(v))}).catch(report);return()=>{active=false}},[route,tick])
+useEffect(()=>{document.documentElement.dir=fa?'rtl':'ltr';document.documentElement.lang=fa?'fa':'en';document.documentElement.dataset.theme=state?.settings.theme||'light';document.documentElement.style.fontSize=Math.max(13,Math.min(24,state?.settings.font_size||15))+'px'},[fa,state])
+const alert=error&&<div role="alert" className="error">{error}<button onClick={()=>{fail('');update()}}>↻</button></div>
+if(!state)return alert||<p role="status">در حال خواندن اطلاعات…</p>
+const Page=routes[route].page
+return <Context.Provider value={{state,fa,route,go,update,run,edit:(t,r={})=>show({t,r}),notify:fail}}>
+<div className={compact?'layout compact':'layout'}><aside><div className="brand"><img src={mark} width="38"/><b>AXIOM</b></div>
+<nav>{Object.entries(routes).map(([key,{icon:Icon}])=><a key={key} href={'#/'+key} title={label(key,fa)} aria-current={key===route?'page':undefined}><Icon/><span>{label(key,fa)}</span></a>)}</nav></aside>
+<div className="content"><header><button aria-label="Menu" onClick={()=>toggle(!compact)}><Menu/></button><small className="push"><CheckCheck/>{busy?'…':fa?'ذخیره محلی':'Saved locally'}</small><bdi>{state.today}</bdi></header>
+<main><h1>{label(route,fa)}</h1><Page key={route}/></main></div></div>
+{editor&&<Editor table={editor.t} row={editor.r} close={()=>show(undefined)}/>}{alert}</Context.Provider>}
+createRoot(document.getElementById('root')!).render(<Shell/>)

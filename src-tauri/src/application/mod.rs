@@ -1,0 +1,37 @@
+use super::*;
+const HIDDEN:&[&str]=&["due_at_ms","completed_at_ms","occurrence_key","start_at_ms","end_at_ms","focus_session_id","converted_project_id","stage","policy_version","deleted_at_ms"];
+impl Service<'_>{
+ pub(crate) fn page(&self,p:&V)->R<V>{
+ let t=s(&p["table"]);check(CATALOG[t].is_object()&&!matches!(t,"settings"|"attachments"),"TABLE")?;
+ let offset=n(&p["offset"]).max(0);
+ let filter=if p["trash"]==true{"deleted_at_ms IS NOT NULL"}else{"deleted_at_ms IS NULL"};
+ let items=self.query(&format!("SELECT * FROM {t} WHERE {filter} ORDER BY updated_at_ms DESC,id LIMIT 100 OFFSET ?"),&[json!(offset)])?;
+ let total=scalar(self.db,&format!("SELECT count(*) FROM {t} WHERE {filter}"))?;
+ Ok(json!({"items":items,"total":total,"next_cursor":(offset+100<total).then_some(offset+100)}))}
+ pub(crate) fn state(&self,p:&V,demo:bool)->R<V>{
+ let mut result=json!({"today":self.today,"now":self.now,"revision":self.rev,"settings":self.settings,"demo":demo,"data":{},"options":{}});
+ for t in list(&p["tables"]){result["data"][s(t)]=self.page(&json!({"table":t,"offset":p["offset"],"trash":p["trash"]}))?;}
+ for t in list(&p["options"]){let name=s(t);let fields=&CATALOG[name]["fields"];check(fields.is_object(),"TABLE")?;
+ let label=["title","front","metric_name","local_date","kind"].into_iter().find(|&x|!fields[x].is_null()).unwrap_or("id");
+ result["options"][name]=json!(self.query(&format!("SELECT id,{label} AS title FROM {name} WHERE deleted_at_ms IS NULL ORDER BY updated_at_ms DESC,id LIMIT 500"),&[])?);}
+ Ok(result)}
+ pub(crate) fn save(&self,p:&V)->R<V>{
+ let t=s(&p["table"]);let id=&p["id"];check(CATALOG[t]["internal"]==false,"CHANGE_REQUEST_REQUIRED")?;
+ let mut d=p["data"].clone();let object=d.as_object().ok_or(err("FIELDS"))?;
+ check(!object.is_empty()&&object.keys().all(|k|!HIDDEN.contains(&k.as_str())&&!CATALOG[t]["fields"][k].is_null()),"FIELD")?;
+ let old=if id.is_null(){V::Null}else{self.get(t,id)?};
+ let mut event="RecordSaved";
+ // domain validation
+ self.put(t,id,d,event)}
+ pub(crate) fn mutate(&self,op:&str,p:&V)->R<V>{
+ match op{
+ "settings"=>{zone(&p["timezone"])?;check(matches!(s(&p["locale"]),"fa"|"en")&&p.to_string().len()<32000,"SETTINGS")?;
+ let old=self.one("select id from settings where key='user'",&[])?;
+ self.put("settings",&old["id"],json!({"key":"user","value_json":p.to_string(),"schema_version":1}),"SettingsChanged")},
+ "save"=>self.save(p),
+ "trash"|"restore"=>{let t=s(&p["table"]);check(CATALOG[t]["internal"]==false,"CHANGE_REQUEST_REQUIRED")?;
+ let x=if op=="trash"{json!(self.now)}else{V::Null};
+ self.put(t,&p["id"],json!({"deleted_at_ms":x}),if op=="trash"{"Archived"}else{"Restored"})},
+ _=>Err(err("COMMAND"))}}
+}
+
