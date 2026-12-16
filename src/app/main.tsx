@@ -24,12 +24,20 @@ import {LanguagesIcon} from 'lucide-react'
 import {Languages} from '../features/Learning'
 import {Library} from 'lucide-react'
 import {Resources} from '../features/Learning'
+import {Lightbulb} from 'lucide-react'
+import {Ideas} from '../features/Research'
+import {FlaskConical} from 'lucide-react'
+import {Projects} from '../features/Research'
+import {NotebookPen} from 'lucide-react'
+import {Journal} from '../features/Research'
 const routes:Record<string,{icon:typeof Menu,tables:string[],page:React.ComponentType}>={goals:{icon:Target,page:Goals,tables:["metric_observations","goal_knowledge_links"]},
 roadmap:{icon:Route,page:Roadmap,tables:["visions"]},today:{icon:CalendarCheck,page:Today,tables:["tasks","task_dependencies","task_knowledge_links","capacity_profiles","habits","habit_logs","recurrence_rules","recurrence_exceptions"]},
 calendar:{icon:CalendarDays,page:Calendar,tables:["calendar_events","recurrence_rules","recurrence_exceptions"]},knowledge:{icon:Network,page:Knowledge,tables:["knowledge_nodes","knowledge_edges","assessments","mastery_evidence"]},
 study:{icon:BookOpen,page:Study,tables:["study_sessions","notes","problem_records","assessments","mastery_evidence","review_items"]},
 languages:{icon:LanguagesIcon,page:Languages,tables:["languages","language_skills","flashcards","assessments","review_items"]},
-resources:{icon:Library,page:Resources,tables:["resources","resource_links"]},settings:{icon:Settings2,tables:['life_areas'],page:Settings}}
+resources:{icon:Library,page:Resources,tables:["resources","resource_links"]},ideas:{icon:Lightbulb,page:Ideas,tables:["ideas"]},
+projects:{icon:FlaskConical,page:Projects,tables:["projects","experiments","experiment_results"]},
+journal:{icon:NotebookPen,page:Journal,tables:["journal_entries"]},settings:{icon:Settings2,tables:['life_areas'],page:Settings}}
 const current=()=>location.hash.slice(2) in routes?location.hash.slice(2):'settings'
 function Shell(){
 const [route,setRoute]=useState(current),[state,set]=useState<State>(),[error,fail]=useState(''),[busy,setBusy]=useState(false),[compact,toggle]=useState(false),[tick,refresh]=useState(0),[editor,show]=useState<{t:string,r:Row}>()
@@ -39,7 +47,7 @@ const fa=state?.settings.locale!=='en'
 function report(e:any){fail((fa?'عملیات انجام نشد · ':'Operation failed · ')+(e?.code||'IPC')+' '+(e?.details||''))}
 const locked=useRef(false)
 async function run(op:string,p:Row={},read=false){if(locked.current)return;locked.current=true;setBusy(true);fail('')
-try{const v=await api(op,p,read?undefined:state?.revision);if(!read)update();return v}catch(e:any){if(e?.code==='CONFLICT'&&confirm(fa?'تداخل زمانی وجود دارد. ذخیره شود؟':'Scheduling conflict. Save anyway?')){try{const v=await api(op,{...p,override:true},state?.revision);update();return v}catch(err){report(err)}}else report(e)}finally{locked.current=false;setBusy(false)}}
+try{const v=await api(op,p,read?undefined:state?.revision);if(!read)update();return v}catch(e:any){if((e?.code==='CONFLICT'||e?.code==='PROJECT_CAP')&&confirm(e.code==='PROJECT_CAP'?(fa?'سقف پروژه پژوهشی رد شود؟':'Override research project cap?'):fa?'تداخل زمانی وجود دارد. ذخیره شود؟':'Scheduling conflict. Save anyway?')){try{const v=await api(op,{...p,override:true},state?.revision);update();return v}catch(err){report(err)}}else report(e)}finally{locked.current=false;setBusy(false)}}
 useEffect(()=>{function nav(){setRoute(current());show(undefined);window.scrollTo(0,0)}window.addEventListener('hashchange',nav);return()=>window.removeEventListener('hashchange',nav)},[])
 useEffect(()=>{let active=true;const tables=routes[route].tables;api('state',{route,tables,options:optionsFor(tables)}).then(v=>{if(active)set(stateSchema.parse(v))}).catch(report);return()=>{active=false}},[route,tick])
 useEffect(()=>{document.documentElement.dir=fa?'rtl':'ltr';document.documentElement.lang=fa?'fa':'en';document.documentElement.dataset.theme=state?.settings.theme||'light';document.documentElement.style.fontSize=Math.max(13,Math.min(24,state?.settings.font_size||15))+'px'},[fa,state])

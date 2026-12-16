@@ -4,3 +4,4 @@ M1 • 3 integration tests, one RTL/LTR browser flow and one component test pass
 M2 • 5 Rust tests cumulative and 2 browser workflows passed. Snapshot projection timestamp typing fixed after a republish failure. Import and history field coverage still need full QA.
 M3 • 8 Rust tests and 3 Playwright workflows passed on serialized rerun. Concurrent Vite runs initially collided. Recurring ICS unsupported. DST gap rejects, folds use earliest UTC.
 M4 • 12 Rust tests and 3 Vitest cases passed. Browser distribution and file picker still require verification.
+M5 • 14 Rust tests passed. Project limit and override, negative result after archive, journal privacy in state and audit tested. Type check passed.

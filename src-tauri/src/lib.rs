@@ -60,6 +60,7 @@ impl App{
  "list"=>a.page(p)?,
  "health"=>health(&tx)?,
  
+ 
  "proposal"=>json!(a.proposal(p)?),"calendar"=>json!(a.calendar(date(&p["from"])?,date(&p["to"])?)?),
  "validate_plan"=>{application::plans::validate(&p["doc"],p["publish"]==true)?;json!(true)},
  _=>{
