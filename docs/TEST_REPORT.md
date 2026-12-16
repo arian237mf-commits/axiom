@@ -8,3 +8,4 @@ M5 • 14 Rust tests passed. Project limit and override, negative result after a
 M6 • 5 behavior tests plus 4 Chromium workflows passed. Windows GNU target cargo check passed on initial shell after switching C compiler from Zig to LLVM MinGW. No native execution.
 M7 • 20 Rust tests cumulative. 6 browser cases including 17 routes at 1366×768 and 1024×720, Ctrl+N and Ctrl+K passed. Persian dictionary expanded after sweep. No Windows DPI equivalent claimed.
 M8 • Windows GNU check succeeded with Tauri tray, autostart, file picker and reminder shell. pnpm build passed with a bundle size warning. Native gates remain blocked on Windows execution.
+M9 • 26 Rust tests passed including annual_to_backup, fresh restore, rollback, duplicate envelope, hostile inputs and purge dependency guard. KaTeX updated. pnpm audit reported no known vulnerabilities. 3 Vitest cases passed.

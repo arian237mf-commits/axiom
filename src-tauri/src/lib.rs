@@ -5,6 +5,8 @@ use serde_json::{Value as V,json};
 use sha2::{Digest,Sha256};
 use std::{fs,path::{Path,PathBuf},sync::LazyLock,collections::{HashSet,HashMap}};
 use uuid::Uuid;
+mod backup;
+pub mod sync;
 mod persistence;
 use persistence::*;
 mod application;
@@ -38,6 +40,7 @@ pub(crate) struct Service<'a>{db:&'a Db,now:i64,req:String,rev:i64,settings:V,to
 impl App{
  pub fn open(path:impl AsRef<Path>,demo:bool)->R<Self>{
  let root=path.as_ref().join(if demo{"demo"}else{"production"});
+ backup::rollback(&root)?;
  for d in ["database","attachments","backups","exports","logs","config"]{fs::create_dir_all(root.join(d))?;}
  let mut db=Db::open(root.join("database/main.sqlite"))?;
  migrate(&mut db,&root)?;
@@ -48,6 +51,12 @@ impl App{
  pub fn at(&mut self,r:Request,now:i64)->R<V>{let elapsed=self.clock.map(|(_,then)|now-then);self.call(r,now,elapsed)}
  fn call(&mut self,r:Request,now:i64,elapsed:Option<i64>)->R<V>{
  const TIMER:&[&str]=&["start","resume","pause","correct","discard","finish","heartbeat"];
+ match r.op.as_str(){
+ "purge"=>{check(r.payload["confirm"]=="DELETE"&&r.expected_revision==Some(revision(&self.db)?),"CONFIRM")?;self.backup("manual")?;},
+ "backup"=>return self.backup("manual"),"backups"=>return Ok(json!(self.backups()?)),"verify"=>return self.verify(s(&r.payload["name"])),
+ "replace"=>return self.replace(r.payload["name"].as_str(),s(&r.payload["confirm"]),r.expected_revision.ok_or(err("STALE"))?),
+ "workspace"=>{check(r.expected_revision==Some(revision(&self.db)?),"STALE")?;check(!self.is_active()?,"ACTIVE")?;let demo=r.payload["demo"]==true;*self=App::open(self.root.parent().ok_or(err("PATH"))?,demo)?;return Ok(json!(true))},
+ _=>{}}
  let tx=self.db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
  let req=r.request_id.to_string();
  let rev=revision(&tx)?;
@@ -61,6 +70,8 @@ impl App{
  "state"=>a.state(p,self.demo)?,
  "list"=>a.page(p)?,"search"=>a.search(p)?,"record"=>{let t=s(&p["table"]);check(CATALOG[t]["internal"]==false,"TABLE")?;a.get(t,&p["id"])?},"dashboard"=>a.dashboard(p)?,
  "health"=>health(&tx)?,
+ "audit"=>json!(a.query("SELECT entity_type,action,at_ms,revision_after FROM audit_log ORDER BY at_ms DESC,id LIMIT 100",&[])?),
+ "trash_list"=>{let mut data=vec![];for(t,fields)in CATALOG.as_object().unwrap(){if fields["internal"]==false{let label=if !fields["fields"]["title"].is_null(){"title"}else{"id"};data.extend(a.query(&format!("SELECT '{t}' AS entity,id,{label} title FROM {t} WHERE deleted_at_ms IS NOT NULL LIMIT 100"),&[])?);}}json!(data)},
  "report"=>a.report(p)?,
  
  

@@ -1,0 +1,141 @@
+use super::*;
+use application::files::{fingerprint,checked_path};
+use std::io::{Read,Write,Seek,SeekFrom};
+use zip::{ZipArchive,ZipWriter,write::SimpleFileOptions};
+use serde::{Serialize,Deserialize};
+const MAX:u64=2_147_483_648;
+const LIMIT:usize=10002;
+const DB:&str="database/main.sqlite";
+impl From<zip::result::ZipError> for Error{fn from(_:zip::result::ZipError)->Error{err("ARCHIVE")}}
+#[derive(Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Entry{path:String,sha256:String,size:u64}
+#[derive(Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Manifest{schema:usize,app:String,created:i64,files:Vec<Entry>}
+fn allowed(name:&str)->bool{
+ if matches!(name,"manifest.json"|DB){return true}
+ let Some((digest,suffix))=name.strip_prefix("attachments/").and_then(|s|s.split_once('.'))else{return false};
+ digest.len()==64&&digest.bytes().all(|c|c.is_ascii_hexdigit()&&!c.is_ascii_uppercase())&&matches!(suffix,"jpg"|"jpeg"|"png"|"pdf"|"txt"|"wav"|"mp3"|"mp4")}
+fn schema(db:&Db)->R<Vec<V>>{rows(db,"SELECT name,sql,type FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY name",&[])}
+fn inspect(dir:&Path,files:&[Entry])->R<V>{
+ let db=Db::open_with_flags(dir.join(DB),rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+ db.execute_batch("PRAGMA trusted_schema=OFF;PRAGMA query_only=ON;PRAGMA cell_size_check=ON;")?;
+ check(scalar(&db,"pragma user_version")?==MIGRATIONS.len()as i64,"NEW_SCHEMA")?;
+ let mut clean=Db::open_in_memory()?;migrate(&mut clean,dir)?;
+ check(schema(&db)?==schema(&clean)?&&rows(&db,"SELECT * FROM migrations ORDER BY version",&[])?==rows(&clean,"SELECT * FROM migrations ORDER BY version",&[])?,"SCHEMA")?;
+ health(&db)?;
+ for v in rows(&db,"SELECT snapshot_json,snapshot_hash FROM plan_versions",&[])?{
+ check(hash(s(&v["snapshot_json"]))==v["snapshot_hash"],"HASH")?;application::plans::validate(&parse(&v["snapshot_json"])?,true)?;}
+ for f in rows(&db,"SELECT relative_path,sha256,size_bytes FROM attachments WHERE managed=1",&[])?{
+ let name=format!("attachments/{}",s(&f["relative_path"]));
+ check(files.iter().any(|e|e.path==name&&f["sha256"]==e.sha256&&f["size_bytes"]==e.size&&name.starts_with(&format!("attachments/{}.",e.sha256))),"ATTACHMENT")?;}
+ check(scalar(&db,"SELECT count(*) FROM devices")?==1,"DEVICE")?;
+ Ok(json!({"tasks":scalar(&db,"SELECT count(*) FROM tasks WHERE deleted_at_ms IS NULL")?,"sessions":scalar(&db,"SELECT count(*) FROM study_sessions")?,"linked":scalar(&db,"SELECT count(*) FROM attachments WHERE managed=0")?,"files":files.len()-1,"revision":revision(&db)?}))}
+fn stage(root:&Path,path:&Path)->R<(tempfile::TempDir,V)>{
+ checked_path(path)?;check(path.metadata()?.len()<=MAX,"LIMIT")?;
+ // V1 archives use one disk, no comment and a 32-bit end record. The ZIP
+ // reader coalesces identical names, so compare its count to the original.
+ let mut input=fs::File::open(path)?;
+ input.seek(SeekFrom::End(-22))?;let mut tail=[0u8;22];input.read_exact(&mut tail)?;
+ let count=u16::from_le_bytes([tail[10],tail[11]]) as usize;
+ check(&tail[..8]==b"PK\x05\x06\0\0\0\0"&&tail[8..10]==tail[10..12]&&tail[20..22]==[0,0]&&(2..=LIMIT).contains(&count),"ARCHIVE")?;
+ input.rewind()?;
+ let mut zip=ZipArchive::new(input)?;
+ check(count==zip.len(),"DUPLICATE")?;
+ check((2..=LIMIT).contains(&zip.len()),"LIMIT")?;
+ let dir=tempfile::Builder::new().prefix("restore-").tempdir_in(root)?;
+ for d in ["database","attachments"]{fs::create_dir(dir.path().join(d))?;}
+ let mut seen=HashSet::new();let mut remaining=MAX;
+ for idx in 0..zip.len(){
+ let mut item=zip.by_index(idx)?;let name=item.name().to_owned();
+ check(allowed(&name)&&seen.insert(name.clone())&&item.is_file()&&item.unix_mode().is_none_or(|m|matches!(m&0o170000,0|0o100000)),"ARCHIVE_PATH")?;
+ let size=item.size();check(size<=remaining&&size<=item.compressed_size().saturating_mul(250).saturating_add(1048576)&&(name!="manifest.json"||size<4000000),"LIMIT")?;remaining-=size;
+ let mut target=fs::File::create_new(dir.path().join(name))?;
+ let len=std::io::copy(&mut (&mut item).take(size+1),&mut target)?;check(len==size,"SIZE")?;target.sync_all()?;}
+ let m:Manifest=serde_json::from_slice(&fs::read(dir.path().join("manifest.json"))?)?;
+ check(m.schema==MIGRATIONS.len()&&seen.contains(DB),"SCHEMA")?;
+ seen.remove("manifest.json");for f in &m.files{check(seen.remove(&f.path),"MANIFEST")?;
+ let (digest,size)=fingerprint(&dir.path().join(&f.path))?;check(digest==f.sha256&&size==f.size,"HASH")?;}
+ check(seen.is_empty(),"MANIFEST")?;
+ let mut preview=inspect(dir.path(),&m.files)?;
+ preview["created"]=json!(m.created);preview["app"]=json!(m.app);preview["schema"]=json!(m.schema);
+ Ok((dir,preview))}
+pub(crate) fn rollback(root:&Path)->R<()>{
+ let prior=root.join("rollback");
+ if !prior.exists(){return Ok(())}
+ let failed=root.join(format!("interrupted-{}",uid()));fs::create_dir(&failed)?;
+ for part in ["database","attachments"]{
+ if prior.join(part).exists(){if root.join(part).exists(){fs::rename(root.join(part),failed.join(part))?;}fs::rename(prior.join(part),root.join(part))?;}}
+ fs::remove_dir(prior)?;Ok(())}
+fn file_id(name:&str)->bool{name.ends_with(".zip")&&name.len()<110&&name.bytes().all(|b|b.is_ascii_alphanumeric()||b".-_".contains(&b))&&name.matches('.').count()==1}
+impl App{
+ pub fn backups(&self)->R<Vec<V>>{
+ let mut result=vec![];for entry in fs::read_dir(self.root.join("backups"))?{
+ let e=entry?;let name=e.file_name().to_string_lossy().to_string();if !file_id(&name)||!e.file_type()?.is_file(){continue}
+ result.push(json!({"name":name,"bytes":e.metadata()?.len()}));}
+ result.sort_by(|a,b|s(&b["name"]).cmp(s(&a["name"])));Ok(result)}
+ fn archive_path(&self,name:&str)->R<PathBuf>{check(file_id(name),"PATH")?;Ok(self.root.join("backups").join(name))}
+ pub fn backup(&self,kind:&str)->R<V>{
+ check(matches!(kind,"daily"|"manual"|"before-restore"|"before-reset"),"KIND")?;
+ let now=Utc::now().timestamp_millis();let dir=self.root.join("backups");let tmp=tempfile::tempdir_in(&dir)?;
+ let snap=tmp.path().join("main.sqlite");self.db.backup(rusqlite::MAIN_DB,&snap,None)?;
+ let mut source=vec![(DB.to_owned(),snap)];
+ for r in rows(&self.db,"SELECT DISTINCT relative_path FROM attachments WHERE managed=1",&[])?{let name=format!("attachments/{}",s(&r["relative_path"]));check(allowed(&name),"PATH")?;source.push((name.clone(),self.root.join(name)));}
+ let mut temp=tempfile::NamedTempFile::new_in(&dir)?;
+ let mut writer=ZipWriter::new(temp.as_file_mut());
+ let mut files=vec![];let mut total=0;
+ let opts=SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+ for (path,local) in source{checked_path(&local)?;let (sha256,size)=fingerprint(&local)?;total+=size;check(total<MAX&&files.len()<LIMIT-1,"LIMIT")?;
+ writer.start_file(&path,opts)?;std::io::copy(&mut fs::File::open(local)?,&mut writer)?;
+ files.push(Entry{path,sha256,size});}
+ writer.start_file("manifest.json",opts)?;writer.write_all(&serde_json::to_vec(&Manifest{schema:MIGRATIONS.len(),app:env!("CARGO_PKG_VERSION").to_string(),created:now,files})?)?;
+ writer.finish()?.sync_all()?;
+ let (_,mut result)=stage(&self.root,temp.path())?;
+ let name=format!("{now}-{kind}-{}.zip",uid());temp.persist_noclobber(dir.join(&name)).map_err(|_|err("IO"))?;
+ result["name"]=json!(name);Ok(result)}
+ pub fn verify(&self,name:&str)->R<V>{Ok(stage(&self.root,&self.archive_path(name)?)?.1)}
+ pub fn import_archive(&self,path:&Path)->R<V>{
+ checked_path(path)?;let mut temp=tempfile::NamedTempFile::new_in(self.root.join("backups"))?;
+ let size=std::io::copy(&mut fs::File::open(path)?.take(MAX+1),&mut temp)?;check(size<=MAX,"LIMIT")?;
+ temp.as_file().sync_all()?;let (_,mut result)=stage(&self.root,temp.path())?;
+ let name=format!("{}-import-{}.zip",Utc::now().timestamp_millis(),uid());temp.persist_noclobber(self.archive_path(&name)?).map_err(|_|err("IO"))?;result["name"]=json!(name);Ok(result)}
+ pub fn export_archive(&self,name:&str,to:&Path)->R<()>{self.verify(name)?;
+ let mut tmp=tempfile::NamedTempFile::new_in(to.parent().ok_or(err("PATH"))?)?;
+ std::io::copy(&mut fs::File::open(self.archive_path(name)?)?,&mut tmp)?;tmp.as_file().sync_all()?;tmp.persist_noclobber(to).map_err(|_|err("EXISTS"))?;Ok(())}
+ pub fn replace(&mut self,name:Option<&str>,confirm:&str,rev:i64)->R<V>{
+ check(!self.is_active()?,"ACTIVE")?;check(rev==revision(&self.db)?,"STALE")?;
+ let dir=match name{Some(name)=>{check(confirm=="RESTORE","CONFIRM")?;let (stage,info)=stage(&self.root,&self.archive_path(name)?)?;self.backup("before-restore")?;
+ check(info["schema"]==MIGRATIONS.len(),"SCHEMA")?;stage},
+ None=>{check(confirm=="RESET","CONFIRM")?;self.backup("before-reset")?;
+ let tmp=tempfile::tempdir_in(&self.root)?;fs::create_dir(tmp.path().join("database"))?;fs::create_dir(tmp.path().join("attachments"))?;
+ let mut db=Db::open(tmp.path().join(DB))?;migrate(&mut db,tmp.path())?;tmp}};
+ self.db.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")?;self.db=Db::open_in_memory()?;
+ let prior=self.root.join("rollback");let swap=(||->R<Db>{
+ fs::create_dir(&prior)?;
+ for part in ["database","attachments"]{fs::rename(self.root.join(part),prior.join(part))?;fs::rename(dir.path().join(part),self.root.join(part))?;}
+ let mut db=Db::open(self.root.join(DB))?;migrate(&mut db,&self.root)?;health(&db)?;
+ let tx=db.transaction()?;let now=Utc::now();
+ let a=Service{db:&tx,now:now.timestamp_millis(),req:uid(),rev,settings:V::Null,today:now.date_naive(),tz:chrono_tz::UTC};
+ a.log("workspace",&json!(uid()),"update",0,if name.is_some(){"WorkspaceRestored"}else{"WorkspaceReset"},&json!({}))?;tx.commit()?;
+ fs::rename(&prior,dir.path().join("previous"))?;Ok(db)})();
+ match swap{Ok(db)=>{self.db=db;self.clock=None;health(&self.db)},Err(e)=>{rollback(&self.root)?;self.db=Db::open(self.root.join(DB))?;migrate(&mut self.db,&self.root)?;Err(e)}}}
+ pub(crate) fn auto_backup(&self,now:i64)->R<()>{
+ let prefs:V=serde_json::from_str(&self.db.query_row("SELECT value_json FROM settings WHERE key='user'",[],|r|r.get::<_,String>(0)).optional()?.unwrap_or_else(||"{}".into()))?;
+ let rev=revision(&self.db)?;if rev==0||prefs["auto_backup"]==0{return Ok(())}
+ let zone=zone(&prefs["timezone"]).unwrap_or(chrono_tz::UTC);let date=zone.timestamp_millis_opt(now).unwrap().date_naive();
+ let marker=self.root.join("config/automatic.json");
+ if let Ok(bytes)=fs::read(&marker)&&let Ok(status)=serde_json::from_slice::<V>(&bytes)&& (status["date"]==date.to_string()||status["revision"]==rev)&&self.archive_path(s(&status["name"]))?.is_file(){return Ok(())}
+ let archive=self.backup("daily")?;let mut temp=tempfile::NamedTempFile::new_in(self.root.join("config"))?;
+ temp.write_all(&serde_json::to_vec(&json!({"revision":rev,"name":archive["name"],"date":date}))?)?;temp.persist(marker).map_err(|_|err("IO"))?;
+ let mut days=HashSet::new();let mut weeks=HashSet::new();let mut months=HashSet::new();
+ let cap=|key:&str,d:i64|prefs[key].as_i64().unwrap_or(d).clamp(1,365) as usize;
+ for r in self.backups()?{let name=s(&r["name"]);if !name.contains("-daily-"){continue}
+ let Some(d)=name.split('-').next().and_then(|x|x.parse().ok()).and_then(|x|zone.timestamp_millis_opt(x).single())else{continue};
+ let day=days.len()<cap("keep_days",7)&&days.insert(d.date_naive());
+ let week=weeks.len()<cap("keep_weeks",4)&&weeks.insert(d.iso_week());
+ let month=months.len()<cap("keep_months",3)&&months.insert((d.year(),d.month()));
+ if !day&&!week&&!month&&archive["name"]!=name{fs::remove_file(self.archive_path(name)?)?;}}
+ Ok(())}
+}
+

@@ -55,6 +55,14 @@ if matches!(s(&p["route"]),"resources"|"focus"){result["files"]=json!(self.query
  let old=self.one("select id from settings where key='user'",&[])?;
  self.put("settings",&old["id"],json!({"key":"user","value_json":p.to_string(),"schema_version":1}),"SettingsChanged")},
  "save"=>self.save(p),
+ "purge"=>{let t=s(&p["table"]);let id=&p["id"];check(CATALOG[t]["internal"]==false&&p["confirm"]=="DELETE","CONFIRM")?;
+ check(self.one(&format!("SELECT id FROM {t} WHERE id=? AND deleted_at_ms IS NOT NULL"),std::slice::from_ref(id))?.is_object(),"MISSING")?;
+ check(self.one("SELECT key FROM plan_keys WHERE row_id=?",std::slice::from_ref(id))?.is_null(),"STRATEGIC")?;
+ for (table,spec) in CATALOG.as_object().unwrap(){for(col,f) in spec["fields"].as_object().unwrap(){if s(&f["kind"])==format!("@{t}"){
+ check(self.one(&format!("SELECT id FROM {table} WHERE {col}=? LIMIT 1"),std::slice::from_ref(id))?.is_null(),"DEPENDENCIES")?;}}}
+ let prev=self.one(&format!("SELECT revision FROM {t} WHERE id=?"),std::slice::from_ref(id))?;
+ self.db.execute(&format!("DELETE FROM {t} WHERE id=? AND deleted_at_ms IS NOT NULL"),[s(id)])?;
+ self.log(t,id,"delete",n(&prev["revision"]),"Purged",&json!({"tombstone":true}))?;Ok(json!(true))},
  "record_review"=>self.review_report(p),"recover"=>self.recover(p),"reconcile"=>self.reconcile(),"snooze"=>self.snooze(p),
  "convert"=>self.convert(p),"grade"=>self.grade(p),
  "bulk"=>{let entries=list(&p["entries"]);check(!entries.is_empty()&&entries.len()<=10000,"LIMIT")?;
@@ -68,6 +76,15 @@ if matches!(s(&p["route"]),"resources"|"focus"){result["files"]=json!(self.query
  "complete"|"split"=>self.task_action(op,p),"accept"=>self.accept(p),"occurrence"=>self.materialize(p),
  "draft"|"publish"|"request_change"|"decide"|"apply"=>self.plan(op,p),
  "trash"|"restore"=>{let t=s(&p["table"]);check(CATALOG[t]["internal"]==false,"CHANGE_REQUEST_REQUIRED")?;
+ let id=&p["id"];let old=self.one(&format!("SELECT * FROM {t} WHERE id=?"),std::slice::from_ref(id))?;
+ check(!old.is_null()&&old["deleted_at_ms"].is_null()==(op=="trash"),"MISSING")?;
+ if t=="life_areas"{check(self.one("SELECT id FROM allocation_rules WHERE deleted_at_ms IS NULL AND area_id=?",std::slice::from_ref(id))?.is_null(),"CHANGE_REQUEST_REQUIRED")?;}
+ if op=="trash"&&matches!(t,"tasks"|"knowledge_nodes"|"life_areas"|"resources"){for col in ["task_id","node_id","area_id","resource_id"]{check(self.active()?[col]!=*id,"ACTIVE")?;}}
+ if op=="restore"{
+ for (k,f) in CATALOG[t]["fields"].as_object().unwrap(){if let Some(target)=s(&f["kind"]).strip_prefix('@')&& !old[k].is_null(){self.get(target,&old[k])?;}}
+ let mut event="";self.validate_execution(t,id,&mut json!({}),&old,&mut event)?;
+ if t=="study_sessions"{self.check_session(n(&old["start_at_ms"]),n(&old["end_at_ms"]),id)?;}
+ if t=="projects"{self.research(t,p,&mut old.clone(),&V::Null,&mut event)?;}}
  let x=if op=="trash"{json!(self.now)}else{V::Null};
  self.put(t,&p["id"],json!({"deleted_at_ms":x}),if op=="trash"{"Archived"}else{"Restored"})},
  _=>Err(err("COMMAND"))}}

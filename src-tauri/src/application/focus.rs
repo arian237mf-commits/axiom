@@ -9,6 +9,7 @@ impl App{
  let rev=revision(&self.db)?;
  if tick{self.run(Request{op:"heartbeat".into(),request_id:Uuid::new_v4(),expected_revision:Some(rev),payload:json!({"id":session["id"]})})?;}
  let mut result=self.run(Request{op:"reconcile".into(),request_id:Uuid::new_v4(),expected_revision:Some(revision(&self.db)?),payload:json!({})})?;
+ if session.is_null(){self.auto_backup(now)?;}
  result["dirty"]=json!(rev!=revision(&self.db)?);
  result["wake"]=json!(if session.is_null(){60}else if limit>0{(limit-n(&session["confirmed_seconds"])-elapsed/1000).clamp(1,30)}else{30});Ok(result)}
 }

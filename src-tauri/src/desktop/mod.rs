@@ -68,6 +68,16 @@ async fn resource(window:WebviewWindow,id:String,action:String,revision:i64)->Re
  match action.as_str(){"url"=>window.opener().open_url(dest,None::<String>),"file"=>window.opener().open_path(dest,None::<String>),_=>return Err(err())}.map_err(|_|err())?;
  Ok(Value::Null)}).await.map_err(|_|err())?
 }
+#[tauri::command]
+async fn archive_file(window:WebviewWindow,action:String,name:String)->ResultV{
+ main_only(&window)?;let store=window.state::<Store>().inner().clone();
+ tauri::async_runtime::spawn_blocking(move||{
+ let dialog=window.dialog().file().add_filter("AXIOM ZIP",&["zip"]);
+ if action=="import"{if let Some(f)=dialog.blocking_pick_file(){return store.lock().map_err(|_|err())?.import_archive(&f.into_path().map_err(|_|err())?).map_err(|e|json!(e));}}
+ else if action=="export"&&let Some(f)=dialog.set_file_name("AXIOM.zip").blocking_save_file(){
+ store.lock().map_err(|_|err())?.export_archive(&name,&f.into_path().map_err(|_|err())?).map_err(|e|json!(e))?;}
+ Ok(Value::Null)}).await.map_err(|_|err())?
+}
 pub fn run(){
  tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app,_,_|bring(app,"open")))
  .plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
@@ -95,5 +105,5 @@ pub fn run(){
  .on_window_event(|w,e|{if let tauri::WindowEvent::CloseRequested{api,..}=e{
  let state=w.state::<Control>();if !state.quit.load(Ordering::SeqCst){api.prevent_close();if w.label()=="widget"||state.hide.load(Ordering::SeqCst){let _=w.hide();}else{quit(w.app_handle())}}
  }})
- .invoke_handler(tauri::generate_handler![dispatch,companion,native,resource]).run(tauri::generate_context!()).expect("AXIOM startup failed")
+ .invoke_handler(tauri::generate_handler![dispatch,companion,native,resource,archive_file]).run(tauri::generate_context!()).expect("AXIOM startup failed")
 }

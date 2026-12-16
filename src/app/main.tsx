@@ -74,6 +74,6 @@ return <Context.Provider value={{state,fa,route,go,update,run,edit:(t,r={})=>sho
 <div className={compact?'layout compact':'layout'}><aside><div className="brand"><img src={mark} width="38"/><b>AXIOM</b></div>
 <nav>{groups.map((group,i)=><div className="navgroup" key={i}><small>{(fa?['اجرا','برنامه‌ریزی','بازبینی','سیستم']:['EXECUTE','PLAN','REVIEW','SYSTEM'])[i]}</small>{group.map(key=>{const Icon=routes[key].icon;return <a key={key} href={'#/'+key} title={label(key,fa)} aria-current={key===route?'page':undefined}><Icon/><span>{label(key,fa)}</span></a>})}</div>)}</nav></aside>
 <div className="content"><header><button aria-label="Menu" onClick={()=>toggle(!compact)}><Menu/></button><Bar busy={busy} routes={Object.keys(routes)}/></header>
-<main><h1>{label(route,fa)}</h1>{state.route===route?<Page key={route}/>:<p role="status">…</p>}</main></div></div>
+<main>{state.demo&&<p className="danger">DEMO · محیط نمونه</p>}<h1>{label(route,fa)}</h1>{state.route===route?<Page key={route}/>:<p role="status">…</p>}</main></div></div>
 {editor&&<Editor table={editor.t} row={editor.r} close={()=>show(undefined)}/>}{alert&&document.querySelector('dialog[open]')?createPortal(alert,document.querySelector('dialog[open]')!):alert}</Context.Provider>}
 createRoot(document.getElementById('root')!).render(isWidget?<Widget/>:<Shell/>)
