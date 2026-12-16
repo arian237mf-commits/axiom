@@ -172,6 +172,9 @@ impl Service<'_> {
         Ok(out)
     }
     pub(crate) fn proposal(&self, p: &V) -> R<Proposal> {
+        self.select_day(p, &HashSet::new())
+    }
+    fn select_day(&self, p: &V, assigned: &HashSet<String>) -> R<Proposal> {
         let day = date(&p["date"])?;
         let mode = s(&p["mode"]);
         check(
@@ -181,6 +184,7 @@ impl Service<'_> {
         let profiles=self.query("SELECT * FROM capacity_profiles WHERE weekday=? AND deleted_at_ms IS NULL AND (start_date IS NULL OR start_date<=?) AND (end_date IS NULL OR end_date>=?) ORDER BY updated_at_ms DESC,id",&[json!(day.weekday().num_days_from_sunday()),json!(day),json!(day)])?;
         let first = profiles.first().unwrap_or(&V::Null);
         let mut windows = vec![];
+        check(p["start"].is_null() == p["end"].is_null(), "WINDOW")?;
         let custom = !p["start"].is_null() && !p["end"].is_null();
         for w in if custom {
             std::slice::from_ref(p)
@@ -196,7 +200,10 @@ impl Service<'_> {
         let events = self.calendar(day, day)?;
         let mut fixed: Vec<_> = events
             .iter()
-            .filter(|e| e["fixed"] == 1 && (e["all_day"] != 1 || e["blocks_capacity"] == 1))
+            .filter(|e| {
+                (e["fixed"] == 1 || e["kind"] == "rest" || e["blocks_capacity"] == 1)
+                    && (e["all_day"] != 1 || e["blocks_capacity"] == 1)
+            })
             .map(|e| (n(&e["start_at_ms"]) / 60000, n(&e["end_at_ms"]) / 60000))
             .collect();
         if day == self.today {
@@ -233,6 +240,17 @@ impl Service<'_> {
         } else {
             p["cap"].as_i64().unwrap_or(cap).clamp(0, max)
         };
+        let hard = profiles
+            .iter()
+            .filter_map(|r| r["daily_cap_minutes"].as_i64())
+            .min()
+            .unwrap_or(max);
+        let protection = if interruption["status"] == "pause" {
+            0
+        } else {
+            interruption["capacity_override"].as_i64().unwrap_or(max)
+        };
+        let cap = cap.min(protection).min(hard).max(0);
         let week = day
             - Duration::days(
                 (day.weekday().num_days_from_sunday() as i64
@@ -256,7 +274,30 @@ impl Service<'_> {
             let active = self.get("plan_versions", &series["active_version_id"])?;
             n(&parse(&active["snapshot_json"])?["plan"]["weekly_minutes"])
         };
+        let budget = if series["active_version_id"].is_null() {
+            None
+        } else {
+            let snapshot =
+                parse(&self.get("plan_versions", &series["active_version_id"])?["snapshot_json"])?;
+            snapshot["plan"]["weekly_minutes"].as_i64()
+        };
+        let limit = match (budget, p["weekly_cap"].as_i64()) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        let cap = if let Some(limit) = limit {
+            check(limit >= 0, "CAPACITY")?;
+            let spent=self.one("WITH effective AS (SELECT local_date,json_extract(proposal_json,'$.total') minutes,row_number() OVER(PARTITION BY local_date ORDER BY revision_no DESC) rn FROM daily_plans WHERE local_date BETWEEN ?1 AND ?2 AND local_date<>?3),
+            used AS (SELECT local_date,minutes FROM effective WHERE rn=1 UNION ALL SELECT local_date,(sum(duration_seconds)+59)/60 FROM study_sessions WHERE local_date BETWEEN ?1 AND ?2 AND deleted_at_ms IS NULL GROUP BY local_date)
+            SELECT coalesce(sum(m),0) minutes FROM (SELECT max(minutes) m FROM used GROUP BY local_date)",&[json!(week),json!(week+Duration::days(6)),json!(day)])?;
+            cap.min((limit - n(&spent["minutes"])).max(0))
+        } else {
+            cap
+        };
         for t in tasks {
+            if assigned.contains(s(&t["id"])) {
+                continue;
+            }
             let due = date(&t["due_date"]).ok();
             let days = due.map(|d| (d - day).num_days()).unwrap_or(999);
             let priority = match t["goal_priority"].as_str().unwrap_or(s(&t["priority"])) {
@@ -307,7 +348,8 @@ impl Service<'_> {
                 blocked,
             });
         }
-        for r in self.query("SELECT r.*,coalesce(f.front,k.title,pr.title,r.front) title FROM review_items r LEFT JOIN flashcards f ON f.id=r.flashcard_id LEFT JOIN knowledge_nodes k ON k.id=r.node_id LEFT JOIN problem_records pr ON pr.id=r.problem_id WHERE f.deleted_at_ms IS NULL AND f.active IS NOT 0 AND k.deleted_at_ms IS NULL AND pr.deleted_at_ms IS NULL AND r.deleted_at_ms IS NULL AND r.active IS NOT 0 AND r.due_date<=? ORDER BY r.due_date,r.priority DESC LIMIT 500",&[json!(day)])?{
+        for r in self.query("SELECT r.*,coalesce(f.front,k.title,pr.title,r.front) title FROM review_items r LEFT JOIN flashcards f ON f.id=r.flashcard_id LEFT JOIN knowledge_nodes k ON k.id=r.node_id LEFT JOIN problem_records pr ON pr.id=r.problem_id WHERE f.deleted_at_ms IS NULL AND f.active IS NOT 0 AND k.deleted_at_ms IS NULL AND pr.deleted_at_ms IS NULL AND r.deleted_at_ms IS NULL AND r.active IS NOT 0 AND r.due_date<=? ORDER BY r.due_date,r.priority DESC,r.id LIMIT 500",&[json!(day)])?{
+ if assigned.contains(s(&r["id"])){continue}
  candidates.push(Candidate{id:s(&r["id"]).into(),title:s(&r["title"]).into(),review:true,minutes:None,due:date(&r["due_date"]).ok(),cutoff:None,fixed:false,created:n(&r["created_at_ms"]),factors:[0.5,1.,0.,1.,1.],blocked:None});}
         let weights = if self.settings["weights"].is_array() {
             serde_json::from_value(self.settings["weights"].clone())?
@@ -318,7 +360,49 @@ impl Service<'_> {
             weights.iter().all(|x| *x >= 0.) && (weights.iter().sum::<f64>() - 1.).abs() < 1e-6,
             "WEIGHTS",
         )?;
-        let mut result = propose(day, slots, cap, weights, candidates);
+        let mut review_left = self.review_allowance(day)?;
+        candidates.retain(|t| {
+            if !t.review {
+                return true;
+            }
+            if review_left <= 0 {
+                return false;
+            }
+            review_left -= 1;
+            true
+        });
+        let mut result = if let Some(pin) = p["manual_task"].as_str() {
+            let pos = candidates
+                .iter()
+                .position(|c| c.id == pin && !c.review)
+                .ok_or(err("TASK"))?;
+            let pinned = candidates.remove(pos);
+            let start = stamp(self.tz, day, time(&p["manual_start"])?)? / 60000;
+            let end = start + pinned.minutes.unwrap_or(25);
+            check(
+                slots.iter().any(|(a, b)| *a <= start && *b >= end)
+                    && pinned.blocked.is_none()
+                    && end <= pinned.cutoff.unwrap_or(i64::MAX)
+                    && end - start <= cap,
+                "CAPACITY",
+            )?;
+            let selected = propose(day, vec![(start, end)], cap, weights, vec![pinned]);
+            let mut remaining = propose(
+                day,
+                free(slots.clone(), vec![(start, end)]),
+                cap - selected.total,
+                weights,
+                candidates,
+            );
+            remaining.capacity = cap;
+            remaining.windows = slots;
+            remaining.total += selected.total;
+            remaining.blocks.extend(selected.blocks);
+            remaining.blocks.sort_by_key(|b| b.start);
+            remaining
+        } else {
+            propose(day, slots, cap, weights, candidates)
+        };
         result.revision = self.rev;
         result.fingerprint = hash(serde_json::to_vec(&(&result, p))?);
         Ok(result)
@@ -329,6 +413,9 @@ impl Service<'_> {
         // The webview may change 1.0 into 1 in JSON. Compare a server-generated
         // digest, then commit the newly calculated blocks only.
         check(p["proposal"]["fingerprint"] == result.fingerprint, "STALE")?;
+        self.save_day(cfg, &result)
+    }
+    fn save_day(&self, cfg: &V, result: &Proposal) -> R<V> {
         let prev = self.query(
             "SELECT id FROM daily_plans WHERE local_date=? ORDER BY revision_no",
             &[cfg["date"].clone()],
@@ -344,6 +431,76 @@ impl Service<'_> {
             self.put("daily_plan_items", &V::Null, data, "Committed")?;
         }
         Ok(id)
+    }
+    pub(crate) fn week(&self, p: &V, commit: bool) -> R<V> {
+        let input = &p["input"];
+        let from = date(&input["date"])?;
+        check(from >= self.today, "DATE")?;
+        let mut seen = HashSet::new();
+        if input["redistribute"] != true {
+            for row in self.query("SELECT coalesce(i.task_id,i.review_item_id) item FROM daily_plan_items i JOIN daily_plans d ON i.daily_plan_id=d.id WHERE d.local_date BETWEEN ?1 AND ?2 AND d.revision_no=(SELECT MAX(revision_no) FROM daily_plans x WHERE x.local_date=d.local_date)",&[json!(from),json!(from+Duration::days(6))])?{
+            seen.insert(s(&row["item"]).to_owned());
+          }
+        }
+        let mut plans = vec![];
+        let mut total = 0;
+        // Savepoint lets the next day's quota see the preceding day, without
+        // leaking a speculative record or receipt into the live workspace.
+        self.db.execute_batch("SAVEPOINT rolling_week")?;
+        for offset in 0..7 {
+            let day = from + Duration::days(offset);
+            let mut cfg = input.clone();
+            cfg["date"] = json!(day);
+            let existing=self.one("SELECT revision_no,proposal_json FROM daily_plans WHERE local_date=? ORDER BY revision_no DESC LIMIT 1",&[json!(day)])?;
+            if existing.is_object() && input["redistribute"] != true {
+                let original = parse(&existing["proposal_json"])?;
+                for block in list(&original["blocks"]) {
+                    seen.insert(s(&block["id"]).to_owned());
+                }
+                plans.push(json!({"date":day,"status":"retained","minutes":original["total"]}));
+                continue;
+            }
+            let result = match self.select_day(&cfg, &seen) {
+                Err(e) if e.code == "UNKNOWN_CAPACITY" => {
+                    plans.push(json!({"date":day,"status":"unknown"}));
+                    continue;
+                }
+                x => x?,
+            };
+            for block in &result.blocks {
+                seen.insert(block.id.clone());
+            }
+            total += result.total;
+            self.save_day(&cfg, &result)?;
+            plans.push(json!({"date":day,"status":"proposed","plan":result,"previous":existing["revision_no"]}));
+        }
+        let fingerprint = hash(serde_json::to_vec(&(input, &plans, self.rev))?);
+        if commit {
+            check(p["proposal"]["fingerprint"] == fingerprint, "STALE")?;
+            check(
+                plans.iter().any(|day| day["status"] == "proposed"),
+                "UNKNOWN_CAPACITY",
+            )?;
+        } else {
+            self.db.execute_batch("ROLLBACK TO rolling_week")?;
+        }
+        self.db.execute_batch("RELEASE rolling_week")?;
+        Ok(json!({"days":plans,"total":total,"fingerprint":fingerprint}))
+    }
+    pub(crate) fn next_occurrences(&self, p: &V) -> R<V> {
+        let rule = self.get("recurrence_rules", &p["id"])?;
+        check(rule["task_id"].is_string(), "TASK")?;
+        let mut generated = vec![];
+        for i in 0..7 {
+            let day = self.today + Duration::days(i);
+            if occurs(&rule, day)? {
+                match self.materialize(&json!({"id":rule["id"],"date":day})) {
+                    Err(e) if e.code == "SKIPPED" => continue,
+                    id => generated.push(id?),
+                }
+            }
+        }
+        Ok(json!(generated))
     }
     pub(crate) fn task_action(&self, op: &str, p: &V) -> R<V> {
         let id = &p["id"];

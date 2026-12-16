@@ -96,6 +96,7 @@ export const names: Record<string, string> = {
     visions: "چشم‌اندازها",
     start_date: "آغاز",
     end_date: "پایان",
+    manual_task:"کار با شروع دستی",manual_start:"ساعت شروع دستی",weekly_cap:"سقف هفتگی (دقیقه)",retained:"حفظ برنامه",proposed:"پیشنهادی",review_limit:"سقف مرور روزانه",fresh_days:"اعتبار زمانی شاهد (روز)",review_days:"فاصله مرور (۸ عدد با ویرگول)",
     weekly_minutes: "دقیقه هفتگی",
     assessment: "ارزیابی اولیه",
     why: "چرایی",

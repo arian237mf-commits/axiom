@@ -102,6 +102,17 @@ impl Service<'_> {
         }
         Ok(())
     }
+    pub(crate) fn review_allowance(&self, day: Date) -> R<i64> {
+        let cap = self.settings["review_limit"]
+            .as_i64()
+            .unwrap_or(20)
+            .clamp(1, 200);
+        let row = self.one(
+            "SELECT count(*) n FROM review_logs WHERE local_date=?",
+            &[json!(day)],
+        )?;
+        Ok((cap - n(&row["n"])).max(0))
+    }
     pub(crate) fn queue(&self) -> R<Vec<V>> {
         self.query("SELECT r.*,coalesce(f.front,k.title,p.title,r.front) question,coalesce(f.back,k.description_md,p.solution_md,r.back) answer
  FROM review_items r LEFT JOIN flashcards f ON r.flashcard_id=f.id LEFT JOIN knowledge_nodes k ON r.node_id=k.id LEFT JOIN problem_records p ON r.problem_id=p.id

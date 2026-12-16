@@ -312,6 +312,8 @@ impl Service<'_> {
             }
             "complete" | "split" => self.task_action(op, p),
             "accept" => self.accept(p),
+            "accept_week" => self.week(p, true),
+            "next_occurrences" => self.next_occurrences(p),
             "occurrence" => self.materialize(p),
             "draft" | "publish" | "request_change" | "decide" | "apply" => self.plan(op, p),
             "trash" | "restore" => {

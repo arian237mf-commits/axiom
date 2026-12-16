@@ -230,6 +230,7 @@ impl App {
  "report"=>a.report(p)?,
 
 
+ "preview_week"=>a.week(p,false)?,
  "preview_recovery"=>{tx.execute_batch("SAVEPOINT recovery_preview")?;a.recovery_changes(p)?;let proposal=a.proposal(&p["input"])?;tx.execute_batch("ROLLBACK TO recovery_preview; RELEASE recovery_preview")?;json!(proposal)},
  "proposal"=>json!(a.proposal(p)?),"calendar"=>json!(a.calendar(date(&p["from"])?,date(&p["to"])?)?),
  "validate_plan"=>{application::plans::validate(&p["doc"],p["publish"]==true)?;json!(true)},

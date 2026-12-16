@@ -58,6 +58,7 @@ export function Blocks({ p }: { p: Row }) {
 }
 export function Planner({ recover = false }: { recover?: boolean }) {
   const { state, run, tr, rows, l } = useApp();
+  const [week,setWeek]=useState(false);
   const [changes, change] = useState<Record<string, Row>>({});
   const missed = rows("tasks").filter(
     (t) =>
@@ -73,6 +74,8 @@ export function Planner({ recover = false }: { recover?: boolean }) {
   return (
     <section>
       <h2>{tr("برنامه پیشنهادی", "Plan suggestion")}</h2>
+      {!recover && <div className="line"><label><input type="checkbox" checked={week} onChange={e=>{setWeek(e.target.checked);show(undefined);set({...cfg,manual_task:null,manual_start:null,redistribute:false})}}/>{tr("پیشنهاد هفت روزه","Plan seven days")}</label>
+      {week&&<label><input type="checkbox" checked={!!cfg.redistribute} onChange={e=>{set({...cfg,redistribute:e.target.checked});show(undefined)}}/>{tr("بازتوزیع روزهای قبلاً تأیید شده با حفظ نسخه قبلی","Replan accepted days and preserve history")}</label>}</div>}
       {recover &&
         missed.map((r) => (
           <article key={r.id} className="line">
@@ -131,6 +134,8 @@ export function Planner({ recover = false }: { recover?: boolean }) {
           end: "time",
           reserve: "int",
           cap: "int",
+          weekly_cap:"int",
+          ...(!week&&!recover?{manual_task:"@tasks",manual_start:"time"}:{}),
         }).map(([k, kind]) => (
           <Field
             key={k}
@@ -154,8 +159,8 @@ export function Planner({ recover = false }: { recover?: boolean }) {
         onClick={async () =>
           show(
             await run(
-              recover ? "preview_recovery" : "proposal",
-              recover ? { input: cfg, changes: Object.values(changes) } : cfg,
+              recover ? "preview_recovery" : week ? "preview_week":"proposal",
+              recover ? { input: cfg, changes: Object.values(changes) } : week ? {input:cfg} : cfg,
               true,
             ),
           )
@@ -165,12 +170,12 @@ export function Planner({ recover = false }: { recover?: boolean }) {
       </button>
       {p && (
         <>
-          <Blocks p={p} />
+          {week?<><h3>{p.total}′ · {tr("زمان تازه پیشنهادی","Newly proposed time")}</h3>{p.days.map((day:Row)=><details key={day.date}><summary>{day.date} · {l(day.status)} · {day.plan?.total??day.minutes??"—"}′</summary>{day.plan&&<Blocks p={day.plan}/>}</details>)}</>:<Blocks p={p} />}
           <button
             className="primary"
             onClick={async () => {
               if (
-                await run(recover ? "recover" : "accept", {
+                await run(recover ? "recover" : week?"accept_week":"accept", {
                   proposal: p,
                   input: cfg,
                   changes: Object.values(changes),
@@ -329,12 +334,13 @@ export function Rules() {
       <Records
         t="recurrence_rules"
         custom={(r) =>
-          r.task_id && (
+          r.task_id && !r.paused && (
+            <><button onClick={async()=>{if(await confirm(tr("رخدادهای هفت روز آینده ساخته شوند؟","Generate matching instances for the coming seven days?")))await run("next_occurrences",{id:r.id})}}>{tr("هفت روز آینده","Next seven days")}</button>
             <button
               onClick={() => run("occurrence", { id: r.id, date: state.today })}
             >
               {tr("ایجاد رخداد امروز", "Create today’s occurrence")}
-            </button>
+            </button></>
           )
         }
       />
