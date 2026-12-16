@@ -31,6 +31,8 @@
   ],
   "goals": [],
   "milestones": [],
+  "goal_dependencies": [],
+  "periods": [],
   "knowledge_nodes": [
     {
       "key": "math0",

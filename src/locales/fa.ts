@@ -317,6 +317,7 @@ Object.assign(names, {
   closed: "بسته",
   area_key: "حوزه",
   parent_key: "والد",
+  periods:"برنامه‌های دوره‌ای",prerequisite_key:"هدف پیش‌نیاز",goal_dependencies:"وابستگی اهداف",superseded:"جایگزین‌شده",
   goal_key: "هدف",
   from_key: "مبدأ",
   to_key: "مقصد",

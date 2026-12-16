@@ -8,6 +8,7 @@ mod notifications;
 pub(crate) mod plans;
 mod reports;
 mod research;
+mod strategy;
 const HIDDEN: &[&str] = &[
     "due_at_ms",
     "completed_at_ms",
@@ -255,6 +256,7 @@ impl Service<'_> {
                 )?;
                 Ok(json!(true))
             }
+            "archive_version" => self.archive_version(p),
             "record_review" => self.review_report(p),
             "recover" => self.recover(p),
             "reconcile" => self.reconcile(),

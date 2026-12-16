@@ -25,7 +25,11 @@ pub(crate) fn validate(doc: &V, publish: bool) -> R<()> {
         return Err(detail("SCHEMA", format!("{} · {}", e.instance_path(), e)));
     }
     let mut keys = HashMap::new();
-    for (k, _) in TABLES.into_iter().chain([("seasons", "")]) {
+    for (k, _) in
+        TABLES
+            .into_iter()
+            .chain([("seasons", ""), ("goal_dependencies", ""), ("periods", "")])
+    {
         for (i, r) in list(&doc[k]).iter().enumerate() {
             for item in std::iter::once(r).chain(list(&r["metrics"])) {
                 let kind = if std::ptr::eq(item, r) {
@@ -42,14 +46,14 @@ pub(crate) fn validate(doc: &V, publish: bool) -> R<()> {
                     }
                 }
             }
-            if k == "goals" {
+            if matches!(k, "goals" | "milestones") {
                 for m in list(&r["metrics"]) {
                     if m["type"] != "checkpoint"
                         && (!m["baseline"].is_number()
                             || !m["target"].is_number()
                             || m["baseline"].as_f64() == m["target"].as_f64())
                     {
-                        return Err(detail("METRIC", format!("$.goals[{i}].metrics")));
+                        return Err(detail("METRIC", format!("$.{k}[{i}].metrics")));
                     }
                 }
             }
@@ -69,12 +73,16 @@ pub(crate) fn validate(doc: &V, publish: bool) -> R<()> {
             }
         }
     }
-    for (k, _) in TABLES {
+    for (k, _) in TABLES
+        .into_iter()
+        .chain([("goal_dependencies", ""), ("periods", "")])
+    {
         for (i, r) in list(&doc[k]).iter().enumerate() {
             for (f, target) in [
                 ("area_key", "areas"),
                 ("goal_key", "goals"),
                 ("parent_key", "goals"),
+                ("prerequisite_key", "goals"),
                 ("from_key", "knowledge_nodes"),
                 ("to_key", "knowledge_nodes"),
             ] {
@@ -90,6 +98,30 @@ pub(crate) fn validate(doc: &V, publish: bool) -> R<()> {
         .map(|x| (s(&x["parent_key"]).into(), s(&x["key"]).into()))
         .collect::<Vec<_>>())
     .map_err(|e| detail(&e.code, format!("$.goals · {}", e.details)))?;
+    let mut pairs = HashSet::new();
+    let mut dependencies = vec![];
+    for r in list(&doc["goal_dependencies"]) {
+        let pair = (
+            s(&r["prerequisite_key"]).to_string(),
+            s(&r["goal_key"]).to_string(),
+        );
+        check(pairs.insert(pair.clone()), "DUPLICATE")?;
+        dependencies.push(pair);
+    }
+    dag(&dependencies)
+        .map_err(|e| detail(&e.code, format!("$.goal_dependencies · {}", e.details)))?;
+    for period in list(&doc["periods"]) {
+        let days = (date(&period["end_date"])? - date(&period["start_date"])?).num_days() + 1;
+        check(
+            (1..=match s(&period["kind"]) {
+                "weekly" => 7,
+                "monthly" => 31,
+                _ => 93,
+            })
+                .contains(&days),
+            "RANGE",
+        )?;
+    }
     let mut seen = HashSet::new();
     for r in list(&doc["knowledge_edges"]) {
         check(
@@ -130,6 +162,12 @@ pub(crate) fn validate(doc: &V, publish: bool) -> R<()> {
                 == Some(end),
             "YEAR",
         )?;
+        for period in list(&doc["periods"]).iter().chain(list(&doc["seasons"])) {
+            check(
+                date(&period["start_date"])? >= start && date(&period["end_date"])? <= end,
+                "RANGE",
+            )?;
+        }
         check(!list(&doc["goals"]).is_empty(), "GOAL")?;
         check(
             list(&doc["areas"])
@@ -161,34 +199,14 @@ impl Service<'_> {
         let series = self.series()?;
         let active = &series["active_version_id"];
         let versions = self.query(
-            "SELECT * FROM plan_versions ORDER BY version_no DESC LIMIT 50",
+            "SELECT v.*,a.reason archive_reason FROM plan_versions v LEFT JOIN plan_archives a ON a.version_id=v.id AND a.deleted_at_ms IS NULL ORDER BY version_no DESC",
             &[],
         )?;
         let changes = self.query(
-            "SELECT * FROM change_requests ORDER BY created_at_ms DESC LIMIT 50",
+            "SELECT * FROM change_requests ORDER BY created_at_ms DESC, rowid DESC",
             &[],
         )?;
-        let mut scores = vec![];
-        for g in self.query(
-            "SELECT * FROM goals WHERE deleted_at_ms IS NULL ORDER BY sort_order",
-            &[],
-        )? {
-            let metrics=self.query("SELECT m.*,(SELECT value FROM metric_observations o WHERE o.metric_id=m.id AND o.deleted_at_ms IS NULL ORDER BY observed_date DESC, created_at_ms DESC,id LIMIT 1) current FROM goal_metrics m WHERE m.goal_id=? AND m.deleted_at_ms IS NULL",&[g["id"].clone()])?;
-            let mut inputs = vec![];
-            for m in metrics {
-                let p = m["current"].as_f64().map(|v| {
-                    if m["type"] == "checkpoint" {
-                        v
-                    } else {
-                        let base = m["baseline"].as_f64().unwrap_or_default();
-                        (v - base) / (m["target"].as_f64().unwrap_or(1.) - base)
-                    }
-                });
-                inputs.push((n(&m["weight"]) as f64, p));
-            }
-            let (value, coverage) = engines::graph::progress(&inputs);
-            scores.push(json!({"goal":g,"value":value,"coverage":coverage}));
-        }
+        let scores = self.progress_tree(self.today)?;
         Ok(
             json!({"draft":if series.is_null(){V::Null}else{parse(&series["draft_json"])?},"active":active,"versions":versions,"changes":changes,"scores":scores}),
         )
@@ -264,7 +282,16 @@ impl Service<'_> {
                             }
                         }
                         "goal_metrics" => {
-                            d["goal_id"] = map[s(&r["key"])].clone();
+                            d["goal_id"] = V::Null;
+                            d["milestone_id"] = V::Null;
+                            d[if t == "milestones" {
+                                "milestone_id"
+                            } else {
+                                "goal_id"
+                            }] = map[s(&r["key"])].clone();
+                            for f in ["unit", "baseline", "target", "evidence_required"] {
+                                d[f] = item[f].clone();
+                            }
                             d["weight"] = json!(n(&item["weight"]).max(1));
                         }
                         "tasks" => d["status"] = json!("todo"),
@@ -328,7 +355,7 @@ impl Service<'_> {
                     .as_i64()
                     .unwrap_or(72)
                     .clamp(0, 720);
-                return self.put("change_requests",&V::Null,json!({"base_version_id":base,"series_id":id,"status":"pending","patch_json":doc.to_string(),"reason":p["reason"],"evidence":p["evidence"],"impact_json":json!({"impact":p["impact"],"tasks":scalar(self.db,"select count(*) from tasks where goal_id IS NOT NULL AND deleted_at_ms IS NULL")?}).to_string(),"effective_after_ms":self.now+hours*3600000}),"ChangeRequested");
+                return self.put("change_requests",&V::Null,json!({"base_version_id":base,"series_id":id,"status":"pending","patch_json":doc.to_string(),"reason":p["reason"],"evidence":p["evidence"],"impact_json":json!({"impact":p["impact"],"analysis":self.impacts(base,&doc)?}).to_string(),"effective_after_ms":self.now+hours*3600000}),"ChangeRequested");
             }
             "decide" => {
                 let c = self.get("change_requests", rid)?;
