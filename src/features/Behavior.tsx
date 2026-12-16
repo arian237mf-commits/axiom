@@ -1,0 +1,36 @@
+import {useState,useEffect} from 'react'
+import {useApp,Field,type Row} from '../app/context'
+import {Records} from '../components/Records'
+import {Planner,TaskList,shift} from './Execution'
+import {Export} from '../components/Tools'
+import {download} from '../components/Files'
+import {getCurrentWindow} from '@tauri-apps/api/window'
+export function Timer(){const {state,run,tr,l,edit,rows}=useApp(),focus=state.focus
+const [cfg,set]=useState<Row>({mode:'quick'}),[elapsed,draw]=useState(0),[outcome,out]=useState(''),[full,expand]=useState(false)
+useEffect(()=>{const start=performance.now();draw(0);if(focus?.state!=='running')return;const h=setInterval(()=>draw(Math.floor((performance.now()-start)/1000)),500);return()=>clearInterval(h)},[focus?.heartbeat_at_ms,focus?.state])
+useEffect(()=>{const w=getCurrentWindowSafe();const close=()=>{if(full){void w?.setFullscreen(false);expand(false)}};const key=(e:KeyboardEvent)=>{if(e.key==='Escape')close()};window.addEventListener('keydown',key);return()=>{window.removeEventListener('keydown',key);if(full)void w?.setFullscreen(false)}},[full])
+function getCurrentWindowSafe(){try{return getCurrentWindow()}catch{return null}}
+const task=rows('tasks').find(r=>r.id===(focus?.task_id||cfg.task_id))
+const duration=focus?(focus.confirmed_seconds+elapsed):0
+const seconds=focus?.limit_seconds?Math.max(0,focus.limit_seconds-duration):duration
+const display=[Math.floor(seconds/3600),Math.floor(seconds%3600/60),seconds%60].map(x=>String(x).padStart(2,'0')).join(':')
+return <section className={'focus '+(full?'fullFocus':'')}><div className="line"><h2>{task?.title||l(focus?.mode||'focus')}</h2><button className="push" onClick={()=>edit('ideas')}>+ {l('ideas')}</button><button onClick={async()=>{const w=getCurrentWindowSafe();if(w)await w.setFullscreen(!full);expand(!full)}}>{full?'Esc':tr('تمام‌صفحه','Fullscreen')}</button></div>
+<p>{task?.next_action}</p>{focus?<><strong className="digits" dir="ltr">{display}</strong><p>{l(focus.state)}</p>
+{focus.unconfirmed_seconds>0?<p className="danger">{tr('زمان تأییدنشده، برای ادامه مقدار کل را اصلاح کنید','Uncertain interval. Correct total seconds to continue.')} · {focus.unconfirmed_seconds}s</p>:<Field name="outcome" value={outcome} onChange={out}/>}
+<div className="line">{!focus.unconfirmed_seconds&&<><button onClick={()=>run(focus.state==='running'?'pause':'resume',{id:focus.id})}>{focus.state==='running'?tr('مکث','Pause'):tr('ادامه','Resume')}</button><button className="primary" onClick={async()=>{if(await run('finish',{id:focus.id,outcome}))out('')}}>{tr('پایان جلسه','Finish')}</button>
+{task&&<button onClick={()=>run('finish',{id:focus.id,outcome,complete:true})}>{tr('پایان و تکمیل کار','Finish and complete task')}</button>}</>}
+<button onClick={()=>{const val=prompt(l('duration_seconds'),String(duration));if(val!==null)void run('correct',{id:focus.id,seconds:Number(val)})}}>{tr('اصلاح زمان','Correct time')}</button><button onClick={()=>confirm(tr('جلسه کنار گذاشته شود؟','Discard session?'))&&run('discard',{id:focus.id})}>{tr('کنار گذاشتن','Discard')}</button></div></>:<>
+<div className="form">{Object.entries({mode:'quick|pomodoro|free|break',task_id:'@tasks',area_id:'@life_areas',node_id:'@knowledge_nodes',resource_id:'@resources'}).map(([k,v])=><Field key={k} name={k} kind={v} value={cfg[k]} onChange={x=>set({...cfg,[k]:x})}/>)}</div><button className="primary" onClick={()=>run('start',cfg)}>{tr('شروع تمرکز','Start focus')}</button></>}</section>}
+export function Focus(){return <><Timer/><Records t="study_sessions"/></>}
+export function Summary({report:r}:{report:Row}){const {tr,l}=useApp();if(!r)return null
+const d=r.distribution,c=r.consistency,x=r.completion
+return <><p>{r.from} – {r.to}</p><div className="grid">{[[tr('دقیقه ثبت‌شده','Recorded minutes'),d.seconds?+(d.seconds/60).toFixed(1):'—'],[tr('خروجی','Outputs'),r.outputs],[tr('روزهای دارای فعالیت از روزهای برنامه‌دار','Active / planned days'),c.planned?c.met+' / '+c.planned:'—'],[tr('روزهای نامعلوم','Unlogged days'),c.unknown],[tr('تکمیل از سررسید','Completed / committed due'),x.due?x.done+' / '+x.due:'—'],[tr('مرور','Reviews'),r.review_count],[tr('اختلاف توزیع','Distribution drift'),d.status==='measured'?(d.drift*100).toFixed(1)+'%':l(d.status)]].map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}</div>
+{r.deadlines.map((x:Row,i:number)=><small key={i}>{x.title} · {x.due_date}</small>)}</>}
+export function Reviews(){const {state,run,tr,l,go}=useApp();const [d,set]=useState<Row>({kind:'weekly',from:shift(state.today,-6),to:state.today})
+const [preview,show]=useState<Row>()
+return <><section><div className="form">{Object.entries({kind:'daily|weekly|monthly|quarterly|annual',from:'date',to:'date',notes:'text',decisions:'text',next_action:'text',next_date:'date'}).map(([k,kind])=><Field key={k} name={k} kind={kind} value={d[k]} onChange={v=>{const cfg={...d,[k]:v};if(k==='kind')cfg.from=shift(cfg.to,-({daily:0,weekly:6,monthly:29,quarterly:89,annual:364} as Row)[v]);set(cfg);show(undefined)}}/>)}</div>
+<button onClick={async()=>show(await run('report',d,true))}>{l('preview')}</button>{preview&&<><Summary report={preview}/><div className="line"><button className="primary" onClick={async()=>{if(await run('record_review',d))show(undefined)}}>{tr('ثبت نسخه','Save snapshot')}</button><button onClick={()=>run('record_review',{...d,skip:true})}>{tr('رد کردن','Skip')}</button><button onClick={()=>go('goals')}>{l('goals')}</button><button onClick={()=>go('today')}>{l('today')}</button></div></>}</section>
+<Records t="periodic_reviews" custom={r=><><Summary report={JSON.parse(r.snapshot_json)}/><button onClick={()=>download('review.md','# '+r.kind+' · '+r.range_start+' – '+r.range_end+'\n\n'+[r.notes,r.decisions,r.next_action].join('\n\n')+'\n\n'+r.snapshot_json)}>Markdown ↓</button></>}/></>}
+export function Recovery(){const {state,tr,rows,go}=useApp();const last=rows('study_sessions')[0]
+return <><section><h2>{tr('بازگشت آرام','Return at your own pace')}</h2>{state.report?.recover&&<p>{tr('آیا فعالیتی ثبت نشده یا وقفه داشته‌اید؟','Missing logs or a break?')}</p>}<p>{last?.title} · {last?.bookmark} · {last?.next_action}</p><button onClick={()=>go('focus')}>{tr('شروع پنج دقیقه','Start five minutes')}</button></section>
+<Records t="interruptions"/><Planner recover/><TaskList/><Export t="recovery" data={rows('recovery_runs')}/></>}

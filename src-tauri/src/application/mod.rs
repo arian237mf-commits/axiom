@@ -1,8 +1,11 @@
 pub(crate) mod files;
 use super::*;
+mod reports;
 mod research;
 mod execution;
 mod learning;
+mod focus;
+mod notifications;
 pub(crate) mod plans;
 const HIDDEN:&[&str]=&["due_at_ms","completed_at_ms","occurrence_key","start_at_ms","end_at_ms","focus_session_id","converted_project_id","stage","policy_version","deleted_at_ms"];
 impl Service<'_>{
@@ -24,6 +27,8 @@ impl Service<'_>{
 if matches!(s(&p["route"]),"resources"|"focus"){result["files"]=json!(self.query("SELECT id,resource_id,managed,original_name,size_bytes FROM attachments WHERE deleted_at_ms IS NULL ORDER BY created_at_ms DESC LIMIT 500",&[])?);}
  if matches!(s(&p["route"]),"knowledge"|"study"|"languages"){result["queue"]=json!(self.queue()?);result["atlas"]=self.atlas()?;}
  
+ result["focus"]=self.active()?;
+ if matches!(s(&p["route"]),"analytics"|"reviews"|"recovery"){result["report"]=self.report(&V::Null)?;}
  Ok(result)}
  pub(crate) fn save(&self,p:&V)->R<V>{
  let t=s(&p["table"]);let id=&p["id"];check(CATALOG[t]["internal"]==false,"CHANGE_REQUEST_REQUIRED")?;
@@ -36,6 +41,7 @@ if matches!(s(&p["route"]),"resources"|"focus"){result["files"]=json!(self.query
  self.validate_execution(t,id,&mut d,&old,&mut event)?;if event=="CalendarConflictOverride"&&p["override"]!=true{return Err(err("CONFLICT"))}
  self.learning(t,id,&mut d,&old,&mut event)?;
  self.research(t,p,&mut d,&old,&mut event)?;
+ 
  // domain validation
  let active=d["active"]!=0;
  let saved=self.put(t,id,d,event)?;
@@ -47,6 +53,7 @@ if matches!(s(&p["route"]),"resources"|"focus"){result["files"]=json!(self.query
  let old=self.one("select id from settings where key='user'",&[])?;
  self.put("settings",&old["id"],json!({"key":"user","value_json":p.to_string(),"schema_version":1}),"SettingsChanged")},
  "save"=>self.save(p),
+ "record_review"=>self.review_report(p),"recover"=>self.recover(p),"reconcile"=>self.reconcile(),"snooze"=>self.snooze(p),
  "convert"=>self.convert(p),"grade"=>self.grade(p),
  "bulk"=>{let entries=list(&p["entries"]);check(!entries.is_empty()&&entries.len()<=10000,"LIMIT")?;
  let mut ids=json!({});let mut count=0;

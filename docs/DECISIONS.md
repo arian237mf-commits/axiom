@@ -11,3 +11,6 @@ One personal series, multiple immutable versions. The draft remains editable in 
 
 ## 005 • Execution
 Daily proposals use UTC minute windows derived from selected-zone wall time. Subtract the union of fixed blocks and elapsed minutes, reserve after subtraction, then cap. Clock gaps produce DST_GAP, ambiguous times select earlier UTC. Monthly recurrences skip missing days unless last_day is set. Occurrence keys retain original anchors when moved. Generate recurring tasks explicitly on demand to avoid automatic debt. Weekdays use Sunday 0 to Saturday 6. Recheck the complete proposal in the acceptance transaction.
+
+## 006 • Learning and focus
+Confirmed study_sessions are the only time ledger. Only assessments backed by a note of evidence and explicit verification establish levels. A flashcard creates a stage-zero item on the chosen local day. Grade uses calendar dates, not elapsed hours. Standalone cards and linked problems or nodes remain separate. Reject overlapping session intervals, including pauses in a focus envelope. The backend checkpoints at 30 seconds, rejects ambiguous intervals after process replacement, clock divergence or a gap over 45 seconds. The timer never infers completion. Local reminders record attempts before dispatch.

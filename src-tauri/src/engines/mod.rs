@@ -1,4 +1,5 @@
 use super::*;
+pub mod metrics;
 
 
 pub mod schedule;

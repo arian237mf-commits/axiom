@@ -5,3 +5,4 @@ M2 • 5 Rust tests cumulative and 2 browser workflows passed. Snapshot projecti
 M3 • 8 Rust tests and 3 Playwright workflows passed on serialized rerun. Concurrent Vite runs initially collided. Recurring ICS unsupported. DST gap rejects, folds use earliest UTC.
 M4 • 12 Rust tests and 3 Vitest cases passed. Browser distribution and file picker still require verification.
 M5 • 14 Rust tests passed. Project limit and override, negative result after archive, journal privacy in state and audit tested. Type check passed.
+M6 • 5 behavior tests plus 4 Chromium workflows passed. Windows GNU target cargo check passed on initial shell after switching C compiler from Zig to LLVM MinGW. No native execution.

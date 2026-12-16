@@ -33,7 +33,7 @@ fn parse(v:&V)->R<V>{Ok(serde_json::from_str(s(v))?)}
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Request{pub op:String,pub request_id:Uuid,pub expected_revision:Option<i64>,#[serde(default)]pub payload:V}
-pub struct App{db:Db,root:PathBuf,demo:bool,clock:std::time::Instant}
+pub struct App{db:Db,root:PathBuf,demo:bool,clock:Option<(std::time::Instant,i64)>}
 pub(crate) struct Service<'a>{db:&'a Db,now:i64,req:String,rev:i64,settings:V,today:Date,tz:Tz}
 impl App{
  pub fn open(path:impl AsRef<Path>,demo:bool)->R<Self>{
@@ -41,11 +41,13 @@ impl App{
  for d in ["database","attachments","backups","exports","logs","config"]{fs::create_dir_all(root.join(d))?;}
  let mut db=Db::open(root.join("database/main.sqlite"))?;
  migrate(&mut db,&root)?;
- let mut app=Self{db,root,demo,clock:std::time::Instant::now()};
+ let mut app=Self{db,root,demo,clock:None};
  if demo && scalar(&app.db,"SELECT count(*) FROM tasks")?==0{app.run(Request{op:"save".into(),request_id:Uuid::new_v4(),expected_revision:Some(revision(&app.db)?),payload:json!({"table":"tasks","data":{"title":"نمونه · مرور یک تعریف","status":"todo","estimated_minutes":5}})})?;}
  Ok(app)}
- pub fn run(&mut self,r:Request)->R<V>{self.at(r,Utc::now().timestamp_millis())}
- pub fn at(&mut self,r:Request,now:i64)->R<V>{
+ pub fn run(&mut self,r:Request)->R<V>{let elapsed=self.clock.map(|(t,_)|t.elapsed().as_millis() as i64);self.call(r,Utc::now().timestamp_millis(),elapsed)}
+ pub fn at(&mut self,r:Request,now:i64)->R<V>{let elapsed=self.clock.map(|(_,then)|now-then);self.call(r,now,elapsed)}
+ fn call(&mut self,r:Request,now:i64,elapsed:Option<i64>)->R<V>{
+ const TIMER:&[&str]=&["start","resume","pause","correct","discard","finish","heartbeat"];
  let tx=self.db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
  let req=r.request_id.to_string();
  let rev=revision(&tx)?;
@@ -59,6 +61,7 @@ impl App{
  "state"=>a.state(p,self.demo)?,
  "list"=>a.page(p)?,
  "health"=>health(&tx)?,
+ "report"=>a.report(p)?,
  
  
  "proposal"=>json!(a.proposal(p)?),"calendar"=>json!(a.calendar(date(&p["from"])?,date(&p["to"])?)?),
@@ -66,10 +69,11 @@ impl App{
  _=>{
  if let Some(old)=tx.query_row("select result from receipts where request_id=?",[&req],|row|row.get::<_,String>(0)).optional()?{return Ok(serde_json::from_str(&old)?)}
  check(r.expected_revision==Some(rev),"STALE")?;
- let result=a.mutate(&r.op,p)?;
- tx.execute("insert into receipts values(?,?)",params![req,result.to_string()])?;
+ let result=if TIMER.contains(&r.op.as_str()){a.focus(&r.op,p,elapsed)?}else{a.mutate(&r.op,p)?};
+ if r.op!="reconcile"{
+ tx.execute("insert into receipts values(?,?)",params![req,result.to_string()])?;}
  result}
  };
- tx.commit()?;Ok(v)}
+ tx.commit()?;if TIMER.contains(&r.op.as_str()){self.clock=Some((std::time::Instant::now(),now));}Ok(v)}
 }
 

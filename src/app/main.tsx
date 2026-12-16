@@ -30,6 +30,12 @@ import {FlaskConical} from 'lucide-react'
 import {Projects} from '../features/Research'
 import {NotebookPen} from 'lucide-react'
 import {Journal} from '../features/Research'
+import {TimerIcon} from 'lucide-react'
+import {Focus} from '../features/Behavior'
+import {ClipboardCheck} from 'lucide-react'
+import {Reviews} from '../features/Behavior'
+import {Sprout} from 'lucide-react'
+import {Recovery} from '../features/Behavior'
 const routes:Record<string,{icon:typeof Menu,tables:string[],page:React.ComponentType}>={goals:{icon:Target,page:Goals,tables:["metric_observations","goal_knowledge_links"]},
 roadmap:{icon:Route,page:Roadmap,tables:["visions"]},today:{icon:CalendarCheck,page:Today,tables:["tasks","task_dependencies","task_knowledge_links","capacity_profiles","habits","habit_logs","recurrence_rules","recurrence_exceptions"]},
 calendar:{icon:CalendarDays,page:Calendar,tables:["calendar_events","recurrence_rules","recurrence_exceptions"]},knowledge:{icon:Network,page:Knowledge,tables:["knowledge_nodes","knowledge_edges","assessments","mastery_evidence"]},
@@ -37,7 +43,9 @@ study:{icon:BookOpen,page:Study,tables:["study_sessions","notes","problem_record
 languages:{icon:LanguagesIcon,page:Languages,tables:["languages","language_skills","flashcards","assessments","review_items"]},
 resources:{icon:Library,page:Resources,tables:["resources","resource_links"]},ideas:{icon:Lightbulb,page:Ideas,tables:["ideas"]},
 projects:{icon:FlaskConical,page:Projects,tables:["projects","experiments","experiment_results"]},
-journal:{icon:NotebookPen,page:Journal,tables:["journal_entries"]},settings:{icon:Settings2,tables:['life_areas'],page:Settings}}
+journal:{icon:NotebookPen,page:Journal,tables:["journal_entries"]},focus:{icon:TimerIcon,page:Focus,tables:["study_sessions","tasks","ideas"]},
+reviews:{icon:ClipboardCheck,page:Reviews,tables:["periodic_reviews"]},
+recovery:{icon:Sprout,page:Recovery,tables:["interruptions","tasks","recovery_runs","study_sessions"]},settings:{icon:Settings2,tables:['life_areas'],page:Settings}}
 const current=()=>location.hash.slice(2) in routes?location.hash.slice(2):'settings'
 function Shell(){
 const [route,setRoute]=useState(current),[state,set]=useState<State>(),[error,fail]=useState(''),[busy,setBusy]=useState(false),[compact,toggle]=useState(false),[tick,refresh]=useState(0),[editor,show]=useState<{t:string,r:Row}>()
