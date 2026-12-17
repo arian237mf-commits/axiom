@@ -142,7 +142,7 @@ const routes: Record<
   analytics: {
     icon: ChartNoAxesCombined,
     page: Analytics,
-    tables: ["study_sessions"],
+    tables: ["study_sessions", "allocation_exceptions"],
   },
   settings: {
     icon: Settings2,

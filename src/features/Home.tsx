@@ -18,6 +18,7 @@ import {
 import { useApp, Modal, Field, type Row } from "../app/context";
 import { api, catalog } from "../contracts/api";
 import { Summary } from "./Behavior";
+import { Records } from "../components/Records";
 import { Export } from "../components/Tools";
 export const groups = [
   ["dashboard", "today", "focus"],
@@ -561,7 +562,7 @@ export function Analytics() {
   const { state, run, tr, l } = useApp();
   const [d, set] = useState<Row>({ from: state.report?.from, to: state.today }),
     [data, show] = useState<Row>();
-  const r = data || state.report;
+  const r = data?.revision === state.revision ? data?.result : state.report;
   if (!r) return null;
   const max = Math.max(1, ...r.series.flatMap((x: Row) => x.cumulative)),
     colors = ["#bc751c", "#377eb4", "#099e8e"];
@@ -585,7 +586,10 @@ export function Analytics() {
           ))}
           <button
             className="primary"
-            onClick={async () => show(await run("report", d, true))}
+            onClick={async () => {
+              const result = await run("report", d, true);
+              if (result) show({ result, revision: state.revision });
+            }}
           >
             {tr("محاسبه", "Calculate")}
           </button>
@@ -669,6 +673,13 @@ export function Analytics() {
             {r.distribution.seconds
               ? ((x.seconds * 100) / r.distribution.seconds).toFixed(1) + "%"
               : "—"}
+            {r.distribution.adjusted && (
+              <small>
+                {" "}
+                · {tr("موقت", "Temporary")}{" "}
+                {r.distribution.adjusted.areas[k].target / 100}%{" "}
+              </small>
+            )}
             <progress value={x.seconds} max={r.distribution.seconds || 1} />
           </article>
         ))}
@@ -679,6 +690,24 @@ export function Analytics() {
           )}
         </p>
         <Export t="progress" data={[r]} />
+        <p>
+          {tr(
+            "شناسه‌ها و سهم‌ها را در سهم موقت کپی کنید. جمع باید ۱۰۰۰۰ باشد.",
+            "Copy these area IDs and shares into a temporary allocation. The sum must equal 10,000.",
+          )}
+        </p>
+        <pre dir="ltr">
+          {JSON.stringify(
+            Object.fromEntries(
+              Object.entries<Row>(r.distribution.areas)
+                .filter(([k]) => k)
+                .map(([k, x]) => [k, x.target]),
+            ),
+            null,
+            2,
+          )}
+        </pre>
+        <Records t="allocation_exceptions" />
       </section>
     </>
   );

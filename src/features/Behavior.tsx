@@ -256,12 +256,29 @@ export function Summary({ report: r }: { report: Row }) {
           )}
         </p>
       )}
+      {r.distribution?.reference_days > 0 && (
+        <p>
+          {tr(
+            "روزهای بدون نسخه تاریخی با سهم فعلی سنجیده شده‌اند",
+            "Days compared with current shares because historical targets are missing",
+          )}{" "}
+          · {r.distribution.reference_days}
+        </p>
+      )}
+      {r.distribution?.adjusted && (
+        <p>
+          {tr("اختلاف با سهم موقت", "Drift with temporary allocation")} ·{" "}
+          {r.distribution.adjusted.status === "measured"
+            ? (100 * r.distribution.adjusted.drift).toFixed(1) + "%"
+            : l(r.distribution.adjusted.status)}
+        </p>
+      )}
       {r.comparison && (
         <details open={r.comparison.recommend}>
           <summary>
             {tr(
-              "دو هفته کامل تا پایان دیروز یا بازه انتخابی",
-              "Two complete weeks ending by the selected date",
+              "دو بازه کامل تا پایان دیروز یا بازه انتخابی",
+              "Two complete periods ending by the selected date",
             )}
           </summary>
           {r.comparison.windows.map((w: Row) => (
@@ -283,8 +300,8 @@ export function Summary({ report: r }: { report: Row }) {
           {r.comparison.recommend && (
             <p>
               {tr(
-                "در هر دو هفته اختلاف توزیع دست‌کم",
-                "Distribution drift in both weeks reached at least",
+                "در هر دو بازه اختلاف توزیع دست‌کم",
+                "Distribution drift in both periods reached at least",
               )}{" "}
               {r.comparison.threshold}%.{" "}
               {tr(

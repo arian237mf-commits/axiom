@@ -60,12 +60,14 @@ export function Planner({ recover = false }: { recover?: boolean }) {
   const { state, run, tr, rows, l } = useApp();
   const [week, setWeek] = useState(false);
   const [changes, change] = useState<Record<string, Row>>({});
-  const missed = rows("tasks").filter(
-    (t) =>
-      t.due_date &&
-      t.due_date < state.today &&
-      !["cancelled", "done"].includes(t.status),
-  );
+  const missed: Row[] =
+    state.overdue ??
+    rows("tasks").filter(
+      (t) =>
+        t.due_date &&
+        t.due_date < state.today &&
+        !["cancelled", "done"].includes(t.status),
+    );
   const [cfg, set] = useState<Row>({
       date: state.today,
       mode: recover ? "minimum" : "standard",

@@ -1,5 +1,6 @@
 pub(crate) mod files;
 use super::*;
+mod allocation;
 pub(crate) mod dashboard;
 mod execution;
 mod focus;
@@ -78,6 +79,9 @@ impl Service<'_> {
             result["atlas"] = self.atlas()?;
         }
 
+        if p["route"] == "recovery" {
+            result["overdue"]=json!(self.query("SELECT id,title,fixed,status,due_date,estimated_minutes FROM tasks WHERE deleted_at_ms IS NULL AND due_date<?1 AND status NOT IN ('cancelled','done') AND coalesce(snoozed_until,'')<=?1 ORDER BY fixed DESC,priority='critical' DESC,due_date,id LIMIT 100",&[json!(self.today)])?);
+        }
         if p["route"] == "languages" {
             result["tracks"]=json!(self.query("SELECT l.id,l.title,l.active,
           (SELECT sum(s.duration_seconds) FROM study_sessions s WHERE s.language_id=l.id AND s.deleted_at_ms IS NULL) seconds,

@@ -45,6 +45,7 @@ impl Service<'_> {
             check(date(&r["end_date"])? >= date(&r["start_date"])?, "DATE")?;
         }
         match t {
+            "allocation_exceptions" => self.check_shares(id, &r)?,
             "visions" if !r["horizon_start"].is_null() && !r["horizon_end"].is_null() => {
                 check(
                     date(&r["horizon_start"])? <= date(&r["horizon_end"])?,

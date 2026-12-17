@@ -129,3 +129,82 @@ fn rest_and_manual_slots() {
     input["cap"] = json!(90);
     assert!(c.tryit("proposal", input).is_err());
 }
+
+#[test]
+fn historical_and_temporary_targets() {
+    let mut a = Case::default();
+    let mut doc = plan();
+    a.go("draft", json!({"doc":doc}));
+    a.go("publish", json!({}));
+    let id: String = a
+        .db()
+        .query_row("select row_id from plan_keys where key='math'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    a.go(
+        "settings",
+        json!({"timezone":"UTC","locale":"en","sample_minutes":0,"sample_days":1,"window_days":3}),
+    );
+    a.now += 3600_000;
+    a.save("study_sessions",json!({"title":"practice","local_date":"2026-12-16","start":"00:00","duration_seconds":1800,"area_id":id}));
+    let range = json!({"from":"2026-12-16","to":"2026-12-16"});
+    let make = |n| json!({"title":"exam","start_date":"2026-12-16","end_date":"2026-12-17","reason":"exam","shares_json":json!({id.clone():n}).to_string()});
+    assert!(
+        a.tryit(
+            "save",
+            json!({"table":"allocation_exceptions","data":make(9999)})
+        )
+        .is_err()
+    );
+    a.save("allocation_exceptions", make(10000));
+    assert!(
+        a.tryit(
+            "save",
+            json!({"table":"allocation_exceptions","data":make(10000)})
+        )
+        .is_err()
+    );
+    a.now += 86400_000;
+    doc["areas"][0]["allocation_bp"] = json!(4500);
+    doc["areas"][1]["allocation_bp"] =
+        json!(doc["areas"][1]["allocation_bp"].as_i64().unwrap() + 1000);
+    a.go("draft", json!({"doc":doc}));
+    let req = a.go("request_change", json!({"reason":"rebalance"}));
+    a.go(
+        "decide",
+        json!({"id":req,"decision":"approved","override":true}),
+    );
+    a.go("apply", json!({"id":req}));
+    let r = a.go("report", range);
+    assert_eq!(r["distribution"]["areas"][&id]["target"], 5500);
+    assert_eq!(r["distribution"]["adjusted"]["drift"], 0.);
+    assert_eq!(r["comparison"]["recommend"], false);
+    assert_eq!(r["comparison"]["windows"][1]["from"], "2026-12-14");
+    let r = a.go("report", json!({"from":"2026-12-16","to":"2026-12-17"}));
+    assert_eq!(r["distribution"]["areas"][&id]["target"], 5000);
+}
+#[test]
+fn long_gap_recovery() {
+    let mut a = Case::default();
+    a.save(
+        "tasks",
+        json!({"title":"essential","status":"todo","estimated_minutes":15}),
+    );
+    for d in 17..=19 {
+        let input =
+            json!({"date":format!("2026-12-{d}"),"start":"09:00","end":"10:30","mode":"standard"});
+        let p = a.go("proposal", input.clone());
+        a.go("accept", json!({"input":input,"proposal":p}));
+    }
+    a.now += 400 * 86400_000;
+    let r = a.go("report", json!({}));
+    assert_eq!(r["recover"], true);
+    assert_eq!(r["restart"]["missed"], 3);
+    assert_eq!(a.list("tasks").as_array().unwrap().len(), 1);
+    a.save(
+        "interruptions",
+        json!({"start_date":"2027-11-01","status":"pause"}),
+    );
+    assert_eq!(a.go("report", json!({}))["recover"], false);
+}
