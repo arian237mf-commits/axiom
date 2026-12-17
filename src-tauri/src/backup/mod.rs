@@ -239,6 +239,25 @@ fn stage(root: &Path, path: &Path) -> R<(tempfile::TempDir, V)> {
     preview["schema"] = json!(MIGRATIONS.len());
     Ok((dir, preview))
 }
+// A scanner may briefly hold a directory after SQLite closed its handles.
+// Retry only the failed rename, never the entire replacement transaction.
+fn rename_step(
+    mut attempt: impl FnMut() -> std::io::Result<()>,
+    windows: bool,
+) -> std::io::Result<()> {
+    for delay in [10, 25, 50, 100, 200, 400] {
+        match attempt() {
+            Err(e) if windows && matches!(e.raw_os_error(), Some(5 | 32 | 33)) => {
+                std::thread::sleep(std::time::Duration::from_millis(delay))
+            }
+            result => return result,
+        }
+    }
+    attempt()
+}
+fn move_directory(from: impl AsRef<Path>, to: impl AsRef<Path>) -> std::io::Result<()> {
+    rename_step(|| fs::rename(from.as_ref(), to.as_ref()), cfg!(windows))
+}
 pub(crate) fn rollback(root: &Path) -> R<()> {
     let prior = root.join("rollback");
     if !prior.exists() {
@@ -249,9 +268,9 @@ pub(crate) fn rollback(root: &Path) -> R<()> {
     for part in ["database", "attachments"] {
         if prior.join(part).exists() {
             if root.join(part).exists() {
-                fs::rename(root.join(part), failed.join(part))?;
+                move_directory(root.join(part), failed.join(part))?;
             }
-            fs::rename(prior.join(part), root.join(part))?;
+            move_directory(prior.join(part), root.join(part))?;
         }
     }
     fs::remove_dir(prior)?;
@@ -391,8 +410,8 @@ impl App {
         let swap = (|| -> R<Db> {
             fs::create_dir(&prior)?;
             for part in ["database", "attachments"] {
-                fs::rename(self.root.join(part), prior.join(part))?;
-                fs::rename(dir.path().join(part), self.root.join(part))?;
+                move_directory(self.root.join(part), prior.join(part))?;
+                move_directory(dir.path().join(part), self.root.join(part))?;
             }
             let mut db = Db::open(self.root.join(DB))?;
             migrate(&mut db, &self.root)?;
@@ -421,7 +440,7 @@ impl App {
                 &json!({}),
             )?;
             tx.commit()?;
-            fs::rename(&prior, dir.path().join("previous"))?;
+            move_directory(&prior, dir.path().join("previous"))?;
             Ok(db)
         })();
         match swap {
@@ -502,6 +521,36 @@ impl App {
 #[cfg(test)]
 mod atomic_tests {
     use super::*;
+    #[test]
+    fn transient_directory_locks_and_permanent_failure() {
+        let mut calls = 0;
+        rename_step(
+            || {
+                calls += 1;
+                if calls == 1 {
+                    Err(std::io::Error::from_raw_os_error(32))
+                } else {
+                    Ok(())
+                }
+            },
+            true,
+        )
+        .unwrap();
+        assert_eq!(calls, 2);
+        for (code, windows, expected) in [(2, true, 1), (32, false, 1), (5, true, 7)] {
+            let mut attempts = 0;
+            let e = rename_step(
+                || {
+                    attempts += 1;
+                    Err(std::io::Error::from_raw_os_error(code))
+                },
+                windows,
+            )
+            .unwrap_err();
+            assert_eq!(e.raw_os_error(), Some(code));
+            assert_eq!(attempts, expected);
+        }
+    }
     #[test]
     fn failed_second_swap_restores_database_and_files() {
         let root = tempfile::tempdir().unwrap();

@@ -320,6 +320,7 @@ function Shell() {
   return (
     <Context.Provider
       value={{
+        busy,
         state,
         fa,
         route,
@@ -371,7 +372,7 @@ function Shell() {
             </button>
             <Bar busy={busy} routes={Object.keys(routes)} />
           </header>
-          <main>
+          <main aria-busy={busy}>
             {state.demo && <p className="danger">DEMO · محیط نمونه</p>}
             <h1>{label(route, fa)}</h1>
             {state.route === route ? (

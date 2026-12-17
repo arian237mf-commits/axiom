@@ -137,6 +137,7 @@ test("backup restore using typed confirmation", async ({ page }) => {
   const confirm = page.getByRole("dialog").getByText("تأیید جایگزینی");
   await expect(confirm).toBeDisabled();
   await page.getByLabel("Confirmation").fill("RESTORE");
+  await expect(confirm).toBeEnabled();
   await Promise.all([page.waitForEvent("load"), confirm.click()]);
   await expect(page.getByText("پشتیبان تازه", { exact: true })).toBeVisible();
 });
@@ -189,6 +190,7 @@ test("import, publish, accept and restart through JSON IPC", async ({
   });
   await page.getByText("اعتبارسنجی پیش از انتشار").waitFor();
   await page.getByText("ذخیره پیش‌نویس", { exact: true }).click();
+  await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
   await page.getByText("اعتبارسنجی پیش از انتشار").click();
   await page.getByText("انتشار", { exact: true }).click();
   await page.getByText("V1", { exact: true }).waitFor();
@@ -523,4 +525,31 @@ test("recovery shows the entire overdue set without modifying the workspace", as
   await expect(more).toBeDisabled();
   await expect(page.getByText("126 – 126", { exact: true })).toBeVisible();
   expect((await requestService(page, "health")).revision).toBe(before.revision);
+});
+
+test("publication validation waits for a pending draft transaction", async ({
+  page,
+}) => {
+  await boot(page, "goals");
+  await page.getByText("پیش‌نمایش", { exact: true }).click();
+  const validate = page.getByText("اعتبارسنجی پیش از انتشار");
+  await expect(validate).toBeEnabled();
+  // Hold delivery of the real SQLite response. Never synthesize a success.
+  await page.evaluate(() => {
+    const w = window as any;
+    const original = w.callRust;
+    const gate = new Promise<void>((resolve) => {
+      w.releaseDraft = resolve;
+    });
+    w.callRust = async (request: Command) => {
+      const reply = await original(request);
+      if (request.op === "draft") await gate;
+      return reply;
+    };
+  });
+  await page.getByText("ذخیره پیش‌نویس", { exact: true }).click();
+  await expect(validate).toBeDisabled();
+  await page.evaluate(() => (window as any).releaseDraft());
+  await expect(validate).toBeEnabled();
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });

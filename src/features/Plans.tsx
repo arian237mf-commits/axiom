@@ -37,7 +37,7 @@ export function Goals() {
   return state.strategy ? <Wizard /> : null;
 }
 function Wizard() {
-  const { state, l, tr, run, notify } = useApp(),
+  const { state, l, tr, run, notify, busy } = useApp(),
     { draft, versions, changes, scores, active } = state.strategy;
   const [doc, set] = useState<Row>(() => structuredClone(draft || template)),
     [page, step] = useState("plan"),
@@ -191,6 +191,7 @@ function Wizard() {
           </span>
           <button
             className="primary push"
+            disabled={busy}
             onClick={() => run("draft", { doc })}
           >
             {tr("ذخیره پیش‌نویس", "Save draft")}
@@ -244,6 +245,7 @@ function Wizard() {
           <>
             {diff(published, doc)}
             <button
+              disabled={busy}
               onClick={async () => {
                 if (await run("validate_plan", { doc, publish: true }, true))
                   verify(serialized);
@@ -269,6 +271,7 @@ function Wizard() {
                 ) : (
                   <button
                     className="primary"
+                    disabled={busy}
                     onClick={async () =>
                       (await confirm(
                         tr("نسخه منتشر شود؟", "Publish version?"),

@@ -7,7 +7,7 @@ import { desktop } from "../app/native";
 import guide from "../../docs/USER_GUIDE_FA.md?raw";
 import notices from "../../THIRD_PARTY_NOTICES.md?raw";
 export function Data() {
-  const { state, tr, l, run, notify } = useApp(),
+  const { state, tr, l, run, notify, busy } = useApp(),
     [files, show] = useState<Row[]>([]),
     [preview, select] = useState<Row>(),
     [text, type] = useState(""),
@@ -222,7 +222,7 @@ export function Data() {
           />
           <button
             className="danger"
-            disabled={text !== (preview.name ? "RESTORE" : "RESET")}
+            disabled={busy || text !== (preview.name ? "RESTORE" : "RESET")}
             onClick={replace}
           >
             {tr("تأیید جایگزینی", "Confirm replacement")}

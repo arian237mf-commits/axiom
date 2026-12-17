@@ -10,6 +10,7 @@ import { LocalDate } from "../components/LocalDate";
 import { names } from "../locales/fa";
 export type Row = RecordData;
 export type Model = {
+  busy: boolean;
   state: State;
   route: string;
   go: (r: string) => void;
