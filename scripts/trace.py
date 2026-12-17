@@ -1,5 +1,5 @@
 """Validate per-ID evidence against SPEC.md and produce the review table."""
-import re
+import re, json
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 doc=root/'docs'
@@ -42,7 +42,7 @@ B2, vision_scenarios|Dated axis, three scales and range guard|Populated multi-ye
 vision_scenarios|Two scenarios and cycle rejection without creating a version|Verify switching and comparison interactions
 B2|Expandable details and Goals navigation|Direct selection of linked goal
 """)
-section('GOAL','Plans, plans.rs, engines/graph.rs',"""
+section('GOAL','Plans, plans.rs, strategy.rs, engines/graph.rs',"""
 locked_versions|Structured draft editor, keys and cycles|Drag reparent, tree ordering and milestone editing
 B2, B9, B10|Date and time zone, JSON preview, capacity and publishing|Complete multi-day calibration, seasonal and proficiency workflow
 locked_versions, annual_to_backup|Immutable snapshots, active pointer, validated hash on restore|-
@@ -108,7 +108,7 @@ B5|Resource and relation forms|Duplicate detection and grouped browsing
 managed, archive_roundtrip|Managed hash verified and linked file excluded|Missing-file recovery, relink and cleanup
 intervals_and_atomic_import, managed|Bad URL rejected and modified managed file blocked|Windows picker, reparse and browser checks
 """)
-section('ANA','Home, Behavior, reports.rs',"""
+section('ANA','Home, Behavior, reports.rs, allocation.rs',"""
 annual_to_backup, complete_weeks_require_evidence|Scoped session time and outputs, other totals labeled global|Full linked goal filtering and metric definitions
 B5|Cumulative SVG, heatmap, allocation bars and tables|Milestone, assessment and chapter series
 drift, complete_weeks_require_evidence|Two completed windows, thresholds, exception suppression|Separate adjusted allocation and explanation for each exception
@@ -137,7 +137,7 @@ empty_isolated_restart, archive_roundtrip|Separate workspace directories, typed 
 B5|Offline Persian guide, notices, health and diagnostic download|Verify native export and resolve missing license files
 B1, B5|User settings and future sync label|Verify all optional toggles
 """)
-section('WIN','desktop/mod.rs, app/native.tsx, scripts/qa.nsi',"""
+section('WIN','desktop/mod.rs, app/native.tsx, tauri.conf.json, windows-smoke.ps1',"""
 PE|Single-instance plugin with foreground callback|Windows second-launch test
 PE|Open, Start/Resume, Capture, Quit and optional hide|Windows tray and timer continuity
 PE|Autolaunch status and controls|Windows registry and uninstall test
@@ -233,13 +233,21 @@ DATA:deletion_gates, envelope_and_trash|Task restore, purge guard and history|Go
 ENG:annual_to_backup|Draft through focus, assessment, review, backup, restore and restart with matching report|Windows complete user journey
 """)
 assert set(ids)==rows.keys(), (set(ids)-rows.keys(),rows.keys()-set(ids))
+for key,(classification,checks,observed,open_work) in json.loads((doc/'audit.json').read_text()).items():
+    row=rows[key]
+    row[0]={'COMPLETE_VERIFIED':'tested','COMPLETE_UNVERIFIED':'implemented','ENVIRONMENT_BLOCKED':'blocked'}.get(classification,'in_progress')
+    row[2]+=', '+checks
+    row[3]+=' · '+observed
+    row[4]=open_work
 preamble="""# AXIOM V1 implementation status
+
+QA2 uses schema 4. REQUIREMENTS_TRACEABILITY.md maps these rows to the requested audit classes and dependencies. RELEASE_READINESS.md lists every open item. Run python3 scripts/trace.py and python3 scripts/status.py after updating docs/audit.json.
 
 **Release blocked.** No requirement has been waived. The specification in SPEC.md governs each row. A tested row means the named scenario passed at the stated layer. It does not certify packaged Windows behavior. Implemented means code exists and targeted verification is pending. In progress identifies partial implementation or partial evidence. Blocked identifies the next native check. Unlisted subcases remain unverified. No completion percentage is inferred.
 
 Feature names refer to src/features/*.tsx. App, styles, contracts and components are under src/. Rust services are in src-tauri/src/application/, with engines, persistence, desktop, sync and backup as siblings. For AT rows the code column identifies the owning feature. Shared forms and the IPC router also apply.
 
-Test names resolve to functions in src-tauri/tests. B1 to B10 refer to tests/ui.spec.ts in file order, V1 to V6 to tests/core.test.tsx. B5 is navigation and layout evidence only. PE is the cross-link and import inspection. NSIS is compilation, archive test and payload comparison only. See TEST_REPORT.md and WINDOWS_QA.md for methods and pending checks.
+Test names resolve to functions in src-tauri/tests. B1 to B13 refer to tests/ui.spec.ts in file order, V1 to V6 to tests/core.test.tsx. B5 is navigation and layout evidence only. PE and NSIS refer to the original cross-build. The hosted Windows check installs the MSVC package on Windows Server. It verifies process and database lifecycle. Its scope excludes desktop interaction on Windows 10 and 11. See TEST_REPORT.md and WINDOWS_QA.md for methods and pending checks.
 
 Requirement | Status | Code | Test | Evidence | Blocker
 ---|---|---|---|---|---

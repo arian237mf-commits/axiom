@@ -14,3 +14,9 @@ The baseline reproduced 33 Rust integration tests, six frontend cases and ten br
 6. Native and data management. ZIP validation was tied to the exact current schema. Install and tray behavior were known only from inspection and linking. The original 309,498,170 byte QA package is the installer cost baseline. No production qualification follows from it.
 
 The chapter list records findings at intake. See CHANGELOG.md for repairs and the per-ID matrix for current disposition.
+
+## Reconciliation after QA2
+
+There are 116 functional, architectural and nonfunctional IDs plus 40 acceptance cases. Each appears once in REQUIREMENTS_TRACEABILITY.md. Of the acceptance cases, 28 have a verified test at the stated layer, three remain partial and nine await target environment checks. The additional export test B13 and five tests in qualification.rs ran locally after the Windows build inputs were fixed. See TEST_REPORT.md. No package behavior is inferred from the 17-route sweep.
+
+The six negative baseline cases now pass. Windows fixture repair, demo isolation, fixed deadline preservation, archived evidence retention, failed rollback steps and the performance regression each have a reproducible check. The original status vocabulary is retained in IMPLEMENTATION_STATUS.md. Remaining gaps are itemized in RELEASE_READINESS.md. MISSING and DEFECTIVE are reserved for a wholly absent requirement or a known failing acceptance behavior. A partly built feature, a scope narrower than specified or incomplete interaction evidence stays partial. A complete-unverified classification means source is present but targeted evidence is missing.

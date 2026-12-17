@@ -223,3 +223,144 @@ test("seven day proposal persists and retains accepted days", async ({
     page.locator("main details summary").filter({ hasText: "حفظ برنامه" }),
   ).toHaveCount(7);
 });
+
+test("annual JSON download can be reopened as an unpublished draft", async ({
+  page,
+  context,
+}) => {
+  const doc = {
+    schema_version: 1,
+    kind: "axiom.plan",
+    plan: {
+      title: "Round trip",
+      start_date: "2028-01-01",
+      end_date: "2028-12-31",
+      status: "draft",
+    },
+    areas: [{ key: "math", title: "A", allocation_bp: 10000 }],
+    goals: [
+      { key: "g", area_key: "math", title: "Root" },
+      {
+        key: "child",
+        parent_key: "g",
+        area_key: "math",
+        title: "Child",
+        metrics: [
+          { key: "m", type: "count", title: "Outputs", baseline: 0, target: 4 },
+        ],
+      },
+    ],
+    milestones: [],
+    resources: [],
+    knowledge_nodes: [],
+    knowledge_edges: [],
+    task_templates: [],
+    calendar_events: [],
+    capacity_profiles: [],
+    periods: [
+      {
+        key: "q1",
+        goal_key: "g",
+        title: "Q1",
+        kind: "quarterly",
+        start_date: "2028-01-01",
+        end_date: "2028-03-31",
+      },
+    ],
+    goal_dependencies: [
+      { key: "dep", goal_key: "child", prerequisite_key: "g" },
+    ],
+  };
+  await boot(page, "goals");
+  const choose = async (p: Page, bytes: Buffer) => {
+    await p.locator("input[type=file]").setInputFiles({
+      name: "roundtrip.json",
+      mimeType: "application/json",
+      buffer: bytes,
+    });
+    await p.getByText("اعتبارسنجی پیش از انتشار").waitFor();
+  };
+  const exportDoc = async (p: Page) => {
+    const down = p.waitForEvent("download");
+    await p.getByRole("button", { name: /annual-plan/ }).click();
+    const stream = await (await down).createReadStream();
+    const parts: Buffer[] = [];
+    for await (const part of stream) parts.push(Buffer.from(part));
+    return Buffer.concat(parts);
+  };
+  await choose(page, Buffer.from(JSON.stringify(doc)));
+  const bytes = await exportDoc(page);
+  expect(JSON.parse(bytes.toString())).toEqual(doc);
+  const other = await context.newPage();
+  await boot(other, "goals");
+  await choose(other, bytes);
+  await other.getByText("ذخیره پیش‌نویس", { exact: true }).click();
+  await other.getByText("اعتبارسنجی پیش از انتشار").waitFor();
+  await other.reload();
+  await other.getByText("Round trip", { exact: true }).first().waitFor();
+  expect(JSON.parse((await exportDoc(other)).toString())).toEqual(doc);
+  await expect(other.getByText("V1", { exact: true })).toHaveCount(0);
+  await other.close();
+});
+
+test("archived negative result exports its evidence reference", async ({
+  page,
+}) => {
+  await boot(page, "projects");
+  const seed = await page.evaluate(async () => {
+    const invoke = (window as any).callRust;
+    const cmd = async (
+      op: string,
+      payload: Record<string, unknown>,
+      expected_revision?: number,
+    ) => {
+      const response = await invoke({
+        op,
+        payload,
+        request_id: crypto.randomUUID(),
+        expected_revision,
+      });
+      if (response.Err) throw new Error(JSON.stringify(response.Err));
+      return response.Ok;
+    };
+    const save = async (
+      table: string,
+      data: Record<string, unknown>,
+      id?: string,
+    ) => cmd("save", { table, data, id }, (await cmd("health", {})).revision);
+    const project = await save("projects", {
+      title: "scope",
+      project_type: "research",
+      status: "draft",
+    });
+    const trial = await save("experiments", {
+      title: "trial",
+      project_id: project,
+    });
+    const ref = await save("resources", { title: "record", kind: "file" });
+    const row = {
+      experiment_id: trial,
+      metric_name: "distance",
+      value: 0,
+      unit: "m",
+      notes: "null result",
+      next_action: "replicate",
+      resource_id: ref,
+      observed_date: "2025-01-01",
+      outcome: "negative",
+    };
+    await save("experiment_results", row);
+    await save("projects", { status: "archived" }, project);
+    return row;
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "نتایج", exact: true }).click();
+  const down = page.waitForEvent("download");
+  await page.getByText("JSON ↓", { exact: true }).click();
+  const stream = await (await down).createReadStream();
+  const parts: Buffer[] = [];
+  for await (const piece of stream) parts.push(Buffer.from(piece));
+  const rows = JSON.parse(Buffer.concat(parts).toString());
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject(seed);
+});

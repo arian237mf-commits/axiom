@@ -7,9 +7,9 @@
   ],
   "STUDY-01": [
     "PARTIAL",
-    "coverage_includes_offscreen_topics",
-    "Fixed and retested — Only rendered topics counted",
-    "Coverage alerts and course map QA pending"
+    "coverage_includes_offscreen_topics, no_coverage_warning_without_confirmed_scope, tree_and_change_impact",
+    "All-topic counts, confirmed syllabus and upcoming exam check, weighted coverage",
+    "Uneven depth across early and late chapters, multiple rubrics and shared evidence"
   ],
   "DAY-05": [
     "PARTIAL",
@@ -19,15 +19,15 @@
   ],
   "ENG-07": [
     "PARTIAL",
-    "invalid_distribution_is_unknown",
-    "Fixed and retested — Negative durations and targets accepted by drift helper",
-    "Historical and exception-adjusted targets pending"
+    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown",
+    "Separate adjusted comparison, historical targets, window and 16441 normalized pairs",
+    "Days with no dated target use labeled current shares. Verify mixed-zone plan transitions and multiple exceptions in UI"
   ],
   "ENG-09": [
     "PARTIAL",
-    "invalid_duration_and_overstatement",
-    "Fixed and retested — Time correction exceeds session span",
-    "Native clock and resume matrix pending"
+    "languages_projects_and_focus_context, invalid_duration_and_overstatement",
+    "Frozen starting zone and guarded timer corrections",
+    "Suspend and automatic wake handling on Windows 10 and 11"
   ],
   "AT-04": [
     "COMPLETE_VERIFIED",
@@ -43,8 +43,260 @@
   ],
   "DATA-03": [
     "PARTIAL",
-    "previous_releases_and_archives",
-    "Validated source schema then staged and verified migration",
-    "Windows file locking, reparse testing and size fuzz"
+    "previous_releases_and_archives, failed_second_swap_restores_database_and_files",
+    "ZIP staging from historical schemas and forced second rename failure preserve originals",
+    "Disk exhaustion, reparse tests, full export parity and hostile size limits"
+  ],
+  "GOAL-01": [
+    "PARTIAL",
+    "tree_and_change_impact",
+    "Recursive parent, nested milestone, metric coverage and cycle checks",
+    "Keyboard ordering, shared evidence attribution and populated tree interaction"
+  ],
+  "GOAL-06": [
+    "PARTIAL",
+    "tree_and_change_impact",
+    "Recursive parent, nested milestone, metric coverage and cycle checks",
+    "Keyboard ordering, shared evidence attribution and populated tree interaction"
+  ],
+  "GOAL-04": [
+    "PARTIAL",
+    "tree_and_change_impact, B12",
+    "Change impact diff, superseded version archive and draft exchange",
+    "Full restoration of every operational reference from a prior version"
+  ],
+  "GOAL-05": [
+    "PARTIAL",
+    "tree_and_change_impact, B12",
+    "Change impact diff, superseded version archive and draft exchange",
+    "Full restoration of every operational reference from a prior version"
+  ],
+  "KNOW-03": [
+    "PARTIAL",
+    "prerequisite_closure_and_freshness",
+    "Recursive prerequisites independent of viewport, missing level and evidence history",
+    "Path ordering, recommendations and override interaction"
+  ],
+  "ENG-04": [
+    "PARTIAL",
+    "prerequisite_closure_and_freshness",
+    "Recursive prerequisites independent of viewport, missing level and evidence history",
+    "Path ordering, recommendations and override interaction"
+  ],
+  "KNOW-04": [
+    "PARTIAL",
+    "prerequisite_closure_and_freshness",
+    "Staleness flag with unchanged level, reassignment rejected",
+    "Last review detail and historical reassessment UI"
+  ],
+  "ENG-05": [
+    "PARTIAL",
+    "coverage_includes_offscreen_topics, no_coverage_warning_without_confirmed_scope, tree_and_change_impact",
+    "All-topic counts, confirmed syllabus and upcoming exam check, weighted coverage",
+    "Uneven depth across early and late chapters, multiple rubrics and shared evidence"
+  ],
+  "DAY-02": [
+    "PARTIAL",
+    "weekly_capacity_and_atomic_replan, rest_and_manual_slots, B11",
+    "Bounded week, manual start, protected rest, carry and stale rejection",
+    "Split and stretch interactions, changing deadlines, mixed time zones and exact manual conflict explanations"
+  ],
+  "ENG-03": [
+    "PARTIAL",
+    "weekly_capacity_and_atomic_replan, rest_and_manual_slots, B11",
+    "Bounded week, manual start, protected rest, carry and stale rejection",
+    "Split and stretch interactions, changing deadlines, mixed time zones and exact manual conflict explanations"
+  ],
+  "FOCUS-03": [
+    "PARTIAL",
+    "languages_projects_and_focus_context, invalid_duration_and_overstatement",
+    "Frozen starting zone and guarded timer corrections",
+    "Suspend and automatic wake handling on Windows 10 and 11"
+  ],
+  "PROJ-01": [
+    "PARTIAL",
+    "languages_projects_and_focus_context",
+    "Project dependency DAG, active transition and per-item history",
+    "Milestone and budget interactions, stage reversals and blocked project display"
+  ],
+  "PROJ-02": [
+    "PARTIAL",
+    "languages_projects_and_focus_context",
+    "Project dependency DAG, active transition and per-item history",
+    "Milestone and budget interactions, stage reversals and blocked project display"
+  ],
+  "PROJ-03": [
+    "PARTIAL",
+    "outcome_trends_and_immutable_review",
+    "Negative result still reportable after archive",
+    "Separate comparison of compatible datasets and all artifact types"
+  ],
+  "LANG-01": [
+    "PARTIAL",
+    "languages_projects_and_focus_context",
+    "Independent per-track activity, hidden deferred cards, language and skill guard",
+    "All track-specific UI, complex skill targets, sample and assessment filtering"
+  ],
+  "LANG-04": [
+    "PARTIAL",
+    "languages_projects_and_focus_context",
+    "Independent per-track activity, hidden deferred cards, language and skill guard",
+    "All track-specific UI, complex skill targets, sample and assessment filtering"
+  ],
+  "IDEA-02": [
+    "PARTIAL",
+    "conversion_archive, B5",
+    "Editable relationships and per-record history",
+    "Incubation prompts, prioritization and all goal links"
+  ],
+  "RES-02": [
+    "PARTIAL",
+    "relocated_external_files_and_detach",
+    "Same identity relink, stale rejection and confirmed detach preserving source",
+    "Native picker, missing managed copy repair and final content collection"
+  ],
+  "ANA-02": [
+    "PARTIAL",
+    "outcome_trends_and_immutable_review",
+    "Dated assessment groups, recall, late attempts and research outcomes in stored snapshots",
+    "Risk explanation and full milestone, chapter and goal trends"
+  ],
+  "REV-02": [
+    "PARTIAL",
+    "outcome_trends_and_immutable_review",
+    "Dated assessment groups, recall, late attempts and research outcomes in stored snapshots",
+    "Risk explanation and full milestone, chapter and goal trends"
+  ],
+  "ANA-03": [
+    "PARTIAL",
+    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown",
+    "Separate adjusted comparison, historical targets, window and 16441 normalized pairs",
+    "Days with no dated target use labeled current shares. Verify mixed-zone plan transitions and multiple exceptions in UI"
+  ],
+  "ANA-04": [
+    "PARTIAL",
+    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown",
+    "Separate adjusted comparison, historical targets, window and 16441 normalized pairs",
+    "Days with no dated target use labeled current shares. Verify mixed-zone plan transitions and multiple exceptions in UI"
+  ],
+  "REV-01": [
+    "PARTIAL",
+    "period.test.ts, outcome_trends_and_immutable_review",
+    "Calendar periods in both calendars, immutable observations",
+    "All five end-to-end review interactions and Windows reminders"
+  ],
+  "REC-01": [
+    "PARTIAL",
+    "seven_day_pause_and_fixed_deadline, long_gap_recovery",
+    "400-day gap, seven-day pause, protected deadline and controlled deferral",
+    "First 100 overdue items displayed, expired recurring instance triage and all restart prompts"
+  ],
+  "REC-02": [
+    "PARTIAL",
+    "seven_day_pause_and_fixed_deadline, long_gap_recovery",
+    "400-day gap, seven-day pause, protected deadline and controlled deferral",
+    "First 100 overdue items displayed, expired recurring instance triage and all restart prompts"
+  ],
+  "ENG-06": [
+    "PARTIAL",
+    "bounded_reviews_and_history, review_calendar_outcomes",
+    "Configurable eight intervals, immutable log, capped grading and backlog",
+    "End-to-end editing of eight stages, missed-load UI and future retention of policy references"
+  ],
+  "DATA-02": [
+    "PARTIAL",
+    "backup_while_writing, specified_volume",
+    "Consistent snapshot while SQLite transaction open and volume restore",
+    "External automatic target, progress and cancellation, full retention boundary tests"
+  ],
+  "WIN-01": [
+    "PARTIAL",
+    "windows-smoke.ps1",
+    "Second launch exits and first instance remains alive",
+    "Foreground activation, arguments, tray and session continuity on desktop"
+  ],
+  "WIN-09": [
+    "PARTIAL",
+    "windows-smoke.ps1",
+    "Hosted per-user install, reinstall and uninstall preserve DB digest",
+    "Offline missing-runtime, previous-build upgrades, interruption and Windows 10 and 11 testing"
+  ],
+  "NFR-03": [
+    "PARTIAL",
+    "windows-smoke.ps1, specified_volume",
+    "Server launch proxies and process sampling, portable stress latency",
+    "Desktop readiness, interactive p95, active working set and prolonged tray idle"
+  ],
+  "NFR-06": [
+    "PARTIAL",
+    "windows-smoke.ps1, specified_volume",
+    "Server launch proxies and process sampling, portable stress latency",
+    "Desktop readiness, interactive p95, active working set and prolonged tray idle"
+  ],
+  "NFR-04": [
+    "PARTIAL",
+    "specified_volume",
+    "500-node bounded data, full-size service reads and annual analytics, backup and restore",
+    "Measured desktop on populated profile, graph interaction and warm p95"
+  ],
+  "AT-37": [
+    "PARTIAL",
+    "specified_volume",
+    "500-node bounded data, full-size service reads and annual analytics, backup and restore",
+    "Measured desktop on populated profile, graph interaction and warm p95"
+  ],
+  "NFR-05": [
+    "PARTIAL",
+    "interrupted_sqlite_writer, failed_second_swap_restores_database_and_files",
+    "Real writer termination and interrupted path swap",
+    "Low disk, power loss and native sleep"
+  ],
+  "AT-05": [
+    "COMPLETE_VERIFIED",
+    "B12",
+    "Full browser download to independent process, same reference-bearing document after reload, no active version",
+    "—"
+  ],
+  "AT-15": [
+    "COMPLETE_VERIFIED",
+    "tree_and_change_impact",
+    "Parent score 0.625 and separate coverage with unknown metric",
+    "—"
+  ],
+  "AT-17": [
+    "COMPLETE_VERIFIED",
+    "historical_and_temporary_targets, drift_simplex_properties",
+    "Separate adjusted series and current target, 15 percent case, bounds and empty inputs",
+    "—"
+  ],
+  "AT-18": [
+    "COMPLETE_VERIFIED",
+    "seven_day_pause_and_fixed_deadline, long_gap_recovery",
+    "Seven day pause, fixed deadline shown, preview preserved all data and accepted deferral survived restart",
+    "—"
+  ],
+  "AT-23": [
+    "COMPLETE_VERIFIED",
+    "outcome_trends_and_immutable_review, negative_result_keeps_managed_evidence_after_transfer, B13",
+    "Exported result kept evidence reference, fresh restore retained bytes and report after original profile was gone",
+    "—"
+  ],
+  "AT-26": [
+    "COMPLETE_VERIFIED",
+    "backup_while_writing, specified_volume",
+    "Uncommitted write excluded, later commit absent after restore, linked files excluded and verified archive",
+    "—"
+  ],
+  "AT-35": [
+    "COMPLETE_VERIFIED",
+    "profiles_analytics_and_archive_isolation",
+    "Demo session counted only in demo report and demo backup. Production had no tasks, sessions or demo archives",
+    "—"
+  ],
+  "AT-39": [
+    "COMPLETE_VERIFIED",
+    "closed_and_restored_goal_resource_history",
+    "Restored goal kept stable ID across three versions and managed file stayed readable after resource restoration",
+    "—"
   ]
 }

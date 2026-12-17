@@ -1,0 +1,20 @@
+Compiling axiom v1.0.0 (<repo>/src-tauri)
+    Finished `test` profile [unoptimized] target(s) in 1.90s
+     Running tests/stress.rs (<target>/debug/build/axiom/d3f564d4f464d9fa/out/stress-d3f564d4f464d9fa)
+
+running 1 test
+Rust debug fixture · reopen 3.471065ms · dashboard n=40 p50=48906us p95=55996us · knowledge DTO 8.359152457s · search 147.112284ms
+
+thread 'specified_volume' (4242) panicked at tests/stress.rs:61:5:
+assertion failed: day["total"].as_i64().is_some_and(|v| v > 0 && v <= 108)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test specified_volume ... FAILED
+
+failures:
+
+failures:
+    specified_volume
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.21s
+
+error: test failed, to rerun pass `--test stress`

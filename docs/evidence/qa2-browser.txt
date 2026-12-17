@@ -1,0 +1,26 @@
+$ playwright test
+[WebServer] (node:15955) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] $ vite --bypass-lock --host 127.0.0.1
+[WebServer] (node:15970) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 13 tests using 1 worker
+
+(node:15995) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 tests/ui.spec.ts:35:1 › foundation (3.5s)
+  ✓   2 tests/ui.spec.ts:48:1 › annual draft (1.5s)
+  ✓   3 tests/ui.spec.ts:56:1 › task to persisted completion (2.0s)
+  ✓   4 tests/ui.spec.ts:66:1 › focus and quick capture (2.7s)
+  ✓   5 tests/ui.spec.ts:77:1 › empty dashboard and all routes (4.9s)
+  ✓   6 tests/ui.spec.ts:104:1 › keyboard Persian capture and search (1.9s)
+  ✓   7 tests/ui.spec.ts:117:1 › backup restore using typed confirmation (2.5s)
+  ✓   8 tests/ui.spec.ts:128:1 › graph renders with worker and a real node (3.0s)
+  ✓   9 tests/ui.spec.ts:136:1 › import, publish, accept and restart through JSON IPC (2.3s)
+  ✓  10 tests/ui.spec.ts:192:1 › dashboard confirms the local zone and persists it (1.7s)
+  ✓  11 tests/ui.spec.ts:205:1 › seven day proposal persists and retains accepted days (1.9s)
+  ✓  12 tests/ui.spec.ts:227:1 › annual JSON download can be reopened as an unpublished draft (2.6s)
+  ✓  13 tests/ui.spec.ts:306:1 › archived negative result exports its evidence reference (1.7s)
+
+  13 passed (36.7s)
