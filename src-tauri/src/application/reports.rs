@@ -41,7 +41,7 @@ impl Service<'_> {
         } else {
             self.drift_windows(end.min(self.today - Duration::days(1)), &distribution)?
         };
-        let plans=self.query("SELECT local_date day,mode,revision_no,json_extract(proposal_json,'$.total') minutes,
+        let plans=self.query("SELECT local_date day,mode,revision_no,coalesce(json_extract(proposal_json,'$.committed_minutes'),json_extract(proposal_json,'$.total')) minutes,
  EXISTS(SELECT 1 FROM interruptions i WHERE i.deleted_at_ms IS NULL AND i.start_date<=d.local_date AND (i.end_date IS NULL OR i.end_date>=d.local_date) AND (i.status='pause' OR excluded_from_consistency=1)) paused
  FROM daily_plans d WHERE local_date BETWEEN ? AND ? ORDER BY day,revision_no",&range)?;
         let mut series = vec![];
@@ -74,12 +74,12 @@ impl Service<'_> {
         }
         let restart=self.one("WITH committed AS (
  SELECT p.local_date FROM daily_plans p WHERE p.local_date<?1 AND p.revision_no=(SELECT max(revision_no) FROM daily_plans q WHERE q.local_date=p.local_date)
- AND p.mode<>'rest' AND json_extract(p.proposal_json,'$.total')>0 AND NOT EXISTS(SELECT 1 FROM interruptions i WHERE i.deleted_at_ms IS NULL AND p.local_date BETWEEN i.start_date AND coalesce(i.end_date,p.local_date) AND (i.status='pause' OR i.excluded_from_consistency=1)))
+ AND p.mode<>'rest' AND coalesce(json_extract(p.proposal_json,'$.committed_minutes'),json_extract(p.proposal_json,'$.total'))>0 AND NOT EXISTS(SELECT 1 FROM interruptions i WHERE i.deleted_at_ms IS NULL AND p.local_date BETWEEN i.start_date AND coalesce(i.end_date,p.local_date) AND (i.status='pause' OR i.excluded_from_consistency=1)))
  SELECT count(*) missed,max(local_date) last FROM committed WHERE local_date>coalesce((SELECT max(local_date) FROM study_sessions WHERE deleted_at_ms IS NULL AND local_date<=?1),'')
  AND local_date>coalesce((SELECT max(p.local_date) FROM daily_plans p JOIN daily_plan_items i ON i.daily_plan_id=p.id JOIN tasks t ON i.task_id=t.id WHERE t.status='done' AND t.deleted_at_ms IS NULL AND p.local_date<?1),'')
  AND local_date>coalesce((SELECT max(json_extract(proposal_json,'$.input.date')) FROM recovery_runs),'')",&[json!(self.today)])?;
         let paused=self.one("SELECT 1 paused FROM interruptions WHERE status='pause' AND deleted_at_ms IS NULL AND start_date<=?1 AND coalesce(end_date,?1)>=?1 LIMIT 1",&[json!(self.today)])?.is_object();
-        let completion=self.one("WITH committed AS (SELECT DISTINCT i.task_id FROM daily_plan_items i JOIN daily_plans d ON d.id=i.daily_plan_id WHERE d.local_date BETWEEN ?1 AND ?2 AND d.revision_no=(SELECT max(revision_no) FROM daily_plans WHERE local_date=d.local_date))
+        let completion=self.one("WITH committed AS (SELECT DISTINCT i.task_id FROM daily_plan_items i JOIN daily_plans d ON d.id=i.daily_plan_id WHERE i.planned_status IS NOT 'stretch' AND d.local_date BETWEEN ?1 AND ?2 AND d.revision_no=(SELECT max(revision_no) FROM daily_plans WHERE local_date=d.local_date))
  SELECT count(*) due, sum(status='done') done,sum(status='cancelled') cancelled FROM tasks WHERE id IN committed AND due_date<=min(?2,?3) AND deleted_at_ms IS NULL",&[range[0].clone(),range[1].clone(),json!(self.today)])?;
         let reviews = self.one(
             "SELECT count(*) count FROM review_logs WHERE local_date BETWEEN ? AND ?",
@@ -159,7 +159,7 @@ impl Service<'_> {
         let horizon = end + Duration::days(7);
         r["risks"]=json!(scores.iter().filter(|g|date(&g["goal"]["due_date"]).is_ok_and(|d|d<=horizon) && (g["coverage"].as_f64()!=Some(1.) || g["value"].as_f64()!=Some(1.))).map(|g|json!({"id":g["goal"]["id"],"title":g["goal"]["title"],"due_date":g["goal"]["due_date"],"coverage":g["coverage"],"value":g["value"]})).collect::<Vec<_>>());
         r["goal_progress"] = json!(scores);
-        r["unresolved"]=json!(self.query("SELECT DISTINCT t.id,t.title,t.due_date,t.goal_id FROM daily_plans d JOIN daily_plan_items i ON i.daily_plan_id=d.id JOIN tasks t ON t.id=i.task_id WHERE d.local_date BETWEEN ? AND ? AND d.revision_no=(SELECT max(revision_no) FROM daily_plans x WHERE x.local_date=d.local_date) AND t.status NOT IN ('done','cancelled') AND t.deleted_at_ms IS NULL ORDER BY t.due_date,t.id",&[r["from"].clone(),r["to"].clone()])?);
+        r["unresolved"]=json!(self.query("SELECT DISTINCT t.id,t.title,t.due_date,t.goal_id FROM daily_plans d JOIN daily_plan_items i ON i.daily_plan_id=d.id JOIN tasks t ON t.id=i.task_id WHERE i.planned_status IS NOT 'stretch' AND d.local_date BETWEEN ? AND ? AND d.revision_no=(SELECT max(revision_no) FROM daily_plans x WHERE x.local_date=d.local_date) AND t.status NOT IN ('done','cancelled') AND t.deleted_at_ms IS NULL ORDER BY t.due_date,t.id",&[r["from"].clone(),r["to"].clone()])?);
         Ok(r)
     }
     pub(crate) fn review_report(&self, p: &V) -> R<V> {

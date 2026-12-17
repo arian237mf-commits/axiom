@@ -92,6 +92,8 @@ pub struct Proposal {
     pub expansions: usize,
     pub conditional: Vec<(String, String)>,
     pub rejected: Vec<(String, String)>,
+    pub stretch: Option<String>,
+    pub committed_minutes: i64,
 }
 pub fn propose(
     day: Date,
@@ -166,6 +168,9 @@ pub fn propose(
             uncertain: t.minutes.is_none() && !t.review,
         });
     }
+    // First-fit may fill an earlier gap after reserving a later block.
+    // Execution and recommendation order must follow the actual clock.
+    p.blocks.sort_by_key(|b| b.start);
     p
 }
 

@@ -31,6 +31,9 @@ export function Blocks({ p }: { p: Row }) {
           <div className="line">
             <span className="badge">{i < 3 ? i + 1 : "·"}</span>
             <b>{b.title}</b>
+            {p.stretch === b.id && (
+              <small>{tr("اضافی و اختیاری", "Optional stretch")}</small>
+            )}
             <bdi className="push">
               {clock(b.start)} – {clock(b.end)}
             </bdi>{" "}
@@ -111,6 +114,7 @@ export function Planner({
                 show(undefined);
                 set({
                   ...cfg,
+                  stretch_task: null,
                   manual_task: null,
                   manual_start: null,
                   redistribute: false,
@@ -280,7 +284,11 @@ export function Planner({
           cap: "int",
           weekly_cap: "int",
           ...(!week && !recover
-            ? { manual_task: "@tasks", manual_start: "time" }
+            ? {
+                manual_task: "@tasks",
+                manual_start: "time",
+                stretch_task: "@tasks",
+              }
             : {}),
         }).map(([k, kind]) => (
           <Field
@@ -295,6 +303,14 @@ export function Planner({
           />
         ))}
       </div>
+      {!week && !recover && (
+        <small>
+          {tr(
+            "کار اضافی باید بدون موعد و دارای تخمین باشد. تنها در زمان باقی‌مانده می‌گنجد و تعهد محسوب نمی‌شود.",
+            "An optional stretch task needs an estimate and no deadline. It uses spare capacity and creates no obligation.",
+          )}
+        </small>
+      )}
       <p>
         {tr(
           "یک بازه تعیین کنید یا از ظرفیت هفتگی استفاده کنید.",
@@ -350,6 +366,16 @@ export function Planner({
                     {day.date} · {l(day.status)} ·{" "}
                     {day.plan?.total ?? day.minutes ?? "—"}′
                   </summary>
+                  {day.status === "retained" && day.fits_windows !== true && (
+                    <p className="danger">
+                      {day.fits_windows === false
+                        ? tr(
+                            "زمان‌بندی قبلی با ظرفیت تازه ناسازگار است. بازتوزیع را بررسی کنید.",
+                            "Prior blocks conflict with current capacity. Review redistribution.",
+                          )
+                        : tr("ظرفیت نامعلوم", "Capacity unknown")}
+                    </p>
+                  )}
                   {day.plan && <Blocks p={day.plan} />}
                 </details>
               ))}

@@ -1,5 +1,7 @@
 export const names: Record<string, string> = {
   ...{
+    stretch_task: "کار اضافی اختیاری",
+    rolling: "تخصیص ترتیبی",
     missed_fixed: "موعد ثابت گذشته",
     essential: "ضروری",
     expired: "تکرار منقضی",

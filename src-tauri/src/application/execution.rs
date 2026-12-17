@@ -452,7 +452,9 @@ impl Service<'_> {
                 blocked,
             });
         }
-        for r in self.query("SELECT r.*,coalesce(f.front,k.title,pr.title,r.front) title FROM review_items r LEFT JOIN flashcards f ON f.id=r.flashcard_id LEFT JOIN knowledge_nodes k ON k.id=r.node_id LEFT JOIN problem_records pr ON pr.id=r.problem_id WHERE f.deleted_at_ms IS NULL AND f.active IS NOT 0 AND (f.language_id IS NULL OR EXISTS(SELECT 1 FROM languages l WHERE l.id=f.language_id AND l.active IS NOT 0 AND l.deleted_at_ms IS NULL)) AND k.deleted_at_ms IS NULL AND pr.deleted_at_ms IS NULL AND r.deleted_at_ms IS NULL AND r.active IS NOT 0 AND r.due_date<=? ORDER BY r.due_date,r.priority DESC,r.id LIMIT 500",&[json!(day)])?{
+        let review_limit = self.review_allowance(day)?;
+        let fetch = assigned.len() as i64 + review_limit;
+        for r in self.query("SELECT r.*,coalesce(f.front,k.title,pr.title,r.front) title FROM review_items r LEFT JOIN flashcards f ON f.id=r.flashcard_id LEFT JOIN knowledge_nodes k ON k.id=r.node_id LEFT JOIN problem_records pr ON pr.id=r.problem_id WHERE f.deleted_at_ms IS NULL AND f.active IS NOT 0 AND (f.language_id IS NULL OR EXISTS(SELECT 1 FROM languages l WHERE l.id=f.language_id AND l.active IS NOT 0 AND l.deleted_at_ms IS NULL)) AND k.deleted_at_ms IS NULL AND pr.deleted_at_ms IS NULL AND r.deleted_at_ms IS NULL AND r.active IS NOT 0 AND r.due_date<=? ORDER BY r.due_date,r.priority DESC,r.id LIMIT ?",&[json!(day),json!(fetch)])?{
  if assigned.contains(s(&r["id"])){continue}
  candidates.push(Candidate{id:s(&r["id"]).into(),title:s(&r["title"]).into(),review:true,minutes:None,due:date(&r["due_date"]).ok(),cutoff:None,fixed:false,created:n(&r["created_at_ms"]),factors:[0.5,1.,0.,1.,1.],blocked:None});}
         let weights = if self.settings["weights"].is_array() {
@@ -464,7 +466,7 @@ impl Service<'_> {
             weights.iter().all(|x| *x >= 0.) && (weights.iter().sum::<f64>() - 1.).abs() < 1e-6,
             "WEIGHTS",
         )?;
-        let mut review_left = self.review_allowance(day)?;
+        let mut review_left = review_limit;
         candidates.retain(|t| {
             if !t.review {
                 return true;
@@ -479,6 +481,25 @@ impl Service<'_> {
             propose
         } else {
             optimize
+        };
+        let stretch = if let Some(id) = p["stretch_task"].as_str() {
+            let index = candidates
+                .iter()
+                .position(|t| t.id == id)
+                .ok_or(err("TASK"))?;
+            let x = candidates.remove(index);
+            check(
+                !x.fixed
+                    && x.due.is_none()
+                    && !x.review
+                    && x.minutes.is_some()
+                    && x.blocked.is_none()
+                    && !deps.iter().any(|d| d["prerequisite"] == id),
+                "TASK",
+            )?;
+            Some(x)
+        } else {
+            None
         };
         let mut result = if let Some(pin) = p["manual_task"].as_str() {
             let pos = candidates
@@ -512,6 +533,23 @@ impl Service<'_> {
         } else {
             solve(day, slots, cap, weights, candidates)
         };
+        result.committed_minutes = result.total;
+        if let Some(task) = stretch {
+            let gaps = free(
+                result.windows.clone(),
+                result.blocks.iter().map(|b| (b.start, b.end)).collect(),
+            );
+            let id = task.id.clone();
+            let optional = propose(day, gaps, cap - result.total, weights, vec![task]);
+            if optional.total > 0 {
+                result.stretch = Some(id);
+            }
+            result.total += optional.total;
+            result.blocks.extend(optional.blocks);
+            result.blocks.sort_by_key(|b| b.start);
+            result.unscheduled.extend(optional.unscheduled);
+            result.rejected.extend(optional.rejected);
+        }
         conditional.retain(|(id, _)| result.blocks.iter().any(|b| &b.id == id));
         result.conditional = conditional;
         result.revision = self.rev;
@@ -537,7 +575,7 @@ impl Service<'_> {
         }
         let id=self.put("daily_plans",&V::Null,json!({"local_date":cfg["date"],"timezone":self.tz.to_string(),"plan_version_id":self.series()?["active_version_id"],"revision_no":prev.len()+1,"baseline_revision":prev.first().map(|x|&x["id"]),"mode":cfg["mode"],"capacity_minutes":result.capacity,"proposal_json":saved.to_string(),"accepted_at_ms":self.now}),"PlanAccepted")?;
         for (i, b) in result.blocks.iter().enumerate() {
-            let mut data = json!({"daily_plan_id":id,"estimate_minutes":b.estimate,"sort_order":i,"planned_status":"committed"});
+            let mut data = json!({"daily_plan_id":id,"estimate_minutes":b.estimate,"sort_order":i,"planned_status":if result.stretch.as_ref()==Some(&b.id){"stretch"}else{"committed"}});
             data[if b.review {
                 "review_item_id"
             } else {
@@ -551,6 +589,10 @@ impl Service<'_> {
         let input = &p["input"];
         let from = date(&input["date"])?;
         check(from >= self.today, "DATE")?;
+        check(
+            input["manual_task"].is_null() && input["stretch_task"].is_null(),
+            "TASK",
+        )?;
         let deadlines=self.query("SELECT id,fixed,due_date FROM tasks WHERE deleted_at_ms IS NULL AND status NOT IN ('cancelled','done') AND (fixed=1 OR due_date<=?)",&[json!(from+Duration::days(6))])?;
         let map: HashMap<_, _> = deadlines.iter().map(|r| (s(&r["id"]), r)).collect();
         let rank = |v: &V| {
@@ -631,13 +673,38 @@ impl Service<'_> {
             let existing=self.one("SELECT revision_no,proposal_json FROM daily_plans WHERE local_date=? ORDER BY revision_no DESC LIMIT 1",&[json!(day)])?;
             if existing.is_object() && input["redistribute"] != true {
                 let original = parse(&existing["proposal_json"])?;
+                let mut verify = cfg.clone();
+                if original["constraints"].is_object() {
+                    for (k, v) in original["constraints"].as_object().unwrap() {
+                        if verify[k].is_null() {
+                            verify[k] = v.clone();
+                        }
+                    }
+                }
+                let remaining = self.select_day(&verify, &seen, &prior, None);
+                let validity = match remaining {
+                    Err(e) if e.code == "UNKNOWN_CAPACITY" => None,
+                    Err(e) => return Err(e),
+                    Ok(limit) => Some(
+                        n(&original["total"]) <= limit.capacity
+                            && list(&original["blocks"]).iter().all(|b| {
+                                limit
+                                    .windows
+                                    .iter()
+                                    .any(|(a, z)| *a <= n(&b["start"]) && n(&b["end"]) <= *z)
+                            }),
+                    ),
+                };
                 for block in list(&original["blocks"]) {
                     seen.insert(s(&block["id"]).to_owned());
-                    if strategy != "greedy" {
+                    if strategy != "greedy"
+                        && validity == Some(true)
+                        && block["id"] != original["stretch"]
+                    {
                         prior.insert(s(&block["id"]).to_owned());
                     }
                 }
-                plans.push(json!({"date":day,"status":"retained","minutes":original["total"]}));
+                plans.push(json!({"date":day,"status":"retained","fits_windows":validity,"minutes":original["total"]}));
                 continue;
             }
             let result = match self.select_day(
@@ -647,6 +714,7 @@ impl Service<'_> {
                 (input["redistribute"] == true).then_some(from + Duration::days(6)),
             ) {
                 Err(e) if e.code == "UNKNOWN_CAPACITY" => {
+                    check(!existing.is_object(), "UNKNOWN_CAPACITY")?;
                     plans.push(json!({"date":day,"status":"unknown"}));
                     continue;
                 }
