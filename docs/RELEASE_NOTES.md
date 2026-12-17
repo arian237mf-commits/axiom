@@ -1,9 +1,11 @@
-# AXIOM 1.0.0 · QA build
+# AXIOM 1.0.0 · QA2
 
-**Release blocked. For disposable test data on an isolated Windows account.**
+**For disposable test data on an isolated Windows account. Production release remains blocked.**
 
-The cross-built installer is unsigned. It targets Windows 10/11 x64 and includes the Microsoft Evergreen WebView2 standalone installer. Native installation, launch, upgrades, tray, DPI, suspend and uninstall have not been verified on Windows. QA and future release builds use the same app identifier. Keep this build separate from personal data. Review the full status matrix before testing.
+The Windows x64 MSVC package includes the Microsoft Evergreen offline WebView2 installer, the Persian guide and third-party notices. It is unsigned. Verify the installer against the accompanying SHA256SUMS.txt before use. Do not bypass Windows protections. This build shares an application identifier with earlier packages. Back up existing data before upgrades. A program uninstall leaves the local data profile intact.
 
-The GUI relies on local SQLite, local fonts and the WebView2 runtime. The app does not need an account, AI service or network connection to a backend. External resource links open only on request. Microsoft runtime behavior still requires native network testing. The full archive includes personal journal text and linked file paths in cleartext. Keep archives private.
+QA2 introduces schema 4, staged upgrades of earlier backups, seven-day planning, goal rollups, evidence history, review limits, language practice, research links, allocation exceptions, longer-gap recovery, attachment relinking and expanded reports. See the source archive for the precise test matrix and open issues.
 
-See USER_GUIDE_FA.md, IMPLEMENTATION_STATUS.md, TEST_REPORT.md and WINDOWS_QA.md. This package does not certify the release criteria or owner setup.
+AXIOM uses local SQLite and local fonts. External links require user action. No account or external AI service is needed. WebView2 and Windows networking require separate native checks. The database and full archives are unencrypted and can include personal journal entries, change history and external file paths. Keep them private.
+
+See USER_GUIDE_FA.md, RELEASE_READINESS.md, TEST_REPORT.md and WINDOWS_QA.md for the conditions of use and pending checks.

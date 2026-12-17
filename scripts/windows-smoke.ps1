@@ -36,15 +36,52 @@ function Open-AxiomTestWindow {
     $cpu = ($app.TotalProcessorTime - $before).TotalMilliseconds / 50
     Write-AxiomEvidence "Main process working set $($app.WorkingSet64) bytes, first five seconds CPU $cpu percent of one core, WebView children excluded."
 }
+function Get-AxiomSample([int]$Parent) {
+    $all = @(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,WorkingSetSize,UserModeTime,KernelModeTime)
+    $seen = @{}
+    $seen[$Parent] = $true
+    do {
+        $size = $seen.Count
+        foreach ($entry in $all) {
+            if ($seen.ContainsKey([int]$entry.ParentProcessId)) { $seen[[int]$entry.ProcessId] = $true }
+        }
+    } until ($seen.Count -eq $size)
+    $ticks = 0.0
+    $bytes = 0.0
+    foreach ($entry in $all) {
+        if ($seen.ContainsKey([int]$entry.ProcessId)) {
+            $bytes += [double]$entry.WorkingSetSize
+            $ticks += [double]$entry.UserModeTime + [double]$entry.KernelModeTime
+        }
+    }
+    return [pscustomobject]@{Bytes=$bytes; Ticks=$ticks; Members=($seen.Keys | Sort-Object) -join ','}
+}
 Write-AxiomEvidence "Revision $env:GITHUB_SHA"
+Write-AxiomEvidence "Windows $((Get-CimInstance Win32_OperatingSystem).Caption), processor $((Get-CimInstance Win32_Processor | Select-Object -First 1).Name), cores $env:NUMBER_OF_PROCESSORS"
 Write-AxiomEvidence "Installer bytes $($installer[0].Length) SHA256 $((Get-FileHash $installer[0].FullName).Hash)"
 Invoke-AxiomPackage $installer[0].FullName
 if (!(Test-Path $exe)) { throw 'Missing executable' }
+Write-AxiomEvidence "Executable bytes $((Get-Item $exe).Length) SHA256 $((Get-FileHash $exe).Hash)"
 Write-AxiomEvidence "Installed file bytes $((Get-ChildItem $root -File -Recurse | Measure-Object Length -Sum).Sum)"
 Open-AxiomTestWindow
 $second = Start-Process -FilePath $exe -PassThru
 if (!$second.WaitForExit(15000) -or $instance.HasExited) { throw 'Single instance check failed' }
 Write-AxiomEvidence "Second launch closed while first remained running"
+$sample = Get-AxiomSample $instance.Id
+Write-AxiomEvidence "Relaunch process tree bytes $($sample.Bytes)"
+Start-Sleep -Seconds 10
+$initial = Get-AxiomSample $instance.Id
+$clock = [Diagnostics.Stopwatch]::StartNew()
+Start-Sleep -Seconds 60
+$final = Get-AxiomSample $instance.Id
+$clock.Stop()
+Write-AxiomEvidence "Idle tree bytes $($initial.Bytes) then $($final.Bytes), members $($final.Members)"
+if ($initial.Members -eq $final.Members -and $final.Ticks -ge $initial.Ticks) {
+    $percent = ($final.Ticks - $initial.Ticks) / 100000 / $clock.Elapsed.TotalSeconds
+    Write-AxiomEvidence "Idle CPU percent of one logical processor $percent over $($clock.Elapsed.TotalSeconds) s"
+} else {
+    Write-AxiomEvidence "Process membership changed. CPU data inconclusive."
+}
 if (!$instance.CloseMainWindow() -or !$instance.WaitForExit(15000)) { throw 'Window close failed' }
 $digest = (Get-FileHash $db).Hash
 Invoke-AxiomPackage $installer[0].FullName

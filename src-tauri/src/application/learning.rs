@@ -196,12 +196,12 @@ impl Service<'_> {
         Ok(json!({"path":path,"history":history}))
     }
     pub(crate) fn atlas(&self) -> R<V> {
-        let nodes=self.query("WITH evidence AS (SELECT e.*,row_number() OVER(PARTITION BY e.node_id ORDER BY effective_date DESC,e.created_at_ms DESC,e.id) rn FROM mastery_evidence e JOIN assessments a ON a.id=e.assessment_id AND a.node_id=e.node_id WHERE e.verified=1 AND e.deleted_at_ms IS NULL AND a.deleted_at_ms IS NULL)
+        let nodes=self.query("WITH upcoming AS MATERIALIZED (SELECT node_id,min(due_date) due FROM review_items WHERE node_id IS NOT NULL AND active IS NOT 0 AND deleted_at_ms IS NULL GROUP BY node_id), evidence AS (SELECT e.*,row_number() OVER(PARTITION BY e.node_id ORDER BY effective_date DESC,e.created_at_ms DESC,e.id) rn FROM mastery_evidence e JOIN assessments a ON a.id=e.assessment_id AND a.node_id=e.node_id WHERE e.verified=1 AND e.deleted_at_ms IS NULL AND a.deleted_at_ms IS NULL)
  SELECT k.*,e.claimed_level level,e.effective_date, (e.effective_date<?) stale,
  (SELECT count(*) FROM study_sessions ss WHERE ss.node_id=k.id AND ss.deleted_at_ms IS NULL) sessions,
- (SELECT min(r.due_date) FROM review_items r WHERE r.node_id=k.id AND r.active IS NOT 0 AND r.deleted_at_ms IS NULL) due,
+ upcoming.due due,
  (trim(coalesce(k.studied_output,''))!='' OR EXISTS(SELECT 1 FROM study_sessions ss WHERE ss.node_id=k.id AND ss.deleted_at_ms IS NULL AND trim(coalesce(ss.outcome,''))!='')) studied
- FROM knowledge_nodes k LEFT JOIN evidence e ON e.node_id=k.id AND e.rn=1 WHERE k.deleted_at_ms IS NULL ORDER BY k.sort_order,k.id LIMIT 500",&[json!(self.today-Duration::days(self.settings["fresh_days"].as_i64().unwrap_or(90).clamp(1,3650)))])?;
+ FROM knowledge_nodes k LEFT JOIN upcoming ON upcoming.node_id=k.id LEFT JOIN evidence e ON e.node_id=k.id AND e.rn=1 WHERE k.deleted_at_ms IS NULL ORDER BY k.sort_order,k.id LIMIT 500",&[json!(self.today-Duration::days(self.settings["fresh_days"].as_i64().unwrap_or(90).clamp(1,3650)))])?;
         let edges = self.query(
             "SELECT * FROM knowledge_edges WHERE deleted_at_ms IS NULL ORDER BY id LIMIT 3000",
             &[],

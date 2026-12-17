@@ -146,7 +146,7 @@ fn historical_and_temporary_targets() {
         "settings",
         json!({"timezone":"UTC","locale":"en","sample_minutes":0,"sample_days":1,"window_days":3}),
     );
-    a.now += 3600_000;
+    a.now += 3_600_000;
     a.save("study_sessions",json!({"title":"practice","local_date":"2026-12-16","start":"00:00","duration_seconds":1800,"area_id":id}));
     let range = json!({"from":"2026-12-16","to":"2026-12-16"});
     let make = |n| json!({"title":"exam","start_date":"2026-12-16","end_date":"2026-12-17","reason":"exam","shares_json":json!({id.clone():n}).to_string()});
@@ -165,7 +165,7 @@ fn historical_and_temporary_targets() {
         )
         .is_err()
     );
-    a.now += 86400_000;
+    a.now += 86_400_000;
     doc["areas"][0]["allocation_bp"] = json!(4500);
     doc["areas"][1]["allocation_bp"] =
         json!(doc["areas"][1]["allocation_bp"].as_i64().unwrap() + 1000);
@@ -197,7 +197,7 @@ fn long_gap_recovery() {
         let p = a.go("proposal", input.clone());
         a.go("accept", json!({"input":input,"proposal":p}));
     }
-    a.now += 400 * 86400_000;
+    a.now += 400 * 86_400_000;
     let r = a.go("report", json!({}));
     assert_eq!(r["recover"], true);
     assert_eq!(r["restart"]["missed"], 3);

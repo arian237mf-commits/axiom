@@ -36,6 +36,14 @@ jobs:
       - name: Install, open, relaunch, uninstall and verify local data
         shell: pwsh
         run: ./scripts/windows-smoke.ps1
+      - name: Retain the smoke-tested QA installer for delivery
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: AXIOM-Windows-QA2
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
       - name: Retain test log and package checksums
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

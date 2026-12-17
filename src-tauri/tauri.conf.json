@@ -3,5 +3,5 @@
  "build":{"beforeDevCommand":"pnpm dev","devUrl":"http://localhost:5173","beforeBuildCommand":"pnpm build","frontendDist":"../dist"},
  "app":{"windows":[{"title":"AXIOM","label":"main","width":1280,"height":760,"minWidth":640,"minHeight":480}],
  "security":{"csp":"default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; font-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'"}},
- "bundle":{"active":true,"targets":["nsis"],"icon":["icons/32x32.png","icons/128x128.png","icons/icon.ico"],"windows":{"webviewInstallMode":{"type":"offlineInstaller"},"nsis":{"installMode":"currentUser"}}}
+ "bundle":{"active":true,"targets":["nsis"],"resources":{"../docs/USER_GUIDE_FA.md":"USER_GUIDE_FA.md","../docs/RELEASE_NOTES.md":"RELEASE_NOTES.md","../LICENSES.txt":"LICENSES.txt","../THIRD_PARTY_NOTICES.md":"THIRD_PARTY_NOTICES.md"},"icon":["icons/32x32.png","icons/128x128.png","icons/icon.ico"],"windows":{"webviewInstallMode":{"type":"offlineInstaller"},"nsis":{"installMode":"currentUser"}}}
 }

@@ -201,3 +201,25 @@ test("dashboard confirms the local zone and persists it", async ({ page }) => {
     page.locator('input[value="Asia/Tehran"]').first(),
   ).toBeVisible();
 });
+
+test("seven day proposal persists and retains accepted days", async ({
+  page,
+}) => {
+  await boot(page, "today");
+  await page.getByText("پیشنهاد روز", { exact: true }).click();
+  await page.getByLabel("پیشنهاد هفت روزه").check();
+  const times = page.locator('main input[type="time"]');
+  await times.nth(0).fill("09:00");
+  await times.nth(1).fill("10:00");
+  await page.getByText("پیشنهاد", { exact: true }).click();
+  await expect(page.locator("main details summary")).toHaveCount(7);
+  await page.getByText("تأیید برنامه", { exact: true }).click();
+  await expect(page.locator("main details summary")).toHaveCount(0);
+  await page.reload();
+  await page.getByText("پیشنهاد روز", { exact: true }).click();
+  await page.getByLabel("پیشنهاد هفت روزه").check();
+  await page.getByText("پیشنهاد", { exact: true }).click();
+  await expect(
+    page.locator("main details summary").filter({ hasText: "حفظ برنامه" }),
+  ).toHaveCount(7);
+});

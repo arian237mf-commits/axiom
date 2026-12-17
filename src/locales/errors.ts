@@ -1,7 +1,16 @@
 const errors: Record<string, [string, string]> = {
-  LANGUAGE:["زبان و مهارت سازگار نیستند.","Select a skill belonging to this language."],
-  PROJECT:["پروژه و کار سازگار نیستند.","The task belongs to another project."],
-  REVIEW_LIMIT:["سقف مرور امروز پر شده است.","Today's review limit has been reached."],
+  LANGUAGE: [
+    "زبان و مهارت سازگار نیستند.",
+    "Select a skill belonging to this language.",
+  ],
+  PROJECT: [
+    "پروژه و کار سازگار نیستند.",
+    "The task belongs to another project.",
+  ],
+  REVIEW_LIMIT: [
+    "سقف مرور امروز پر شده است.",
+    "Today's review limit has been reached.",
+  ],
   REQUEST_REUSED: [
     "شناسه درخواست قبلاً استفاده شده است.",
     "The request ID has already been used. Refresh and retry.",
