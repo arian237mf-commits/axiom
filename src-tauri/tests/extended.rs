@@ -175,3 +175,49 @@ fn languages_projects_and_focus_context() {
         20
     );
 }
+
+#[test]
+fn outcome_trends_and_immutable_review() {
+    let mut a = Case::default();
+    let x = a.save(
+        "projects",
+        json!({"title":"study","project_type":"research","status":"draft"}),
+    );
+    let e = a.save("experiments", json!({"project_id":x,"title":"trial"}));
+    a.save("experiment_results",json!({"experiment_id":e,"metric_name":"error","unit":"m","outcome":"negative","notes":"uncertainty","next_action":"adjust","observed_date":"2026-12-15"}));
+    a.save("assessments",json!({"title":"proof","type":"exam","rubric":"steps","source":"paper","result":"partial","assessed_date":"2026-12-13"}));
+    a.save("flashcards", json!({"front":"word","back":"meaning"}));
+    let id = a.list("review_items")[0]["id"].clone();
+    a.go("grade", json!({"id":id,"outcome":"again"}));
+    a.go("record_review", json!({"kind":"weekly","notes":"reflect"}));
+    let r: serde_json::Value = serde_json::from_str(
+        a.list("periodic_reviews")[0]["snapshot_json"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(r["recall"][0]["attempts"], 1);
+    assert_eq!(r["research"][0]["outcome"], "negative");
+    assert_eq!(r["assessments"][0]["result"], "partial");
+    assert_eq!(
+        a.go("report", json!({"from":"2026-12-16"}))["research"],
+        json!([])
+    );
+    a.go(
+        "save",
+        json!({"table":"projects","id":x,"data":{"status":"archived"}}),
+    );
+    assert_eq!(a.go("report", json!({}))["research"], r["research"]);
+}
+#[test]
+fn drift_simplex_properties() {
+    use axiom::engines::metrics::drift;
+    for p in (0..=10000).step_by(25) {
+        for q in (0..=10000).step_by(250) {
+            let d = drift(&[p, 10000 - p], &[q, 10000 - q]).unwrap();
+            assert!((0.0..=1.0).contains(&d));
+            assert!((d - (p - q).abs() as f64 / 10000.).abs() < 1e-12);
+            assert_eq!(Some(d), drift(&[10000 - p, p], &[(10000 - q) * 13, q * 13]));
+        }
+    }
+}

@@ -689,6 +689,49 @@ export function Analytics() {
             "Drift is half the sum of absolute share differences.",
           )}
         </p>
+        <h3>{tr("شواهد کل محیط در بازه", "Workspace evidence in range")}</h3>
+        <p>
+          {tr("برنامه‌های بازگشت پذیرفته‌شده", "Accepted recoveries")} ·{" "}
+          {r.recovery_count}
+        </p>
+        <details>
+          <summary>
+            {tr("یادآوری و دفعات دیرکرد", "Recall and late attempts")}
+          </summary>
+          {r.recall.length === 0
+            ? "—"
+            : r.recall.map((x: Row) => (
+                <p key={x.outcome}>
+                  {l(x.outcome)} · {x.attempts} · {x.late ?? "—"}
+                </p>
+              ))}
+        </details>
+        <details>
+          <summary>{tr("نتایج پژوهش", "Research observations")}</summary>
+          {r.research.length === 0
+            ? "—"
+            : r.research.map((x: Row) => (
+                <p key={x.id + x.outcome}>
+                  {x.title} · {l(x.outcome)} · {x.observations}
+                </p>
+              ))}
+        </details>
+        <details>
+          <summary>
+            {tr(
+              "ارزیابی‌های هم‌دامنه و معیار",
+              "Assessments by scope and rubric",
+            )}
+          </summary>
+          {r.assessments.length === 0
+            ? "—"
+            : r.assessments.map((x: Row, i: number) => (
+                <p key={i}>
+                  {x.assessed_date} · {x.scope || "—"} · {x.type} · {x.rubric} ·{" "}
+                  {l(x.result)} · {x.observations}
+                </p>
+              ))}
+        </details>
         <Export t="progress" data={[r]} />
         <p>
           {tr(

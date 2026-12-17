@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { useApp, Field, type Row } from "../app/context";
 import { Records } from "../components/Records";
-import { Planner, TaskList, shift } from "./Execution";
+import { Planner, TaskList } from "./Execution";
 import { Export } from "../components/Tools";
+import { periodStart } from "../contracts/period";
 import { printableReview } from "../contracts/review";
 import { download } from "../components/Files";
 import { invoke } from "@tauri-apps/api/core";
@@ -324,7 +325,7 @@ export function Reviews() {
   const { state, run, tr, l, go, fa } = useApp();
   const [d, set] = useState<Row>({
     kind: "weekly",
-    from: shift(state.today, -6),
+    from: periodStart(state.today, "weekly", state.settings),
     to: state.today,
   });
   const [preview, show] = useState<Row>();
@@ -348,19 +349,8 @@ export function Reviews() {
               value={d[k]}
               onChange={(v) => {
                 const cfg = { ...d, [k]: v };
-                if (k === "kind")
-                  cfg.from = shift(
-                    cfg.to,
-                    -(
-                      {
-                        daily: 0,
-                        weekly: 6,
-                        monthly: 29,
-                        quarterly: 89,
-                        annual: 364,
-                      } as Row
-                    )[v],
-                  );
+                if ((k === "kind" || k === "to") && cfg.to)
+                  cfg.from = periodStart(cfg.to, cfg.kind, state.settings);
                 set(cfg);
                 show(undefined);
               }}
