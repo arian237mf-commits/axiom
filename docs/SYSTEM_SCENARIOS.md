@@ -1,0 +1,23 @@
+# QA3 system scenarios
+
+Executed in `src-tauri/tests/system.rs` using the real application request dispatcher, synthetic clocks and isolated SQLite profiles. These cases exercise the service boundary. Native UI evidence is recorded separately. Reproduce with `cargo test --manifest-path src-tauri/Cargo.toml --locked --test system`. Match test names in [the regression log](evidence/qa3-rust.txt).
+
+Case and test | Persisted input | Required decision and observable evidence | Failure excluded by assertions
+---|---|---|---
+A · a_exam_after_gap | Planned days followed by 21 days away, approaching exam, missing lemma and 10 minutes available | Recovery state, exam present, unmet requirement and 10-minute outline selected | Direct completion of the blocked assignment fails
+B · b_deadline_review_research | Fixed hour due by 10, due card and 15-minute project experiment in a one-hour window | Only the submission fits. The review remains due, the project ID is preserved and the service suggests revisiting scope | No second activity packed into the same hour
+C · c_chapter_imbalance | Three sessions in chapter 1, no work on chapter 2 of a two-chapter course | Confirmed scope identifies chapter 2 as neglected. Session count is three and depth is null | No warning before scope confirmation and no inferred mastery from time
+D · d_ninety_day_triage | 90 days, two recurring series of 65 occurrences plus fixed, critical and obsolete tasks | 133 rows returned. Deadline remains visible as a conflict, essential restart first, archived project work classified. Confirming 130 skips leaves three rows and one recorded recovery | No preview writes, no 100-row cutoff and no changed payload accepted
+E · e_new_evidence_unlocks | Proof task gated on a lemma with a hard foundation requirement | Lemma evidence alone leaves recommendation empty. A qualifying foundation assessment unlocks the proof and is traceable by ID | No readiness from a single downstream result
+F · f_versioned_restoration | Published target of 10, change to 20, changed template reference, restoration and restart | Three saved versions. Task goal switches and switches back. Prior score remains 0.5 while current score is 0.8 | Direct publication, premature approval and unapproved application fail
+G · g_shared_evidence | Two child metrics use one assessment and a third has independent zero evidence | Parent shows 0.5, known coverage 1.0 and two sources | Duplicate attribution cannot inflate the result to two thirds
+H · h_uncertainty | Empty profile and no capacity input | No recommendation or numeric deviation. Missing indicators include assessment, capacity, activity and strategy | Reading the recommendation cannot create progress or advance revision
+I · i_closed_loop_restore | Publish, accept, focus with ten heartbeats, finish, assess, weekly review with follow-up, gap, recover, back up, add extra work and restore | Restart recovers the original version, session, assessment, review and recovery records, exactly two tasks and a passing integrity check | Post-backup work is absent and missing history fails the test
+J · j_temporary_exception | Active plan, temporary 10,000-basis-point allocation, 15-minute cap and new fixed 15-minute deadline | Selection fits the reduced budget. Adjusted distribution is present. Acceptance preserves the single version ID | No new strategic publication or change of mission
+
+## Additional failure paths
+
+- `horizons.rs` reproduces double booking across independent day and week requests, including redistribution outside the claimed dates. Releasing the original day makes work available again. It also covers stale continuation flags, deferred alerts and a satisfied intermediate node above a missing foundation.
+- `loop_regressions.rs` exercises a graph larger than a page, a cyclic bulk import, conflicting task undo, incompatible measurements, alert wake-up, restart data, all five review periods and an explicit follow-up.
+- `qualification3.rs` exercises 320 generated inputs, task status boundaries, all graph edge types, overrides, recovery edit authorization and optional work. `optimizer.rs` tests split dependencies and conditional reservations through real completion calls.
+- AT-01 through AT-40 retain their own classifications in REQUIREMENTS_TRACEABILITY.md. These ten scenarios supplement that ledger. They do not establish interactive Windows usability, offline runtime behavior or general mathematical optimality.

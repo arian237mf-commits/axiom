@@ -410,3 +410,117 @@ test("batch priority and undo through the task workspace", async ({ page }) => {
   ).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+async function requestService(page: Page, op: string, payload: object = {}) {
+  return page.evaluate(
+    async ({ op, payload }) => {
+      const send = (window as any).callRust;
+      const cmd = async (name: string, data: object, revision?: number) => {
+        const response = await send({
+          op: name,
+          payload: data,
+          request_id: crypto.randomUUID(),
+          expected_revision: revision,
+        });
+        if (response.Err) throw Error(JSON.stringify(response.Err));
+        return response.Ok;
+      };
+      return cmd(op, payload, (await cmd("health", {})).revision);
+    },
+    { op, payload },
+  );
+}
+
+test("Atlas follows a prerequisite across pages and preserves an unassessed root", async ({
+  page,
+}) => {
+  await boot(page, "knowledge");
+  const entries: object[] = Array.from({ length: 521 }, (_, i) => ({
+    key: "$n" + i,
+    table: "knowledge_nodes",
+    data: { title: "Unit " + String(i).padStart(3, "0"), sort_order: i },
+  }));
+  entries.push({
+    table: "knowledge_edges",
+    data: {
+      from_node_id: "$n0",
+      to_node_id: "$n520",
+      edge_type: "prerequisite",
+      required_level: 3,
+    },
+  });
+  await requestService(page, "bulk", { entries });
+  await page.reload();
+  const target = page.locator("article").filter({ hasText: "Unit 520" });
+  const q = page.locator("main input[type=search]").first();
+  await q.fill("Unit 520");
+  await page.getByRole("button", { name: "جست‌وجوی کل اطلس" }).click();
+  await target.getByRole("button", { name: "مسیر کامل و شواهد" }).click();
+  await target.getByRole("button", { name: /پیش‌نیاز بعدی.*Unit 000/ }).click();
+  await expect(
+    page.getByRole("button", { name: /Unit 000 · —/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("five review periods preview, save, reload and create exactly one follow-up", async ({
+  page,
+}) => {
+  await boot(page, "reviews");
+  for (const [i, kind] of [
+    "daily",
+    "weekly",
+    "monthly",
+    "quarterly",
+    "annual",
+  ].entries()) {
+    await page.locator("main section .form select").first().selectOption(kind);
+    await page
+      .getByLabel("گام بعد", { exact: true })
+      .first()
+      .fill("follow-" + kind);
+    await page
+      .getByRole("button", { name: "پیش‌نمایش", exact: true })
+      .first()
+      .click();
+    const box = page.getByLabel(/ایجاد کار پیگیری/);
+    await expect(box).toBeVisible();
+    if (kind === "weekly") await box.check();
+    else await box.uncheck();
+    await page.getByRole("button", { name: "ثبت نسخه", exact: true }).click();
+    await expect(page.getByRole("button", { name: /نسخه چاپی/ })).toHaveCount(
+      i + 1,
+    );
+  }
+  await page.reload();
+  await expect(page.getByRole("button", { name: /نسخه چاپی/ })).toHaveCount(5);
+  const tasks = await requestService(page, "list", { table: "tasks" });
+  expect(tasks.items.map((r: { title: string }) => r.title)).toEqual([
+    "follow-weekly",
+  ]);
+});
+
+test("recovery shows the entire overdue set without modifying the workspace", async ({
+  page,
+}) => {
+  await boot(page, "recovery");
+  await requestService(page, "bulk", {
+    entries: Array.from({ length: 126 }, (_, i) => ({
+      table: "tasks",
+      data: {
+        title: "late-" + i,
+        status: "todo",
+        due_date: "2022-01-01",
+        estimated_minutes: 15,
+      },
+    })),
+  });
+  const before = await requestService(page, "health");
+  await page.reload();
+  await expect(page.getByText("126 عقب‌افتاده", { exact: true })).toBeVisible();
+  const more = page.getByRole("button", { name: "+ 25", exact: true });
+  for (let i = 0; i < 5; i++) await more.click();
+  await expect(more).toBeDisabled();
+  await expect(page.getByText("126 – 126", { exact: true })).toBeVisible();
+  expect((await requestService(page, "health")).revision).toBe(before.revision);
+});
