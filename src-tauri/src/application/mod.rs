@@ -221,6 +221,16 @@ impl Service<'_> {
                     "SettingsChanged",
                 )
             }
+            "detach" => {
+                check(p["confirm"] == true, "CONFIRM")?;
+                self.get("attachments", &p["id"])?;
+                self.put(
+                    "attachments",
+                    &p["id"],
+                    json!({"deleted_at_ms":self.now}),
+                    "AttachmentDetached",
+                )
+            }
             "save" => self.save(p),
             "purge" => {
                 let t = s(&p["table"]);
@@ -358,6 +368,17 @@ impl Service<'_> {
                     for col in ["task_id", "node_id", "area_id", "resource_id"] {
                         check(self.active()?[col] != *id, "ACTIVE")?;
                     }
+                }
+                if op == "trash" && matches!(t, "projects" | "languages") {
+                    let linked=self.one("SELECT c.project_id,c.language_id FROM focus_contexts c JOIN focus_sessions f ON f.id=c.session_id WHERE f.state IN ('paused','running') LIMIT 1",&[])?;
+                    check(
+                        linked[if t == "projects" {
+                            "project_id"
+                        } else {
+                            "language_id"
+                        }] != *id,
+                        "ACTIVE",
+                    )?;
                 }
                 if op == "restore" {
                     for (k, f) in CATALOG[t]["fields"].as_object().unwrap() {

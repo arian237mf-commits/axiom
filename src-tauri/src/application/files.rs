@@ -5,6 +5,17 @@ pub(crate) fn checked_path(path: &Path) -> R<()> {
         path.is_absolute() && !path.to_string_lossy().starts_with("\\\\"),
         "PATH",
     )?;
+    #[cfg(windows)]
+    {
+        use std::path::{Component, Prefix};
+        check(
+            matches!(path.components().next(),Some(Component::Prefix(v)) if matches!(v.kind(),Prefix::Disk(_)))
+                && !path.components().any(
+                    |p| matches!(p,Component::Normal(name) if name.to_string_lossy().contains(':')),
+                ),
+            "PATH",
+        )?;
+    }
     for p in path.ancestors() {
         let m = p.symlink_metadata()?;
         check(!m.is_symlink(), "PATH")?;
@@ -25,6 +36,30 @@ pub(crate) fn fingerprint(path: &Path) -> R<(String, u64)> {
 impl App {
     /// Only callable with a path returned by the native file picker.
     pub fn attach(&mut self, id: &str, path: &Path, managed: bool, rev: i64) -> R<V> {
+        self.store_file(id, path, managed, rev, false)
+    }
+    pub fn relink(&mut self, id: &str, path: &Path, rev: i64) -> R<V> {
+        self.store_file(id, path, false, rev, true)
+    }
+    fn store_file(&mut self, id: &str, path: &Path, managed: bool, rev: i64, relink: bool) -> R<V> {
+        check(revision(&self.db)? == rev, "STALE")?;
+        let old = if relink {
+            let row=rows(&self.db,"SELECT id,resource_id,managed,mime FROM attachments WHERE id=? AND deleted_at_ms IS NULL",&[json!(id)])?.pop().ok_or(err("MISSING"))?;
+            check(row["managed"] == 0, "FILE")?;
+            row
+        } else {
+            V::Null
+        };
+        let resource = if relink { s(&old["resource_id"]) } else { id };
+        check(
+            !rows(
+                &self.db,
+                "SELECT id FROM resources WHERE id=? AND deleted_at_ms IS NULL",
+                &[json!(resource)],
+            )?
+            .is_empty(),
+            "MISSING",
+        )?;
         checked_path(path)?;
         let filename = path
             .file_name()
@@ -45,6 +80,8 @@ impl App {
             "wav" => "audio/wav",
             _ => return Err(err("FILE_TYPE")),
         };
+        check(!relink || old["mime"] == mime, "FILE_TYPE")?;
+        check(path.to_str().is_some(), "PATH")?;
         let dir = self.root.join("attachments");
         let (digest, len, relative) = if managed {
             let mut tmp = tempfile::NamedTempFile::new_in(&dir)?;
@@ -76,7 +113,7 @@ impl App {
             today: now.date_naive(),
             tz: chrono_tz::UTC,
         };
-        let saved=a.put("attachments",&V::Null,json!({"resource_id":id,"original_name":filename,"managed":managed as i64,"mime":mime,"size_bytes":len,"relative_path":relative,"sha256":digest,"external_path":if managed{None}else{path.to_str()}}),"AttachmentAdded")?;
+        let saved=a.put("attachments",&old["id"],json!({"resource_id":resource,"original_name":filename,"managed":managed as i64,"mime":mime,"size_bytes":len,"relative_path":relative,"sha256":digest,"external_path":if managed{None}else{path.to_str()}}),if relink{"AttachmentRelinked"}else{"AttachmentAdded"})?;
         tx.commit()?;
         Ok(saved)
     }
@@ -106,6 +143,7 @@ impl App {
                 "PATH",
             )?;
             let file = self.root.join("attachments").join(name);
+            checked_path(&file)?;
             check(fingerprint(&file)?.0 == row["sha256"], "HASH")?;
             file
         } else {

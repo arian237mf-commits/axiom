@@ -225,7 +225,7 @@ impl App {
  "state"=>a.state(p,self.demo)?,
  "list"=>a.page(p)?,"search"=>a.search(p)?,"record"=>{let t=s(&p["table"]);check(CATALOG[t]["internal"]==false,"TABLE")?;a.get(t,&p["id"])?},"dashboard"=>a.dashboard(p)?,
  "health"=>health(&tx)?,
- "history"=>{let t=s(&p["table"]);check(matches!(t,"projects"|"ideas"|"experiments"),"TABLE")?;a.get(t,&p["id"])?;json!(a.query("SELECT action,at_ms,revision_after,diff_json FROM audit_log WHERE entity_type=? AND entity_id=? ORDER BY revision_after DESC,at_ms DESC,id",&[p["table"].clone(),p["id"].clone()])?)},
+ "history"=>{let t=s(&p["table"]);check(matches!(t,"projects"|"ideas"|"experiments"),"TABLE")?;a.get(t,&p["id"])?;json!(a.query("SELECT a.action,a.at_ms,a.revision_after,coalesce(e.payload_json,a.diff_json) diff_json FROM audit_log a LEFT JOIN sync_events e ON e.event_id=a.id WHERE a.entity_type=? AND a.entity_id=? ORDER BY a.revision_after DESC,a.at_ms DESC,a.id",&[p["table"].clone(),p["id"].clone()])?)},
  "audit"=>json!(a.query("SELECT entity_type,action,at_ms,revision_after FROM audit_log ORDER BY at_ms DESC,id LIMIT 100",&[])?),
  "trash_list"=>{let mut data=vec![];for(t,fields)in CATALOG.as_object().unwrap(){if fields["internal"]==false{let label=if !fields["fields"]["title"].is_null(){"title"}else{"id"};data.extend(a.query(&format!("SELECT '{t}' AS entity,id,{label} title FROM {t} WHERE deleted_at_ms IS NOT NULL LIMIT 100"),&[])?);}}json!(data)},
  "path_for"=>a.path_for(&p["id"])?,"report"=>a.report(p)?,

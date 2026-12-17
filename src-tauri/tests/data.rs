@@ -140,3 +140,29 @@ fn envelope_and_trash() {
     let dup = json!([events[0], events[0]]);
     assert!(FileCodec.read(dup.to_string().as_bytes()).is_err());
 }
+
+#[test]
+fn relocated_external_files_and_detach() {
+    let mut a = Case::default();
+    let resource = a.save("resources", json!({"title":"paper","kind":"file"}));
+    let old = a.root.path().join("old.txt");
+    let new = a.root.path().join("new.txt");
+    fs::write(&old, "study").unwrap();
+    let id = a
+        .app
+        .attach(resource.as_str().unwrap(), &old, false, a.rev())
+        .unwrap();
+    let key = id.as_str().unwrap();
+    fs::rename(old, &new).unwrap();
+    assert!(a.app.resource_target(key, true).is_err());
+    assert!(a.app.relink(key, &new, 0).is_err());
+    assert_eq!(a.app.relink(key, &new, a.rev()).unwrap(), id);
+    assert_eq!(
+        a.app.resource_target(key, true).unwrap(),
+        new.to_str().unwrap()
+    );
+    assert!(a.tryit("detach", json!({"id":id})).is_err());
+    a.go("detach", json!({"id":id,"confirm":true}));
+    assert!(a.app.resource_target(key, true).is_err());
+    assert_eq!(fs::read_to_string(new).unwrap(), "study");
+}

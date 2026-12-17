@@ -185,7 +185,7 @@ async fn resource(window: WebviewWindow, id: String, action: String, revision: i
     main_only(&window)?;
     let store = window.state::<Store>().inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        if action == "copy" || action == "link" {
+        if matches!(action.as_str(), "copy" | "link" | "relink") {
             let chosen = window
                 .dialog()
                 .file()
@@ -198,11 +198,13 @@ async fn resource(window: WebviewWindow, id: String, action: String, revision: i
                 return Ok(Value::Null);
             };
             let path = file.into_path().map_err(|_| err())?;
-            return store
-                .lock()
-                .map_err(|_| err())?
-                .attach(&id, &path, action == "copy", revision)
-                .map_err(|e| json!(e));
+            let mut app = store.lock().map_err(|_| err())?;
+            return if action == "relink" {
+                app.relink(&id, &path, revision)
+            } else {
+                app.attach(&id, &path, action == "copy", revision)
+            }
+            .map_err(|e| json!(e));
         }
         let dest = store
             .lock()

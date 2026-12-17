@@ -406,7 +406,7 @@ export function Languages() {
   );
 }
 export function Resources() {
-  const { state, update, tr, notify, rows } = useApp();
+  const { state, update, tr, notify, rows,run } = useApp();
   async function file(id: string, action: string) {
     if (
       !(await confirm(
@@ -452,9 +452,10 @@ export function Resources() {
                   {state.files
                     ?.filter((x: Row) => x.resource_id === r.id)
                     .map((x: Row) => (
-                      <button key={x.id} onClick={() => file(x.id, "file")}>
-                        {x.original_name} · {x.size_bytes} B
-                      </button>
+                      <div className="line" key={x.id}>
+                      <button onClick={() => file(x.id, "file")}>{x.original_name} · {x.size_bytes} B</button>
+                      {x.managed===0 && <button onClick={()=>file(x.id,"relink")}>{tr("تغییر مسیر فایل پیوندی","Relink external file")}</button>}
+                      <button onClick={async()=>{if(await confirm(tr("پیوست از فهرست خارج شود؟ اصل فایل و نسخه‌های پشتیبان باقی می‌مانند.","Detach from the list? Original files and backup copies are retained.")))await run("detach",{id:x.id,confirm:true})}}>{tr("جداسازی","Detach")}</button></div>
                     ))}
                 </>
               )}
