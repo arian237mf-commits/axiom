@@ -14,7 +14,14 @@ import { useState, useEffect, useMemo } from "react";
 import { useApp, type Row } from "../app/context";
 export default function Atlas() {
   const { state, tr, l, edit, run, notify } = useApp(),
-    { nodes: all, edges: links, total } = state.atlas;
+    [expanded, expand] = useState<Row>(),
+    [dueOnly, due] = useState(false),
+    {
+      nodes: all,
+      edges: links,
+      total,
+      offset,
+    } = expanded?.revision === state.revision ? expanded : state.atlas;
   const [detail, inspect] = useState<Row>();
   const [query, filter] = useState(""),
     [collapsed, hide] = useState<string[]>([]),
@@ -35,11 +42,12 @@ export default function Atlas() {
     return all.filter(
       (n: Row) =>
         (!hidden.has(n.id) || collapsed.includes(n.id)) &&
+        (!dueOnly || (n.due && n.due <= state.today)) &&
         (!area || n.area_id === area) &&
         (!level || String(n.level ?? "?") === level) &&
         n.title.toLowerCase().includes(query.toLowerCase()),
     );
-  }, [all, links, query, collapsed, area, level]);
+  }, [all, links, query, collapsed, area, level, dueOnly, state.today]);
   const edges = useMemo(() => {
     const ids = new Set(data.map((x) => x.id));
     return links
@@ -101,6 +109,14 @@ export default function Atlas() {
       elk.terminateWorker();
     };
   }, [data, edges, force]);
+  const loadPage = async (n: number, q: string) => {
+    const page = await run("atlas_page", { offset: n, q }, true);
+    if (page) {
+      expand({ ...page, q, revision: state.revision });
+      hide([]);
+      filter(q);
+    }
+  };
   return (
     <section>
       <div className="line">
@@ -132,6 +148,29 @@ export default function Atlas() {
             <option key={v}>{v}</option>
           ))}
         </select>
+        <button onClick={() => loadPage(0, query)}>
+          {tr("جست‌وجوی کل اطلس", "Search full atlas")}
+        </button>
+        <button
+          disabled={!offset}
+          onClick={() => loadPage(Math.max(0, offset - 500), expanded?.q ?? "")}
+        >
+          − 500
+        </button>
+        <button
+          disabled={offset + 500 >= total}
+          onClick={() => loadPage(offset + 500, expanded?.q ?? "")}
+        >
+          + 500
+        </button>
+        <label>
+          <input
+            type="checkbox"
+            checked={dueOnly}
+            onChange={(e) => due(e.target.checked)}
+          />
+          {tr("مرور موعددار", "Due for review")}
+        </label>
         <button onClick={() => layout(force + 1)}>
           {tr("چیدمان خودکار", "Auto layout")}
         </button>
@@ -221,6 +260,11 @@ export default function Atlas() {
                   {tr("تمام پیش‌نیازها", "All prerequisites")} ·{" "}
                   {detail?.path.length}
                 </h3>
+                {detail?.next.map((p: Row) => (
+                  <button key={p.id} onClick={() => loadPage(0, p.title)}>
+                    {tr("پیش‌نیاز بعدی", "Next prerequisite")} · {p.title}
+                  </button>
+                ))}
                 {detail?.path.map((p: Row) => (
                   <p key={p.id}>
                     {p.title} · {p.level ?? "—"} / {p.required}{" "}

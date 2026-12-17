@@ -88,11 +88,18 @@ impl Service<'_> {
         let outcomes=self.query("SELECT p.id,p.title,r.outcome,count(*) observations FROM experiment_results r JOIN experiments e ON e.id=r.experiment_id JOIN projects p ON p.id=e.project_id WHERE r.deleted_at_ms IS NULL AND e.deleted_at_ms IS NULL AND p.deleted_at_ms IS NULL AND r.observed_date BETWEEN ? AND ? GROUP BY p.id,r.outcome ORDER BY p.title,p.id,r.outcome",&range)?;
         let recall=self.query("SELECT outcome,count(*) attempts,sum(due_before<local_date) late FROM review_logs WHERE local_date BETWEEN ? AND ? GROUP BY outcome ORDER BY outcome",&range)?;
         let assessment=self.query("SELECT a.type,a.rubric,a.node_id,a.language_skill_id,a.area_id,coalesce(n.title,l.title,b.title) scope,a.assessed_date,a.result,count(*) observations FROM assessments a LEFT JOIN knowledge_nodes n ON n.id=a.node_id LEFT JOIN language_skills l ON l.id=a.language_skill_id LEFT JOIN life_areas b ON b.id=a.area_id WHERE a.deleted_at_ms IS NULL AND a.assessed_date BETWEEN ? AND ? GROUP BY a.type,a.rubric,a.node_id,a.language_skill_id,a.area_id,a.assessed_date,a.result ORDER BY a.assessed_date,a.type,a.rubric,a.node_id,a.language_skill_id,a.area_id,a.result",&range)?;
+        let trends=self.query("WITH observations AS (SELECT a.id,a.type,a.rubric,a.conditions,a.node_id,a.area_id,a.language_skill_id,l.language_id,coalesce(n.title,l.title,b.title) scope,a.assessed_date,a.raw_score,a.max_score,a.raw_score*1.0/a.max_score fraction,a.created_at_ms
+        FROM assessments a LEFT JOIN knowledge_nodes n ON n.id=a.node_id LEFT JOIN language_skills l ON l.id=a.language_skill_id LEFT JOIN life_areas b ON b.id=a.area_id
+        WHERE a.deleted_at_ms IS NULL AND a.assessed_date BETWEEN ? AND ? AND a.max_score>0 AND a.raw_score IS NOT NULL AND trim(coalesce(a.rubric,''))!='' AND coalesce(a.node_id,a.area_id,a.language_skill_id) IS NOT NULL)
+        SELECT *,lag(id) OVER comparable previous_id,lag(fraction) OVER comparable previous FROM observations WINDOW comparable AS (PARTITION BY type,rubric,conditions,node_id,area_id,language_skill_id,max_score ORDER BY assessed_date,created_at_ms,id) ORDER BY assessed_date,created_at_ms,id",&range)?;
+        let results=self.query("WITH measurements AS (SELECT p.id project_id,p.title,e.id experiment_id,e.title experiment,e.dataset_ref,e.model_version,e.parameters_json,e.baseline_ref,e.seed,r.id,r.metric_name,r.unit,r.value,r.observed_date,r.outcome,r.evidence_ref,r.resource_id,r.created_at_ms
+        FROM experiment_results r JOIN experiments e ON e.id=r.experiment_id JOIN projects p ON p.id=e.project_id WHERE e.deleted_at_ms IS NULL AND p.deleted_at_ms IS NULL AND r.deleted_at_ms IS NULL AND r.observed_date BETWEEN ? AND ? AND r.value IS NOT NULL AND trim(coalesce(r.unit,''))!='' AND trim(coalesce(e.dataset_ref,''))!='')
+        SELECT *,lag(id) OVER comparable previous_id,lag(value) OVER comparable previous FROM measurements WINDOW comparable AS (PARTITION BY project_id,metric_name,unit,dataset_ref ORDER BY observed_date,created_at_ms,id) ORDER BY observed_date,created_at_ms,id",&range)?;
         let restarts=self.one("SELECT count(*) runs FROM recovery_runs WHERE json_extract(proposal_json,'$.input.date') BETWEEN ? AND ?",&range)?;
         let exceptions=self.query("SELECT start_date,end_date,status,capacity_override FROM interruptions WHERE deleted_at_ms IS NULL AND start_date<=?2 AND coalesce(end_date,?2)>=?1",&range)?;
         let deadlines=self.query("SELECT title,due_date FROM tasks WHERE due_date BETWEEN ? AND ? AND status NOT IN ('done','cancelled') AND deleted_at_ms IS NULL ORDER BY due_date LIMIT 50",&range)?;
         Ok(
-            json!({"research":outcomes,"recall":recall,"assessments":assessment,"recovery_count":restarts["runs"],"filtered":filtered,"comparison":comparison,"from":start,"to":end,"generated_at_ms":self.now,"version":self.series()?["active_version_id"],"series":series,"distribution":distribution,"outputs":daily.iter().map(|x|n(&x["outputs"])).sum::<i64>(),"consistency":{"met":met,"planned":count,"unknown":count-met},"completion":completion,"review_count":reviews["count"],"missed":missed,"restart":restart,"recover":!paused && n(&restart["missed"])>=self.settings["recovery_days"].as_i64().unwrap_or(3).max(1),"exceptions":exceptions,"deadlines":deadlines}),
+            json!({"trends":trends,"measurements":results,"research":outcomes,"recall":recall,"assessments":assessment,"recovery_count":restarts["runs"],"filtered":filtered,"comparison":comparison,"from":start,"to":end,"generated_at_ms":self.now,"version":self.series()?["active_version_id"],"series":series,"distribution":distribution,"outputs":daily.iter().map(|x|n(&x["outputs"])).sum::<i64>(),"consistency":{"met":met,"planned":count,"unknown":count-met},"completion":completion,"review_count":reviews["count"],"missed":missed,"restart":restart,"recover":!paused && n(&restart["missed"])>=self.settings["recovery_days"].as_i64().unwrap_or(3).max(1),"exceptions":exceptions,"deadlines":deadlines}),
         )
     }
     // Compare consecutive, completed local weeks. Only an explicit review can change the plan.
@@ -129,12 +136,14 @@ impl Service<'_> {
             if measured && pct + 1e-9 >= threshold as f64 {
                 high += 1;
             }
-            windows.push(json!({"from":from,"to":to,"days":days,"seconds":data["seconds"],"drift":data["drift"],"status":data["status"],"exception":exception,"info":measured && pct+1e-9>=info as f64}));
+            windows.push(json!({"from":from,"to":to,"days":days,"seconds":data["seconds"],"drift":data["drift"],"adjusted":data["adjusted"]["drift"],"status":data["status"],"exception":exception,"info":measured && pct+1e-9>=info as f64}));
         }
         Ok(json!({"windows":windows,"recommend":high==2,"threshold":threshold}))
     }
     pub(crate) fn review_report(&self, p: &V) -> R<V> {
-        let r = self.report(p)?;
+        let mut r = self.report(p)?;
+        r["goal_progress"] = json!(self.progress_tree(date(&r["to"])?)?);
+        r["unresolved"]=json!(self.query("SELECT DISTINCT t.id,t.title,t.due_date,t.goal_id FROM daily_plans d JOIN daily_plan_items i ON i.daily_plan_id=d.id JOIN tasks t ON t.id=i.task_id WHERE d.local_date BETWEEN ? AND ? AND d.revision_no=(SELECT max(revision_no) FROM daily_plans x WHERE x.local_date=d.local_date) AND t.status NOT IN ('done','cancelled') AND t.deleted_at_ms IS NULL ORDER BY t.due_date,t.id",&[r["from"].clone(),r["to"].clone()])?);
         check(
             matches!(
                 s(&p["kind"]),
@@ -142,7 +151,12 @@ impl Service<'_> {
             ),
             "PERIOD",
         )?;
-        self.put("periodic_reviews",&V::Null,json!({"kind":p["kind"],"range_start":r["from"],"range_end":r["to"],"plan_version_id":r["version"],"snapshot_json":r.to_string(),"notes":p["notes"],"decisions":p["decisions"],"next_date":p["next_date"],"next_action":p["next_action"],"status":if p["skip"]==true{"skipped"}else{"confirmed"},"reviewed_at_ms":self.now}),"ReviewRecorded")
+        let review=self.put("periodic_reviews",&V::Null,json!({"kind":p["kind"],"range_start":r["from"],"range_end":r["to"],"plan_version_id":r["version"],"snapshot_json":r.to_string(),"notes":p["notes"],"decisions":p["decisions"],"next_date":p["next_date"],"next_action":p["next_action"],"status":if p["skip"]==true{"skipped"}else{"confirmed"},"reviewed_at_ms":self.now}),"ReviewRecorded")?;
+        if p["create_followup"] == true && p["skip"] != true {
+            check(!s(&p["next_action"]).trim().is_empty(), "REQUIRED")?;
+            self.save(&json!({"table":"tasks","data":{"title":p["next_action"],"due_date":p["next_date"],"status":"todo","description":format!("review:{}",s(&review))}}))?;
+        }
+        Ok(review)
     }
     pub(crate) fn recovery_changes(&self, p: &V) -> R<Vec<V>> {
         let mut before = vec![];
@@ -154,7 +168,23 @@ impl Service<'_> {
                 "TASK",
             )?;
             check(t["fixed"] != 1 || change["action"] == "keep", "FIXED")?;
+            check(
+                t["priority"] != "critical" || !matches!(s(&change["action"]), "cancel" | "skip"),
+                "FIXED",
+            )?;
             match s(&change["action"]) {
+                "skip" => {
+                    check(
+                        t["occurrence_key"].is_string() && date(&t["due_date"])? < self.today,
+                        "OCCURRENCE",
+                    )?;
+                    self.put(
+                        "tasks",
+                        &t["id"],
+                        json!({"status":"cancelled","reason":"expired"}),
+                        "ExpiredOccurrenceSkipped",
+                    )?;
+                }
                 "keep" => {}
                 "split" => {
                     let child = self.task_action("split", change)?;
@@ -182,9 +212,24 @@ impl Service<'_> {
         }
         Ok(before)
     }
+    pub(crate) fn recovery_proposal(&self, p: &V) -> R<V> {
+        let mut proposal = json!(self.proposal(&p["input"])?);
+        proposal["fingerprint"] = json!(hash(serde_json::to_vec(&(
+            &proposal["fingerprint"],
+            &p["changes"]
+        ))?));
+        Ok(proposal)
+    }
     pub(crate) fn recover(&self, p: &V) -> R<V> {
         let before = self.recovery_changes(p)?;
-        let day = self.accept(p)?;
+        let proposal = self.recovery_proposal(p)?;
+        check(
+            proposal["fingerprint"] == p["proposal"]["fingerprint"],
+            "STALE",
+        )?;
+        let mut verified = p.clone();
+        verified["proposal"] = json!(self.proposal(&p["input"])?);
+        let day = self.accept(&verified)?;
         self.put("recovery_runs",&V::Null,json!({"input_snapshot_json":json!(before).to_string(),"proposal_json":p.to_string(),"accepted_at_ms":self.now,"outcome_json":json!({"day":day}).to_string()}),"RecoveryAccepted")
     }
 }

@@ -97,7 +97,7 @@ impl Service<'_> {
  FROM life_areas a WHERE a.deleted_at_ms IS NULL AND a.active IS NOT 0 ORDER BY a.sort_order,a.title LIMIT 20",&[])?;
         let next=self.one("SELECT g.id,g.title,g.why,m.title milestone,m.due_date FROM goals g LEFT JOIN milestones m ON m.goal_id=g.id AND m.deleted_at_ms IS NULL WHERE g.deleted_at_ms IS NULL ORDER BY m.due_date IS NULL,m.due_date,g.sort_order LIMIT 1",&[])?;
         Ok(
-            json!({"mission":doc["plan"],"draft":!series.is_null()&&active.is_null(),"phase":phase,"next":next,"plan":plan,"tasks":tasks,"deadlines":deadlines,"events":upcoming,"due":due,"report":report,"areas":domains}),
+            json!({"navigation":self.navigation(&V::Null,&report)?,"mission":doc["plan"],"draft":!series.is_null()&&active.is_null(),"phase":phase,"next":next,"plan":plan,"tasks":tasks,"deadlines":deadlines,"events":upcoming,"due":due,"report":report,"areas":domains}),
         )
     }
 }

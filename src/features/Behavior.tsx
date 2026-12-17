@@ -363,6 +363,22 @@ export function Reviews() {
         {preview && (
           <>
             <Summary report={preview} />
+            {d.next_action && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!d.create_followup}
+                  onChange={(e) =>
+                    set({ ...d, create_followup: e.target.checked })
+                  }
+                />
+                {tr(
+                  "ایجاد کار پیگیری هم‌زمان با ثبت",
+                  "Create a follow-up task when saving",
+                )}{" "}
+                · {d.next_action}
+              </label>
+            )}
             <div className="line">
               <button
                 className="primary"
@@ -388,6 +404,11 @@ export function Reviews() {
         custom={(r) => (
           <>
             <Summary report={JSON.parse(r.snapshot_json)} />
+            {JSON.parse(r.snapshot_json).unresolved?.map((x: Row) => (
+              <p key={x.id}>
+                {tr("تعهد باز", "Open commitment")} · {x.title} · {x.due_date}
+              </p>
+            ))}
             <button
               onClick={() => download("review.html", printableReview(r, fa))}
             >
@@ -442,6 +463,15 @@ export function Recovery() {
       </section>
       <Records t="interruptions" />
       <Planner recover />
+      <section>
+        <h2>{tr("تاریخچه بازگشت", "Recovery history")}</h2>
+        {state.recoveries?.map((r: Row) => (
+          <p key={r.id}>
+            {r.day} · {r.changes} {tr("تغییر", "changes")} · {r.completed ?? 0}/
+            {r.committed} {tr("کار تکمیل شده", "tasks complete")}
+          </p>
+        ))}
+      </section>
       <TaskList />
       <Export t="recovery" data={rows("recovery_runs")} />
     </>

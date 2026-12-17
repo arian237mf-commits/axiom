@@ -5,6 +5,7 @@ pub(crate) mod dashboard;
 mod execution;
 mod focus;
 mod learning;
+mod navigation;
 mod notifications;
 pub(crate) mod plans;
 mod reports;
@@ -77,11 +78,12 @@ impl Service<'_> {
         if matches!(s(&p["route"]), "knowledge" | "study" | "languages") {
             result["queue"] = json!(self.queue()?);
             result["review_due"] = json!(self.due_count()?);
-            result["atlas"] = self.atlas()?;
+            result["atlas"] = self.atlas(&V::Null)?;
         }
 
         if p["route"] == "recovery" {
-            result["overdue"]=json!(self.query("SELECT id,title,fixed,status,due_date,estimated_minutes FROM tasks WHERE deleted_at_ms IS NULL AND due_date<?1 AND status NOT IN ('cancelled','done') AND coalesce(snoozed_until,'')<=?1 ORDER BY fixed DESC,priority='critical' DESC,due_date,id LIMIT 100",&[json!(self.today)])?);
+            result["overdue"] = json!(self.backlog()?);
+            result["recoveries"]=json!(self.query("SELECT r.id,r.accepted_at_ms,json_extract(r.proposal_json,'$.input.date') day,json_array_length(r.input_snapshot_json) changes,count(i.id) committed,sum(t.status='done') completed FROM recovery_runs r LEFT JOIN daily_plan_items i ON i.daily_plan_id=json_extract(r.outcome_json,'$.day') AND i.task_id IS NOT NULL LEFT JOIN tasks t ON t.id=i.task_id GROUP BY r.id ORDER BY r.accepted_at_ms DESC,r.rowid DESC",&[])?);
         }
         if p["route"] == "languages" {
             result["tracks"]=json!(self.query("SELECT l.id,l.title,l.active,
@@ -130,6 +132,13 @@ impl Service<'_> {
         }
         if t == "metric_observations" {
             let m = self.get("goal_metrics", &d["metric_id"])?;
+            if let Some(source) = s(&d["source"]).strip_prefix("assessment:") {
+                let assessment = self.get("assessments", &json!(source))?;
+                check(
+                    date(&assessment["assessed_date"])? <= date(&d["observed_date"])?,
+                    "EVIDENCE",
+                )?;
+            }
             check(
                 m["type"] != "checkpoint" || d["value"] == 0 || d["value"] == 1,
                 "METRIC",
@@ -297,7 +306,40 @@ impl Service<'_> {
             "grade" => self.grade(p),
             "bulk" => {
                 let entries = list(&p["entries"]);
-                check(!entries.is_empty() && entries.len() <= 10000, "LIMIT")?;
+                check(!entries.is_empty() && entries.len() <= 30000, "LIMIT")?;
+                // Graph-only imports are disjoint from existing nodes. Check the
+                // whole DAG once before applying individual validated writes.
+                let graph = entries
+                    .iter()
+                    .all(|e| matches!(s(&e["table"]), "knowledge_nodes" | "knowledge_edges"));
+                if graph {
+                    let mut keys = HashSet::new();
+                    let mut pairs = [vec![], vec![]];
+                    for e in entries {
+                        if e["table"] == "knowledge_nodes" {
+                            if e["key"].is_string() {
+                                check(
+                                    s(&e["key"]).starts_with('$') && keys.insert(s(&e["key"])),
+                                    "REFERENCE",
+                                )?;
+                            }
+                        } else {
+                            let d = &e["data"];
+                            let a = s(&d["from_node_id"]);
+                            let b = s(&d["to_node_id"]);
+                            check(a != b, "SELF_EDGE")?;
+                            check(keys.contains(a) && keys.contains(b), "REFERENCE")?;
+                            for (i, k) in ["part_of", "prerequisite"].iter().enumerate() {
+                                if d["edge_type"] == *k {
+                                    pairs[i].push((a.to_string(), b.to_string()));
+                                }
+                            }
+                        }
+                    }
+                    for edges in pairs {
+                        engines::graph::dag(&edges)?;
+                    }
+                }
                 let mut ids = json!({});
                 let mut count = 0;
                 for item in entries {
@@ -334,7 +376,18 @@ impl Service<'_> {
                             check(!v.is_null(), "REFERENCE")?;
                         }
                     }
-                    let id = self.save(&json!({"table":t,"data":data,"override":p["override"]}))?;
+                    let id = if graph && t == "knowledge_edges" {
+                        check(
+                            data.as_object()
+                                .unwrap()
+                                .keys()
+                                .all(|f| !CATALOG[t]["fields"][f].is_null()),
+                            "FIELD",
+                        )?;
+                        self.put(t, &V::Null, data, "KnowledgeChanged")?
+                    } else {
+                        self.save(&json!({"table":t,"data":data,"override":p["override"]}))?
+                    };
                     if item["key"].is_string() {
                         ids[s(&item["key"])] = id;
                     }

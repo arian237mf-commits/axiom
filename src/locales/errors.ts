@@ -94,6 +94,10 @@ const errors: Record<string, [string, string]> = {
     "برنامه تغییر کرده است. اختلاف را دوباره بررسی کنید.",
     "The active version has changed. Review the difference again.",
   ],
+  BLOCKED: [
+    "پیش‌نیازها را تکمیل کنید.",
+    "Complete the required prerequisites first.",
+  ],
   HASH: ["صحت فایل تأیید نشد.", "The file hash does not match."],
   REASON: ["دلیل را وارد کنید.", "Provide a reason."],
   SCHEMA: ["ساختار فایل را بررسی کنید.", "Check the file schema."],

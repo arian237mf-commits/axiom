@@ -1,23 +1,37 @@
 use super::*;
-use std::collections::VecDeque;
-#[derive(Default, Clone, Copy)]
+use std::collections::{BTreeMap, VecDeque};
+// Each assessed leaf carries its normalized contribution through the tree.
+// Only an explicit assessment reference can coalesce independent observations.
+#[derive(Default)]
 struct Rollup {
     possible: f64,
     evaluated: f64,
-    earned: f64,
+    contributions: BTreeMap<String, (f64, f64, usize)>,
 }
 impl Rollup {
-    fn add(&mut self, weight: f64, value: Option<f64>, coverage: f64) {
+    fn merge(&mut self, weight: f64, child: &Self) {
         self.possible += weight;
-        if let Some(value) = value {
-            self.evaluated += weight * coverage;
-            self.earned += weight * coverage * value.clamp(0., 1.);
+        self.evaluated += weight * child.coverage();
+        if child.possible == 0. {
+            return;
+        }
+        for (key, (w, earned, count)) in &child.contributions {
+            let dest = self.contributions.entry(key.clone()).or_default();
+            dest.0 += weight * w / child.possible;
+            dest.1 += weight * earned / child.possible;
+            dest.2 += count;
         }
     }
-    fn value(self) -> Option<f64> {
-        (self.evaluated > 0.).then(|| self.earned / self.evaluated)
+    fn value(&self) -> Option<f64> {
+        let mut weight = 0.;
+        let mut earned = 0.;
+        for (w, e, k) in self.contributions.values() {
+            weight += w / (*k as f64);
+            earned += e / (*k as f64);
+        }
+        (weight > 0.).then(|| earned / weight)
     }
-    fn coverage(self) -> f64 {
+    fn coverage(&self) -> f64 {
         if self.possible > 0. {
             self.evaluated / self.possible
         } else {
@@ -27,12 +41,60 @@ impl Rollup {
 }
 impl Service<'_> {
     pub(crate) fn progress_tree(&self, as_of: Date) -> R<Vec<V>> {
-        let goals=self.query("SELECT id,title,stable_id,parent_goal_id,weight,due_date,why FROM goals WHERE deleted_at_ms IS NULL ORDER BY sort_order,id",&[])?;
+        let id = &self.series()?["active_version_id"];
+        if id.is_null() {
+            return Ok(vec![]);
+        }
+        self.version_scores(id, as_of)
+    }
+    pub(crate) fn version_scores(&self, id: &V, as_of: Date) -> R<Vec<V>> {
+        let version = self.get("plan_versions", id)?;
+        let doc = parse(&version["snapshot_json"])?;
+        let keys = self.query("SELECT key,row_id FROM plan_keys", &[])?;
+        let lookup: HashMap<_, _> = keys.iter().map(|v| (s(&v["key"]), &v["row_id"])).collect();
+        let key = |v: &V| lookup.get(s(v)).map(|v| (*v).clone()).unwrap_or(V::Null);
+        let mut goals = list(&doc["goals"]).to_vec();
+        let mut stages = list(&doc["milestones"]).to_vec();
+        let mut metrics = vec![];
+        for section in [&mut goals, &mut stages] {
+            for g in section {
+                g["id"] = key(&g["key"]);
+                g["stable_id"] = g["key"].clone();
+                g["parent_goal_id"] = key(&g["parent_key"]);
+                g["goal_id"] = key(&g["goal_key"]);
+                for m in list(&g["metrics"]) {
+                    metrics.push((g["id"].clone(), key(&m["key"]), m.clone()));
+                }
+                g.as_object_mut().unwrap().remove("metrics");
+            }
+        }
+        // Replay partial updates in device sequence order to disambiguate same-ms
+        // publications. Later corrections cannot change a superseded version.
+        let boundary=self.one("SELECT min(e.device_seq) seq FROM sync_events e JOIN plan_versions v ON v.id=e.entity_id WHERE e.entity_type='plan_versions' AND v.version_no>?",&[version["version_no"].clone()])?;
+        let mut history: BTreeMap<String, V> = BTreeMap::new();
+        for r in self.query("SELECT entity_id,payload_json,device_seq FROM sync_events WHERE entity_type='metric_observations' AND device_seq<coalesce(?,9223372036854775807) ORDER BY device_seq",&[boundary["seq"].clone()])?{
+ let v=history.entry(s(&r["entity_id"]).to_owned()).or_insert(json!({}));
+ for (k,val) in parse(&r["payload_json"])?.as_object().ok_or(err("FIELDS"))?{v[k]=val.clone();}
+ v["id"]=r["entity_id"].clone();v["seq"]=r["device_seq"].clone();
+ }
+        let mut latest: HashMap<&str, &V> = HashMap::new();
+        for v in history.values() {
+            if !v["deleted_at_ms"].is_null() || date(&v["observed_date"])? > as_of {
+                continue;
+            }
+            let slot = latest.entry(s(&v["metric_id"])).or_insert(v);
+            if (s(&v["observed_date"]), n(&v["seq"])) > (s(&slot["observed_date"]), n(&slot["seq"]))
+            {
+                *slot = v;
+            }
+        }
         let mut totals: HashMap<String, Rollup> = HashMap::new();
-        let metrics=self.query("SELECT m.*,(SELECT value FROM metric_observations o WHERE o.metric_id=m.id AND o.deleted_at_ms IS NULL AND o.observed_date<=? ORDER BY o.observed_date DESC,o.created_at_ms DESC,o.rowid DESC LIMIT 1) current FROM goal_metrics m WHERE m.deleted_at_ms IS NULL ORDER BY m.id",&[json!(as_of)])?;
-        for m in metrics {
-            let owner = m["goal_id"].as_str().unwrap_or(s(&m["milestone_id"]));
-            let value = m["current"].as_f64().and_then(|v| {
+        for (owner, id, m) in metrics {
+            let obs = latest.get(s(&id)).copied().unwrap_or(&V::Null);
+            let weight = n(&m["weight"]).max(1) as f64;
+            let rollup = totals.entry(s(&owner).to_owned()).or_default();
+            rollup.possible += weight;
+            let value = obs["value"].as_f64().and_then(|v| {
                 if m["type"] == "checkpoint" {
                     return Some(v);
                 }
@@ -40,20 +102,33 @@ impl Service<'_> {
                 let span = m["target"].as_f64()? - base;
                 (span != 0.).then(|| (v - base) / span)
             });
-            totals.entry(owner.to_string()).or_default().add(
-                n(&m["weight"]).max(1) as f64,
-                value,
-                1.,
-            );
+            if let Some(value) = value {
+                let source = s(&obs["source"]);
+                let identity = if source.starts_with("assessment:") {
+                    source
+                } else {
+                    s(&obs["id"])
+                };
+                let contribution = rollup.contributions.entry(identity.to_owned()).or_default();
+                contribution.0 += weight;
+                contribution.1 += weight * value.clamp(0., 1.);
+                contribution.2 += 1;
+                rollup.evaluated += weight;
+            }
         }
         let mut milestones: HashMap<String, Vec<V>> = HashMap::new();
-        for mut m in self.query("SELECT id,title,goal_id,weight,due_date,evidence_required FROM milestones WHERE deleted_at_ms IS NULL ORDER BY due_date,id",&[])?{
-   let x=totals.remove(s(&m["id"])).unwrap_or_default();
-   let key=s(&m["goal_id"]).to_owned();
-   totals.entry(key.clone()).or_default().add(n(&m["weight"]).max(1) as f64,x.value(),x.coverage());
-   m["value"]=json!(x.value()); m["coverage"]=json!(x.coverage());
-   milestones.entry(key).or_default().push(m);
-  }
+        for mut m in stages {
+            let x = totals.remove(s(&m["id"])).unwrap_or_default();
+            let parent = s(&m["goal_id"]).to_owned();
+            totals
+                .entry(parent.clone())
+                .or_default()
+                .merge(n(&m["weight"]).max(1) as f64, &x);
+            m["value"] = json!(x.value());
+            m["coverage"] = json!(x.coverage());
+            milestones.entry(parent).or_default().push(m);
+        }
+
         // Dependencies affect readiness only. The ownership tree alone contributes weight.
         let index: HashMap<_, _> = goals
             .iter()
@@ -76,17 +151,16 @@ impl Service<'_> {
             let x = totals.remove(id).unwrap_or_default();
             let parent = s(&g["parent_goal_id"]);
             if let Some(&p) = index.get(parent) {
-                totals.entry(parent.into()).or_default().add(
-                    n(&g["weight"]).max(1) as f64,
-                    x.value(),
-                    x.coverage(),
-                );
+                totals
+                    .entry(parent.into())
+                    .or_default()
+                    .merge(n(&g["weight"]).max(1) as f64, &x);
                 pending[p] -= 1;
                 if pending[p] == 0 {
                     queue.push_back(p)
                 }
             }
-            scores[i] = json!({"goal":g,"value":x.value(),"coverage":x.coverage(),"milestones":milestones.remove(id).unwrap_or_default()});
+            scores[i] = json!({"goal":g,"sources":x.contributions.keys().collect::<Vec<_>>(),"value":x.value(),"coverage":x.coverage(),"milestones":milestones.remove(id).unwrap_or_default()});
         }
         check(processed == goals.len(), "CYCLE_DETECTED")?;
         Ok(scores)

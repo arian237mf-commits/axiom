@@ -19,6 +19,13 @@ export function Blocks({ p }: { p: Row }) {
       <strong>
         {p.total} / {p.capacity} {tr("دقیقه", "min")}
       </strong>
+      {p.strategy && (
+        <small>
+          {" "}
+          · {l(p.strategy)} · {p.expansions}{" "}
+          {tr("حالت بررسی‌شده", "placements checked")}
+        </small>
+      )}
       {p.blocks.map((b: Row, i: number) => (
         <article key={b.id}>
           <div className="line">
@@ -30,6 +37,14 @@ export function Blocks({ p }: { p: Row }) {
             {b.uncertain ? "≈" : ""}
             {b.estimate}′
           </div>
+          {p.conditional
+            ?.filter(([id]: string[]) => id === b.id)
+            .map(([, pre]: string[]) => (
+              <small key={pre}>
+                {tr("فقط پس از تکمیل", "Only after completing")}{" "}
+                <bdi>{pre}</bdi>
+              </small>
+            ))}
           <details>
             <summary>{tr("دلیل پیشنهاد", "Why this action")}</summary>
             {tr(
@@ -59,6 +74,7 @@ export function Blocks({ p }: { p: Row }) {
 export function Planner({ recover = false }: { recover?: boolean }) {
   const { state, run, tr, rows, l } = useApp();
   const [week, setWeek] = useState(false);
+  const [page, setPage] = useState(0);
   const [changes, change] = useState<Record<string, Row>>({});
   const missed: Row[] =
     state.overdue ??
@@ -113,8 +129,73 @@ export function Planner({ recover = false }: { recover?: boolean }) {
           )}
         </div>
       )}
+      {recover && (
+        <>
+          <div className="line">
+            <strong>
+              {missed.length} {tr("عقب‌افتاده", "overdue")}
+            </strong>
+            <button disabled={page === 0} onClick={() => setPage(page - 1)}>
+              − 25
+            </button>
+            <span>
+              {Math.min(page * 25 + 1, missed.length)} –{" "}
+              {Math.min(page * 25 + 25, missed.length)}
+            </span>
+            <button
+              disabled={(page + 1) * 25 >= missed.length}
+              onClick={() => setPage(page + 1)}
+            >
+              + 25
+            </button>
+            {missed.some((r) => r.triage === "expired") && (
+              <button
+                onClick={() => {
+                  const next = { ...changes };
+                  for (const r of missed)
+                    if (r.triage === "expired")
+                      next[r.id] = { id: r.id, action: "skip" };
+                  change(next);
+                  show(undefined);
+                }}
+              >
+                {tr(
+                  "پیشنهاد رد تمام تکرارهای منقضی",
+                  "Propose skipping all expired repeats",
+                )}
+              </button>
+            )}
+            <button
+              disabled={!Object.keys(changes).length}
+              onClick={() => {
+                change({});
+                show(undefined);
+              }}
+            >
+              {tr("پاک کردن انتخاب‌ها", "Clear selections")}
+            </button>
+          </div>
+          {Object.keys(changes).length > 0 && (
+            <details>
+              <summary>
+                {Object.keys(changes).length}{" "}
+                {tr("تغییر در انتظار تأیید", "changes awaiting approval")}
+              </summary>
+              {missed
+                .filter((r) => changes[r.id])
+                .map((r) => (
+                  <p key={r.id}>
+                    {r.title} · {r.due_date} · {l(r.triage)} →{" "}
+                    {l(changes[r.id].action)}{" "}
+                    {changes[r.id].action === "defer" && changes[r.id].date}
+                  </p>
+                ))}
+            </details>
+          )}
+        </>
+      )}
       {recover &&
-        missed.map((r) => (
+        missed.slice(page * 25, page * 25 + 25).map((r) => (
           <article key={r.id} className="line">
             <b>
               {r.title} · {r.due_date}
@@ -143,14 +224,32 @@ export function Planner({ recover = false }: { recover?: boolean }) {
                 {[
                   "keep",
                   "defer",
-                  "cancel",
-                  ...(r.estimated_minutes > 1 ? ["split"] : []),
+                  ...(r.triage === "essential" ? [] : ["cancel"]),
+                  ...(r.triage === "expired" ? ["skip"] : []),
+                  ...(!r.occurrence_key && r.estimated_minutes > 1
+                    ? ["split"]
+                    : []),
                 ].map((k) => (
                   <option key={k} value={k}>
                     {l(k)}
                   </option>
                 ))}
               </select>
+            )}
+            {changes[r.id]?.action === "defer" && (
+              <input
+                type="date"
+                aria-label={l("defer")}
+                min={shift(cfg.date, 1)}
+                value={changes[r.id].date}
+                onChange={(e) => {
+                  change({
+                    ...changes,
+                    [r.id]: { ...changes[r.id], date: e.target.value },
+                  });
+                  show(undefined);
+                }}
+              />
             )}
             {changes[r.id]?.action === "split" && (
               <small>
@@ -218,6 +317,25 @@ export function Planner({ recover = false }: { recover?: boolean }) {
               <h3>
                 {p.total}′ · {tr("زمان تازه پیشنهادی", "Newly proposed time")}
               </h3>
+              {p.trials && (
+                <details>
+                  <summary>
+                    {tr("راهبرد انتخابی", "Selected strategy")} ·{" "}
+                    {l(p.strategy)}
+                  </summary>
+                  <p>
+                    {tr(
+                      "موعد ثابت · به‌موقع · تعداد · دقیقه",
+                      "Fixed · on time · items · minutes",
+                    )}
+                  </p>
+                  {p.trials.map((v: Row) => (
+                    <p key={v.strategy}>
+                      {l(v.strategy)} · {v.result.join(" · ")}
+                    </p>
+                  ))}
+                </details>
+              )}
               {p.days.map((day: Row) => (
                 <details key={day.date}>
                   <summary>
@@ -243,8 +361,11 @@ export function Planner({ recover = false }: { recover?: boolean }) {
                     changes: Object.values(changes),
                   },
                 )
-              )
+              ) {
+                setPage(0);
+                change({});
                 show(undefined);
+              }
             }}
           >
             {tr("تأیید برنامه", "Accept plan")}

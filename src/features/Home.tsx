@@ -286,7 +286,13 @@ export function Dashboard() {
   const d = state.dashboard;
   if (!d) return null;
   const Next = fa ? ChevronLeft : ChevronRight;
-  const task = d.tasks[0],
+  const nav = d.navigation;
+  const task = d.tasks.find(
+      (t: Row) =>
+        !nav.dependencies.some((x: Row) => x.task_id === t.id) &&
+        !nav.requirements.some((x: Row) => x.task_id === t.id && !x.ready) &&
+        nav.state !== "pause",
+    ),
     r = d.report,
     fresh = !d.mission;
   const start = async () => {
@@ -474,6 +480,74 @@ export function Dashboard() {
                   : l("today")}
           </button>
         </div>
+      </section>
+      <section>
+        <div className="line">
+          <h2>{tr("گام پیشنهادی", "Recommended action")}</h2>
+          <span className="badge">{l(nav.state)}</span>
+          <b>{nav.recommended?.title ?? "—"}</b>
+          <button
+            className="push"
+            onClick={() =>
+              go(
+                nav.state === "recovery"
+                  ? "recovery"
+                  : nav.recommended?.review
+                    ? "study"
+                    : "today",
+              )
+            }
+          >
+            {tr("بررسی پیشنهاد", "Review suggestion")}
+          </button>
+        </div>
+        {nav.recommended && (
+          <p>
+            {nav.recommended.reasons.map((k: string) => l(k)).join(" · ")} ·{" "}
+            {nav.recommended.estimate}′ / {nav.capacity}′
+          </p>
+        )}
+        {nav.missing.length > 0 && (
+          <small>
+            {tr("داده کافی نیست", "Insufficient data")} ·{" "}
+            {nav.missing.map((k: string) => l(k)).join(" · ")}
+          </small>
+        )}
+        <details>
+          <summary>
+            {tr("موانع، موعدها و گزینه‌ها", "Blockers, deadlines and options")}{" "}
+            · {nav.conflicts?.length ?? 0}
+          </summary>
+          {nav.exams.map((x: Row) => (
+            <p key={x.occurrence_key}>
+              {x.title} · {x.start_date}
+            </p>
+          ))}
+          {nav.requirements.map((x: Row) => (
+            <p key={x.task_id + x.node_id}>
+              {x.title} · {x.level ?? "—"} / {x.required} ·{" "}
+              {x.stale ? tr("شاهد قدیمی", "Older evidence") : x.effective_date}{" "}
+              · {x.ready ? l("ready") : l("blocked")}
+            </p>
+          ))}
+          {nav.proposal?.unscheduled
+            .slice(0, 25)
+            .map(([title, reason]: string[], i: number) => (
+              <p key={i}>
+                {title} · {l(reason)}
+              </p>
+            ))}
+          {nav.projects.map((x: Row) => (
+            <p key={x.id}>
+              {x.title} · {x.next_action}
+            </p>
+          ))}
+          <p>{nav.adjustments.map((k: string) => l(k)).join(" · ")}</p>
+          <small>
+            {tr("مرور باقی‌مانده", "Reviews remaining")} ·{" "}
+            {nav.deferred_reviews} · {l("revision")} {nav.revision}
+          </small>
+        </details>
       </section>
       {fresh && (
         <section className="line setup">
@@ -689,6 +763,39 @@ export function Analytics() {
             "Drift is half the sum of absolute share differences.",
           )}
         </p>
+        <details>
+          <summary>
+            {tr(
+              "تغییر امتیاز در ارزیابی‌های هم‌شرط",
+              "Score changes under matching conditions",
+            )}
+          </summary>
+          {r.trends?.map((t: Row) => (
+            <p key={t.id}>
+              {t.scope} · {t.assessed_date} · {t.rubric} · {t.conditions} ·{" "}
+              {t.raw_score}/{t.max_score} · Δ{" "}
+              {t.previous == null
+                ? "—"
+                : ((t.fraction - t.previous) * 100).toFixed(1) + " pp"}
+            </p>
+          ))}
+        </details>
+        <details>
+          <summary>
+            {tr(
+              "مقایسه اندازه‌گیری‌ها در داده و واحد یکسان",
+              "Measurements by dataset and unit",
+            )}
+          </summary>
+          {r.measurements?.map((x: Row) => (
+            <p key={x.id}>
+              {x.title} · {x.experiment} · {x.dataset_ref} · {x.model_version} ·{" "}
+              {x.metric_name} {x.value} {x.unit} · Δ{" "}
+              {x.previous == null ? "—" : (x.value - x.previous).toFixed(3)} ·{" "}
+              {x.evidence_ref}
+            </p>
+          ))}
+        </details>
         <h3>{tr("شواهد کل محیط در بازه", "Workspace evidence in range")}</h3>
         <p>
           {tr("برنامه‌های بازگشت پذیرفته‌شده", "Accepted recoveries")} ·{" "}

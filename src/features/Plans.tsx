@@ -42,6 +42,8 @@ function Wizard() {
   const [doc, set] = useState<Row>(() => structuredClone(draft || template)),
     [page, step] = useState("plan"),
     [verified, verify] = useState("");
+  const [historical, display] = useState<Row>(),
+    [asOf, at] = useState(state.today);
   const [parentDrop, reparent] = useState(false);
   const [archiveReason, reasonForArchive] = useState("");
   const [reason, setReason] = useState(""),
@@ -432,6 +434,38 @@ function Wizard() {
               </button>
             </details>
           )}
+          <details>
+            <summary>{tr("پیشرفت تاریخی", "Historical progress")}</summary>
+            <input
+              aria-label={tr("تا تاریخ", "As of")}
+              type="date"
+              value={asOf}
+              onChange={(e) => {
+                at(e.target.value);
+                display(undefined);
+              }}
+            />
+            <button
+              onClick={async () => {
+                const values = await run(
+                  "version_scores",
+                  { id: v.id, as_of: asOf },
+                  true,
+                );
+                if (values) display({ id: v.id, values });
+              }}
+            >
+              {tr("محاسبه", "Calculate")}
+            </button>
+            {historical?.id === v.id &&
+              historical?.values.map((s: Row) => (
+                <p key={s.goal.id}>
+                  {s.goal.title} ·{" "}
+                  {s.value == null ? "—" : Math.round(s.value * 100) + "%"} ·{" "}
+                  {s.sources.length} {tr("شاهد مستقل", "unique sources")}
+                </p>
+              ))}
+          </details>
           <code>{v.snapshot_hash}</code>
           {diff(published, JSON.parse(v.snapshot_json))}
           <button
@@ -446,6 +480,13 @@ function Wizard() {
       ))}
       {active && (
         <>
+          <p>
+            {tr(
+              "برای شاهد مشترک، شناسه ارزیابی را پس از پیشوند زیر در منبع ثبت کنید.",
+              "For shared evidence, enter the assessment ID after this prefix in Source.",
+            )}{" "}
+            <code>assessment:</code>
+          </p>
           <Records t="metric_observations" />
           <Records t="goal_knowledge_links" />
         </>

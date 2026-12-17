@@ -190,30 +190,76 @@ impl Service<'_> {
         let path=self.query("WITH RECURSIVE path(id,required) AS (
         SELECT from_node_id,coalesce(required_level,3) FROM knowledge_edges WHERE to_node_id=? AND edge_type='prerequisite' AND deleted_at_ms IS NULL
         UNION SELECT e.from_node_id,coalesce(e.required_level,3) FROM knowledge_edges e JOIN path p ON e.to_node_id=p.id WHERE e.edge_type='prerequisite' AND e.deleted_at_ms IS NULL)
-        SELECT k.id,k.title,max(p.required) required,(SELECT m.claimed_level FROM mastery_evidence m JOIN assessments a ON a.id=m.assessment_id AND a.node_id=m.node_id AND a.deleted_at_ms IS NULL WHERE m.node_id=k.id AND m.verified=1 AND m.deleted_at_ms IS NULL ORDER BY m.effective_date DESC,m.created_at_ms DESC,m.id LIMIT 1) level
+        SELECT k.id,k.title,max(p.required) required,(SELECT m.claimed_level FROM mastery_evidence m JOIN assessments a ON a.id=m.assessment_id AND a.node_id=m.node_id AND a.deleted_at_ms IS NULL WHERE m.node_id=k.id AND m.verified=1 AND m.deleted_at_ms IS NULL ORDER BY m.effective_date DESC,m.created_at_ms DESC,m.rowid DESC LIMIT 1) level
         FROM path p JOIN knowledge_nodes k ON k.id=p.id AND k.deleted_at_ms IS NULL GROUP BY k.id ORDER BY k.title,k.id",std::slice::from_ref(id))?;
         let history=self.query("SELECT e.effective_date,e.claimed_level,e.verified,e.notes,a.title,a.result FROM mastery_evidence e LEFT JOIN assessments a ON a.id=e.assessment_id AND a.deleted_at_ms IS NULL WHERE e.node_id=? AND e.deleted_at_ms IS NULL ORDER BY e.effective_date DESC,e.created_at_ms DESC,e.id",std::slice::from_ref(id))?;
-        Ok(json!({"path":path,"history":history}))
+        let edges=self.query("WITH RECURSIVE upstream(id) AS (SELECT ? UNION SELECT e.from_node_id FROM knowledge_edges e JOIN upstream u ON u.id=e.to_node_id WHERE e.edge_type='prerequisite' AND e.deleted_at_ms IS NULL) SELECT e.id,e.from_node_id,e.to_node_id,e.hard,e.required_level,e.override_reason FROM knowledge_edges e WHERE e.deleted_at_ms IS NULL AND e.edge_type='prerequisite' AND e.to_node_id IN upstream ORDER BY e.id",std::slice::from_ref(id))?;
+        let missing: HashSet<_> = path
+            .iter()
+            .filter(|r| r["level"].as_i64().unwrap_or(-1) < n(&r["required"]))
+            .map(|r| s(&r["id"]))
+            .collect();
+        let blocked: HashSet<_> = edges
+            .iter()
+            .filter(|r| missing.contains(s(&r["from_node_id"])))
+            .map(|r| s(&r["to_node_id"]))
+            .collect();
+        let next = path
+            .iter()
+            .filter(|r| missing.contains(s(&r["id"])) && !blocked.contains(s(&r["id"])))
+            .collect::<Vec<_>>();
+        Ok(json!({"path":path,"history":history,"edges":edges,"next":next}))
     }
-    pub(crate) fn atlas(&self) -> R<V> {
-        let nodes=self.query("WITH upcoming AS MATERIALIZED (SELECT node_id,min(due_date) due FROM review_items WHERE node_id IS NOT NULL AND active IS NOT 0 AND deleted_at_ms IS NULL GROUP BY node_id), evidence AS (SELECT e.*,row_number() OVER(PARTITION BY e.node_id ORDER BY effective_date DESC,e.created_at_ms DESC,e.id) rn FROM mastery_evidence e JOIN assessments a ON a.id=e.assessment_id AND a.node_id=e.node_id WHERE e.verified=1 AND e.deleted_at_ms IS NULL AND a.deleted_at_ms IS NULL)
+    pub(crate) fn graph_export(&self) -> R<V> {
+        let mut nodes = self.query(
+            "SELECT * FROM knowledge_nodes WHERE deleted_at_ms IS NULL ORDER BY id",
+            &[],
+        )?;
+        let mut edges=self.query("SELECT e.* FROM knowledge_edges e JOIN knowledge_nodes a ON a.id=e.from_node_id JOIN knowledge_nodes b ON b.id=e.to_node_id WHERE e.deleted_at_ms IS NULL AND a.deleted_at_ms IS NULL AND b.deleted_at_ms IS NULL ORDER BY e.id",&[])?;
+        for (table, items) in [
+            ("knowledge_nodes", &mut nodes),
+            ("knowledge_edges", &mut edges),
+        ] {
+            for r in items {
+                if table == "knowledge_nodes" {
+                    r["key"] = r["id"].clone();
+                } else {
+                    r["from"] = r["from_node_id"].clone();
+                    r["to"] = r["to_node_id"].clone();
+                }
+                r.as_object_mut().unwrap().retain(|k, _| {
+                    matches!(k.as_str(), "key" | "from" | "to")
+                        || CATALOG[table]["fields"][k]["kind"]
+                            .as_str()
+                            .is_some_and(|kind| !kind.starts_with('@'))
+                });
+            }
+        }
+        Ok(json!({"schema_version":1,"kind":"axiom.graph","nodes":nodes,"edges":edges}))
+    }
+    pub(crate) fn atlas(&self, p: &V) -> R<V> {
+        let offset = n(&p["offset"]).max(0);
+        let query = json!(s(&p["q"]));
+        let nodes=self.query("WITH upcoming AS MATERIALIZED (SELECT node_id,min(due_date) due FROM review_items WHERE node_id IS NOT NULL AND active IS NOT 0 AND deleted_at_ms IS NULL GROUP BY node_id), evidence AS (SELECT e.*,row_number() OVER(PARTITION BY e.node_id ORDER BY effective_date DESC,e.created_at_ms DESC,e.rowid DESC) rn FROM mastery_evidence e JOIN assessments a ON a.id=e.assessment_id AND a.node_id=e.node_id WHERE e.verified=1 AND e.deleted_at_ms IS NULL AND a.deleted_at_ms IS NULL)
  SELECT k.*,e.claimed_level level,e.effective_date, (e.effective_date<?) stale,
  (SELECT count(*) FROM study_sessions ss WHERE ss.node_id=k.id AND ss.deleted_at_ms IS NULL) sessions,
  upcoming.due due,
  (trim(coalesce(k.studied_output,''))!='' OR EXISTS(SELECT 1 FROM study_sessions ss WHERE ss.node_id=k.id AND ss.deleted_at_ms IS NULL AND trim(coalesce(ss.outcome,''))!='')) studied
- FROM knowledge_nodes k LEFT JOIN upcoming ON upcoming.node_id=k.id LEFT JOIN evidence e ON e.node_id=k.id AND e.rn=1 WHERE k.deleted_at_ms IS NULL ORDER BY k.sort_order,k.id LIMIT 500",&[json!(self.today-Duration::days(self.settings["fresh_days"].as_i64().unwrap_or(90).clamp(1,3650)))])?;
+ FROM knowledge_nodes k LEFT JOIN upcoming ON upcoming.node_id=k.id LEFT JOIN evidence e ON e.node_id=k.id AND e.rn=1 WHERE k.deleted_at_ms IS NULL AND instr(normalize(k.title),normalize(?))>0 ORDER BY k.sort_order,k.id LIMIT 500 OFFSET ?",&[json!(self.today-Duration::days(self.settings["fresh_days"].as_i64().unwrap_or(90).clamp(1,3650))),query.clone(),json!(offset)])?;
         let edges = self.query(
-            "SELECT * FROM knowledge_edges WHERE deleted_at_ms IS NULL ORDER BY id LIMIT 3000",
-            &[],
+            "WITH visible AS MATERIALIZED (SELECT id FROM knowledge_nodes WHERE deleted_at_ms IS NULL AND instr(normalize(title),normalize(?))>0 ORDER BY sort_order,id LIMIT 500 OFFSET ?) SELECT * FROM knowledge_edges WHERE deleted_at_ms IS NULL AND from_node_id IN visible AND to_node_id IN visible ORDER BY id",
+            &[query.clone(),json!(offset)],
         )?;
         let mut courses: std::collections::BTreeMap<String, [i64; 4]> = Default::default();
         // Aggregate all topics independently of the rendering limit.
-        let summaries=self.query("WITH latest AS (SELECT e.node_id,e.claimed_level,row_number() OVER(PARTITION BY e.node_id ORDER BY effective_date DESC,e.created_at_ms DESC,e.id) ord FROM mastery_evidence e JOIN assessments a ON a.id=e.assessment_id AND a.node_id=e.node_id WHERE e.verified=1 AND e.deleted_at_ms IS NULL AND a.deleted_at_ms IS NULL)
- SELECT k.course_scope_key,k.chapter,count(*) total,
+        let summaries=self.query("WITH latest AS (SELECT e.node_id,e.claimed_level,row_number() OVER(PARTITION BY e.node_id ORDER BY effective_date DESC,e.created_at_ms DESC,e.rowid DESC) ord FROM mastery_evidence e JOIN assessments a ON a.id=e.assessment_id AND a.node_id=e.node_id WHERE e.verified=1 AND e.deleted_at_ms IS NULL AND a.deleted_at_ms IS NULL)
+ SELECT k.course_scope_key,k.chapter,count(*) total,min(k.sort_order) position,avg(latest.claimed_level) depth,
+ sum((SELECT count(*) FROM study_sessions s WHERE s.node_id=k.id AND s.deleted_at_ms IS NULL)) sessions,
  sum(trim(coalesce(k.studied_output,''))!='' OR EXISTS(SELECT 1 FROM study_sessions ss WHERE ss.node_id=k.id AND ss.deleted_at_ms IS NULL AND trim(coalesce(ss.outcome,''))!='')) studied,
  count(latest.node_id) assessed,coalesce(sum(latest.claimed_level>=3),0) mastered
- FROM knowledge_nodes k LEFT JOIN latest ON latest.node_id=k.id AND latest.ord=1 WHERE k.deleted_at_ms IS NULL GROUP BY k.course_scope_key,k.chapter",&[])?;
+ FROM knowledge_nodes k LEFT JOIN latest ON latest.node_id=k.id AND latest.ord=1 WHERE k.deleted_at_ms IS NULL GROUP BY k.course_scope_key,k.chapter ORDER BY position,k.chapter",&[])?;
         let mut warnings = vec![];
+        let mut imbalance = vec![];
         for key in s(&self.settings["confirmed_courses"])
             .split([',', '،'])
             .map(str::trim)
@@ -224,6 +270,20 @@ impl Service<'_> {
                 .iter()
                 .filter(|k| k["course_scope_key"] == key)
                 .collect();
+            for (index, row) in rows.iter().enumerate() {
+                if n(&row["sessions"]) >= 2 || n(&row["mastered"]) > 0 {
+                    let neglected = rows
+                        .iter()
+                        .skip(index + 1)
+                        .filter(|next| n(&next["studied"]) == 0 && n(&next["assessed"]) == 0)
+                        .map(|r| &r["chapter"])
+                        .collect::<Vec<_>>();
+                    if !neglected.is_empty() {
+                        imbalance.push(json!({"course":key,"chapter":row["chapter"],"sessions":row["sessions"],"depth":row["depth"],"neglected":neglected}));
+                        break;
+                    }
+                }
+            }
             let total: i64 = rows.iter().map(|k| n(&k["total"])).sum();
             let studied: i64 = rows.iter().map(|k| n(&k["studied"])).sum();
             if total == 0 || (total - studied) * 10 < 3 * total {
@@ -248,7 +308,7 @@ impl Service<'_> {
             x[3] += n(&k["mastered"]);
         }
         Ok(
-            json!({"warnings":warnings,"nodes":nodes,"edges":edges,"courses":courses,"total":scalar(self.db,"select count(*) from knowledge_nodes where deleted_at_ms is null")?}),
+            json!({"chapters":summaries,"imbalance":imbalance,"warnings":warnings,"nodes":nodes,"edges":edges,"courses":courses,"offset":offset,"total":self.one("SELECT count(*) total FROM knowledge_nodes WHERE deleted_at_ms IS NULL AND instr(normalize(title),normalize(?))>0",&[query])?["total"]}),
         )
     }
 }

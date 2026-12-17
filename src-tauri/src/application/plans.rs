@@ -253,6 +253,21 @@ impl Service<'_> {
                             "goals" | "milestones" | "goal_metrics" | "life_areas"
                         )
                     {
+                        if table == "tasks" {
+                            let task = self.get(table, &id)?;
+                            if !matches!(s(&task["status"]), "done" | "cancelled") {
+                                let mut links = json!({});
+                                for (src, dst) in [("area_key", "area_id"), ("goal_key", "goal_id")]
+                                {
+                                    if item[src].is_string() && map[s(&item[src])] != task[dst] {
+                                        links[dst] = map[s(&item[src])].clone();
+                                    }
+                                }
+                                if links != json!({}) {
+                                    self.put(table, &id, links, "OperationalLinksUpdated")?;
+                                }
+                            }
+                        }
                         continue;
                     }
                     let mut d = json!({"deleted_at_ms":null});
