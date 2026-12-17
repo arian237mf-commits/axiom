@@ -176,7 +176,7 @@ export function Queue() {
     <>
       <section>
         <h2>
-          {l("review_items")} · {q.length}
+          {l("review_items")} · {q.length} / {state.review_due}
         </h2>
         {item ? (
           <>
@@ -210,7 +210,7 @@ export function Queue() {
             )}
           </>
         ) : (
-          <p>{tr("مرور سررسیده ندارید", "No reviews due")}</p>
+          <p>{state.review_due>0?tr("سقف مرور امروز پر شده است.","Daily limit reached. Remaining items stay due."):tr("مرور سررسیده ندارید", "No reviews due")}</p>
         )}
       </section>
       <Records t="review_items" />

@@ -88,13 +88,7 @@ impl Service<'_> {
             .filter(|x| n(&x["end_at_ms"]) > self.now)
             .take(4)
             .collect::<Vec<_>>();
-        let due = scalar(
-            self.db,
-            &format!(
-                "SELECT count(*) FROM review_items WHERE deleted_at_ms IS NULL AND active IS NOT 0 AND due_date<='{}'",
-                self.today
-            ),
-        )?;
+        let due = self.due_count()?;
         let from = self.today - Duration::days(if p["period"] == "month" { 29 } else { 6 });
         let report = self.report(&json!({"from":from}))?;
         let domains=self.query("SELECT a.id,a.title,a.color, (SELECT count(*) FROM knowledge_nodes k WHERE k.area_id=a.id AND k.deleted_at_ms IS NULL) topics,

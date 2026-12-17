@@ -49,8 +49,10 @@ impl Service<'_> {
         let silent = quiet(now, clock("quiet_start", 79200), clock("quiet_end", 28800));
         if now >= clock("morning", 32400) {
             self.reminder("morning", "dashboard", self.now)?;
+            if self.review_allowance(self.today)? > 0 && !self.queue()?.is_empty() {
+                self.reminder("review", "review_items", self.now)?;
+            }
             for (table, kind, clause) in [
-                ("review_items", "review", "active IS NOT 0 AND due_date<=?"),
                 (
                     "tasks",
                     "task",

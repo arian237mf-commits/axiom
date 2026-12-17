@@ -175,6 +175,10 @@ impl Service<'_> {
         )?;
         Ok((cap - n(&row["n"])).max(0))
     }
+    pub(crate) fn due_count(&self) -> R<i64> {
+        Ok(n(&self.one("SELECT count(*) total FROM review_items r LEFT JOIN flashcards f ON r.flashcard_id=f.id LEFT JOIN knowledge_nodes k ON r.node_id=k.id LEFT JOIN problem_records p ON r.problem_id=p.id LEFT JOIN languages l ON l.id=f.language_id
+        WHERE r.deleted_at_ms IS NULL AND r.due_date<=? AND r.active IS NOT 0 AND f.deleted_at_ms IS NULL AND f.active IS NOT 0 AND l.deleted_at_ms IS NULL AND l.active IS NOT 0 AND k.deleted_at_ms IS NULL AND p.deleted_at_ms IS NULL",&[json!(self.today)])?["total"]))
+    }
     pub(crate) fn queue(&self) -> R<Vec<V>> {
         self.query("SELECT r.*,coalesce(f.front,k.title,p.title,r.front) question,coalesce(f.back,k.description_md,p.solution_md,r.back) answer
  FROM review_items r LEFT JOIN flashcards f ON r.flashcard_id=f.id LEFT JOIN knowledge_nodes k ON r.node_id=k.id LEFT JOIN problem_records p ON r.problem_id=p.id

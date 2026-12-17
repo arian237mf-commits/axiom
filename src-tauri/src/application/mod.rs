@@ -76,6 +76,7 @@ impl Service<'_> {
         }
         if matches!(s(&p["route"]), "knowledge" | "study" | "languages") {
             result["queue"] = json!(self.queue()?);
+            result["review_due"] = json!(self.due_count()?);
             result["atlas"] = self.atlas()?;
         }
 

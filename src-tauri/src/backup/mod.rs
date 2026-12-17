@@ -68,6 +68,62 @@ fn inspect(dir: &Path, files: &[Entry], version: usize) -> R<V> {
         "SCHEMA",
     )?;
     health(&db)?;
+    // A matching digest only proves internal consistency of bytes.
+    // Check the domain invariants too, including those outside SQLite's FKs.
+    for (table, from, to, predicate) in [
+        (
+            "task_dependencies",
+            "prerequisite_task_id",
+            "dependent_task_id",
+            "1",
+        ),
+        ("tasks", "id", "parent_task_id", "1"),
+        (
+            "knowledge_edges",
+            "from_node_id",
+            "to_node_id",
+            "edge_type='prerequisite'",
+        ),
+        (
+            "knowledge_edges",
+            "from_node_id",
+            "to_node_id",
+            "edge_type='part_of'",
+        ),
+        ("project_dependencies", "prerequisite_id", "project_id", "1"),
+    ] {
+        if table == "project_dependencies" && version < 4 {
+            continue;
+        }
+        let mut query=db.prepare(&format!("SELECT {from},{to} FROM {table} WHERE deleted_at_ms IS NULL AND {to} IS NOT NULL AND {predicate}"))?;
+        let pairs = query
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<Vec<(String, String)>>>()?;
+        engines::graph::dag(&pairs)?;
+    }
+    check(
+        scalar(
+            &db,
+            "SELECT count(*) FROM mastery_evidence m JOIN assessments a ON a.id=m.assessment_id WHERE m.verified=1 AND m.deleted_at_ms IS NULL AND (m.node_id IS NOT a.node_id OR a.assessed_date>m.effective_date)",
+        )? == 0,
+        "EVIDENCE",
+    )?;
+    check(
+        scalar(
+            &db,
+            "SELECT count(*) FROM study_sessions WHERE deleted_at_ms IS NULL AND (duration_seconds<=0 OR end_at_ms<=start_at_ms)",
+        )? == 0,
+        "DURATION",
+    )?;
+    if version >= 4 {
+        check(
+            scalar(
+                &db,
+                "SELECT count(*) FROM language_records r JOIN language_skills s ON s.id=r.skill_id WHERE r.deleted_at_ms IS NULL AND r.language_id<>s.language_id",
+            )? == 0,
+            "LANGUAGE",
+        )?;
+    }
     for v in rows(
         &db,
         "SELECT snapshot_json,snapshot_hash FROM plan_versions",
@@ -326,6 +382,9 @@ impl App {
                 tmp
             }
         };
+        self.install_staged(dir, rev, name.is_some())
+    }
+    fn install_staged(&mut self, dir: tempfile::TempDir, rev: i64, restoring: bool) -> R<V> {
         self.db.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")?;
         self.db = Db::open_in_memory()?;
         let prior = self.root.join("rollback");
@@ -354,7 +413,7 @@ impl App {
                 &json!(uid()),
                 "update",
                 0,
-                if name.is_some() {
+                if restoring {
                     "WorkspaceRestored"
                 } else {
                     "WorkspaceReset"
@@ -437,5 +496,34 @@ impl App {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod atomic_tests {
+    use super::*;
+    #[test]
+    fn failed_second_swap_restores_database_and_files() {
+        let root = tempfile::tempdir().unwrap();
+        let mut app = App::open(root.path(), false).unwrap();
+        let original: String = app
+            .db
+            .query_row("select id from devices", [], |r| r.get(0))
+            .unwrap();
+        let marker = app.root.join("attachments/marker.txt");
+        fs::write(&marker, b"original").unwrap();
+        let stage = tempfile::tempdir_in(&app.root).unwrap();
+        fs::create_dir(stage.path().join("database")).unwrap();
+        // Move one new directory successfully, then fail the attachments rename.
+        assert!(app.install_staged(stage, 0, true).is_err());
+        assert_eq!(
+            app.db
+                .query_row("select id from devices", [], |r| r.get::<_, String>(0))
+                .unwrap(),
+            original
+        );
+        assert_eq!(fs::read(&marker).unwrap(), b"original");
+        assert!(!app.root.join("rollback").exists());
+        health(&app.db).unwrap();
     }
 }
