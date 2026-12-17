@@ -147,6 +147,16 @@ Invoke-AxiomPackage $installer[0].FullName
 if ((Get-FileHash $db).Hash -ne $digest) { throw 'Reinstall changed DB' }
 Open-AxiomTestWindow
 Measure-AxiomTree 'DashboardOnly'
+$dashboardBefore = Get-AxiomSample $instance.Id
+$steady = [Diagnostics.Stopwatch]::StartNew()
+Start-Sleep -Seconds 60
+$dashboardAfter = Get-AxiomSample $instance.Id
+$steady.Stop()
+if ($dashboardBefore.Members -eq $dashboardAfter.Members -and $dashboardAfter.Ticks -ge $dashboardBefore.Ticks) {
+    $ordinary = ($dashboardAfter.Ticks - $dashboardBefore.Ticks) / 100000 / $steady.Elapsed.TotalSeconds
+    Write-AxiomEvidence "Dashboard CPU percent of one logical processor $ordinary over $($steady.Elapsed.TotalSeconds) s"
+} else { Write-AxiomEvidence "Dashboard CPU membership changed" }
+Measure-AxiomTree 'DashboardSteady'
 if (!$instance.CloseMainWindow() -or !$instance.WaitForExit(15000)) { throw 'Quit failed' }
 $digest = (Get-FileHash $db).Hash
 Invoke-AxiomPackage (Join-Path $root 'uninstall.exe')
