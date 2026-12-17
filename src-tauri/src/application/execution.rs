@@ -174,7 +174,41 @@ impl Service<'_> {
         Ok(out)
     }
     pub(crate) fn proposal(&self, p: &V) -> R<Proposal> {
-        self.select_day(p, &HashSet::new(), &HashSet::new(), None)
+        let day = date(&p["date"])?;
+        let reserved = self.reserved_outside(day, day)?;
+        let mut plan = self.select_day(p, &reserved, &HashSet::new(), None)?;
+        // An expressly accepted workday can continue a commitment without
+        // reserving the same item, minutes or completion credit a second time.
+        if day > self.today && plan.total == 0 && plan.capacity > 0 && !reserved.is_empty() {
+            let prior = self.one("SELECT d.local_date FROM daily_plans d
+                JOIN daily_plan_items i ON i.daily_plan_id=d.id
+                JOIN tasks t ON t.id=i.task_id
+                WHERE d.local_date>=?1 AND d.local_date<?2
+                AND d.revision_no=(SELECT max(x.revision_no) FROM daily_plans x WHERE x.local_date=d.local_date)
+                AND i.planned_status='committed' AND t.deleted_at_ms IS NULL
+                AND t.status IN ('todo','in_progress') AND coalesce(t.snoozed_until,'')<=?2
+                ORDER BY d.local_date DESC LIMIT 1",&[json!(self.today),json!(day)])?;
+            plan.continuing_from = prior["local_date"].as_str().map(str::to_owned);
+            plan.fingerprint = hash(serde_json::to_vec(&(&plan, p))?);
+        }
+        Ok(plan)
+    }
+    // A new revision only releases the dates it replaces. Past allocations
+    // are historical, so missed work can be picked up during recovery.
+    fn reserved_outside(&self, start: Date, end: Date) -> R<HashSet<String>> {
+        let rows = self.query(
+            "WITH current AS (
+                SELECT id, row_number() OVER (PARTITION BY local_date ORDER BY revision_no DESC) rn
+                FROM daily_plans WHERE local_date >= ?1 AND local_date NOT BETWEEN ?2 AND ?3
+            )
+            SELECT coalesce(i.task_id,i.review_item_id) item
+            FROM current d JOIN daily_plan_items i ON d.id=i.daily_plan_id WHERE d.rn=1",
+            &[json!(self.today), json!(start), json!(end)],
+        )?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|v| v["item"].as_str().map(str::to_owned))
+            .collect())
     }
     pub(super) fn requirements(&self) -> R<Vec<V>> {
         self.query("WITH RECURSIVE needs(task_id,node_id,required) AS (
@@ -654,7 +688,7 @@ impl Service<'_> {
     }
     fn trajectory(&self, input: &V, from: Date, strategy: &str, commit: bool) -> R<V> {
         let mut prior = HashSet::new();
-        let mut seen = HashSet::new();
+        let mut seen = self.reserved_outside(from, from + Duration::days(6))?;
         if input["redistribute"] != true {
             for row in self.query("SELECT coalesce(i.task_id,i.review_item_id) item FROM daily_plan_items i JOIN daily_plans d ON i.daily_plan_id=d.id WHERE d.local_date BETWEEN ?1 AND ?2 AND d.revision_no=(SELECT MAX(revision_no) FROM daily_plans x WHERE x.local_date=d.local_date)",&[json!(from),json!(from+Duration::days(6))])?{
             seen.insert(s(&row["item"]).to_owned());

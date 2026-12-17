@@ -61,6 +61,15 @@ export function Blocks({ p }: { p: Row }) {
           </details>
         </article>
       ))}
+      {p.continuing_from && (
+        <p>
+          {tr(
+            "ادامهٔ تعهد قبلی بدون رزرو تکراری. تأیید برای تشخیص وقفه روز کاری محسوب می‌شود.",
+            "Continuing an earlier commitment without duplicate time. Accepting counts as a planned workday for recovery.",
+          )}{" "}
+          · {p.continuing_from}
+        </p>
+      )}
       {p.conflicts.length > 0 && (
         <p className="danger">
           {tr("تعارض موعد", "Deadline conflict")} · {p.conflicts.join(" / ")}

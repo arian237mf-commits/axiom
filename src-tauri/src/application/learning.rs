@@ -199,16 +199,50 @@ impl Service<'_> {
             .filter(|r| r["level"].as_i64().unwrap_or(-1) < n(&r["required"]))
             .map(|r| s(&r["id"]))
             .collect();
-        let blocked: HashSet<_> = edges
+        // Propagate every unresolved ancestor, including through a node
+        // whose own assessment is sufficient. Branches can rejoin in a DAG.
+        let mut degree: HashMap<_, usize> = path.iter().map(|r| (s(&r["id"]), 0)).collect();
+        let mut children: HashMap<_, Vec<_>> = HashMap::new();
+        let mut blocked = HashSet::new();
+        for e in &edges {
+            let a = s(&e["from_node_id"]);
+            let b = s(&e["to_node_id"]);
+            if !degree.contains_key(b) {
+                continue;
+            }
+            if !degree.contains_key(a) {
+                blocked.insert(b);
+                continue;
+            }
+            children.entry(a).or_default().push(b);
+            *degree.get_mut(b).unwrap() += 1;
+        }
+        let mut roots: std::collections::BTreeSet<_> = degree
             .iter()
-            .filter(|r| missing.contains(s(&r["from_node_id"])))
-            .map(|r| s(&r["to_node_id"]))
+            .filter_map(|(&k, &d)| (d == 0).then_some(k))
             .collect();
-        let next = path
+        let mut rank = HashMap::new();
+        while let Some(a) = roots.pop_first() {
+            rank.insert(a, rank.len());
+            for &b in children.get(a).into_iter().flatten() {
+                if blocked.contains(a) || missing.contains(a) {
+                    blocked.insert(b);
+                }
+                let count = degree.get_mut(b).unwrap();
+                *count -= 1;
+                if *count == 0 {
+                    roots.insert(b);
+                }
+            }
+        }
+        check(rank.len() == path.len(), "CYCLE_DETECTED")?;
+        let mut ordered = path.iter().collect::<Vec<_>>();
+        ordered.sort_by_key(|r| rank[s(&r["id"])]);
+        let next = ordered
             .iter()
             .filter(|r| missing.contains(s(&r["id"])) && !blocked.contains(s(&r["id"])))
             .collect::<Vec<_>>();
-        Ok(json!({"path":path,"history":history,"edges":edges,"next":next}))
+        Ok(json!({"path":path,"ordered":ordered,"history":history,"edges":edges,"next":next}))
     }
     pub(crate) fn graph_export(&self) -> R<V> {
         let mut nodes = self.query(

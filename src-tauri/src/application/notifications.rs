@@ -75,7 +75,7 @@ impl Service<'_> {
                 (
                     "tasks",
                     "task",
-                    "status NOT IN ('done','cancelled') AND due_date=? AND due_at_ms IS NULL",
+                    "status NOT IN ('done','cancelled') AND due_date=?1 AND due_at_ms IS NULL AND coalesce(snoozed_until,'')<=?1 AND NOT EXISTS(SELECT 1 FROM recurrence_rules r WHERE r.task_id=tasks.id AND r.deleted_at_ms IS NULL)",
                 ),
                 ("periodic_reviews", "checkin", "next_date=?"),
             ] {
@@ -109,15 +109,16 @@ impl Service<'_> {
             next=next.min(at);
         }
         wake = wake.min((next - self.now + 999) / 1000).max(1);
-        let sent=n(&self.one("SELECT count(distinct dispatched_at_ms) c FROM reminders WHERE dispatched_at_ms>=? AND kind!='timer'",&[json!(start)])?["c"]);
+        let sent=n(&self.one("SELECT count(distinct dispatched_at_ms) c FROM reminders WHERE dispatched_at_ms>=? AND kind!='timer' AND status!='expired'",&[json!(start)])?["c"]);
         let mut digest = vec![];
-        for row in self.query("SELECT * FROM reminders WHERE status IN ('pending','snoozed') AND coalesce(snooze_until_ms,due_at_ms)<=? ORDER BY due_at_ms LIMIT 200",&[json!(self.now)])?{
+        for row in self.query("SELECT * FROM reminders WHERE status IN ('pending','snoozed') AND coalesce(snooze_until_ms,due_at_ms)<=? ORDER BY kind='timer' DESC,due_at_ms,id LIMIT 200",&[json!(self.now)])?{
  let disabled=s(&self.settings["disabled"]).split(',').any(|k|k.trim()==s(&row["kind"]));
  if disabled {self.put("reminders",&row["id"],json!({"status":"cancelled"}),"CategoryDisabled")?;continue}
- let stale=n(&row["due_at_ms"])<self.now-86400000&&row["status"]!="snoozed";
+ let stale=row["snooze_until_ms"].as_i64().unwrap_or(n(&row["due_at_ms"]))<self.now-86400000;
  if !stale&&row["kind"]!="timer"&&(silent||sent>=self.settings["daily_limit"].as_i64().unwrap_or(5)){continue}
  if !stale{digest.push(row["kind"].clone())}
- self.put("reminders",&row["id"],json!({"status":if stale{"expired"}else{"attempted"},"dispatched_at_ms":self.now,"attempt_count":n(&row["attempt_count"])+1}),"ReminderChanged")?;}
+ let change=if stale {json!({"status":"expired"})}else{json!({"status":"attempted","dispatched_at_ms":self.now,"attempt_count":n(&row["attempt_count"])+1})};
+ self.put("reminders",&row["id"],change,"ReminderChanged")?;}
         Ok(json!({"digest":digest,"wake":wake}))
     }
     pub(crate) fn snooze(&self, p: &V) -> R<V> {

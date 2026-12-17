@@ -74,7 +74,10 @@ impl Service<'_> {
         }
         let restart=self.one("WITH committed AS (
  SELECT p.local_date FROM daily_plans p WHERE p.local_date<?1 AND p.revision_no=(SELECT max(revision_no) FROM daily_plans q WHERE q.local_date=p.local_date)
- AND p.mode<>'rest' AND coalesce(json_extract(p.proposal_json,'$.committed_minutes'),json_extract(p.proposal_json,'$.total'))>0 AND NOT EXISTS(SELECT 1 FROM interruptions i WHERE i.deleted_at_ms IS NULL AND p.local_date BETWEEN i.start_date AND coalesce(i.end_date,p.local_date) AND (i.status='pause' OR i.excluded_from_consistency=1)))
+ AND p.mode<>'rest' AND (coalesce(json_extract(p.proposal_json,'$.committed_minutes'),json_extract(p.proposal_json,'$.total'))>0
+ OR EXISTS(SELECT 1 FROM daily_plans d JOIN daily_plan_items it ON it.daily_plan_id=d.id JOIN tasks t ON t.id=it.task_id
+ WHERE d.local_date=json_extract(p.proposal_json,'$.continuing_from') AND d.revision_no=(SELECT max(x.revision_no) FROM daily_plans x WHERE x.local_date=d.local_date)
+ AND it.planned_status='committed' AND t.deleted_at_ms IS NULL AND t.status IN ('todo','in_progress') AND coalesce(t.snoozed_until,'')<=p.local_date)) AND NOT EXISTS(SELECT 1 FROM interruptions i WHERE i.deleted_at_ms IS NULL AND p.local_date BETWEEN i.start_date AND coalesce(i.end_date,p.local_date) AND (i.status='pause' OR i.excluded_from_consistency=1)))
  SELECT count(*) missed,max(local_date) last FROM committed WHERE local_date>coalesce((SELECT max(local_date) FROM study_sessions WHERE deleted_at_ms IS NULL AND local_date<=?1),'')
  AND local_date>coalesce((SELECT max(p.local_date) FROM daily_plans p JOIN daily_plan_items i ON i.daily_plan_id=p.id JOIN tasks t ON i.task_id=t.id WHERE t.status='done' AND t.deleted_at_ms IS NULL AND p.local_date<?1),'')
  AND local_date>coalesce((SELECT max(json_extract(proposal_json,'$.input.date')) FROM recovery_runs),'')",&[json!(self.today)])?;

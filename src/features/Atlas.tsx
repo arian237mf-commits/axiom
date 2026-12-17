@@ -266,7 +266,7 @@ export default function Atlas() {
                     {tr("پیش‌نیاز بعدی", "Next prerequisite")} · {p.title}
                   </button>
                 ))}
-                {detail?.path.map((p: Row) => (
+                {detail?.ordered.map((p: Row) => (
                   <p key={p.id}>
                     {p.title} · {p.level ?? "—"} / {p.required}{" "}
                     {(p.level ?? -1) < p.required &&

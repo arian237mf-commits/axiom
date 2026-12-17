@@ -94,6 +94,7 @@ pub struct Proposal {
     pub rejected: Vec<(String, String)>,
     pub stretch: Option<String>,
     pub committed_minutes: i64,
+    pub continuing_from: Option<String>,
 }
 pub fn propose(
     day: Date,
