@@ -379,3 +379,34 @@ test("archived negative result exports its evidence reference", async ({
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject(seed);
 });
+
+test("navigation shortcuts and uncertainty on a clean workspace", async ({
+  page,
+}) => {
+  await boot(page, "dashboard");
+  await expect(page.getByText("گام پیشنهادی", { exact: true })).toBeVisible();
+  await expect(page.getByText(/داده کافی نیست/).first()).toBeVisible();
+  for (const [key, route] of [
+    ["3", "analytics"],
+    ["2", "knowledge"],
+    ["1", "dashboard"],
+  ]) {
+    await page.keyboard.press("Control+Shift+Digit" + key);
+    await expect(page).toHaveURL(new RegExp("#/" + route + "$"));
+    await expect(page.locator("main section").first()).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  }
+});
+test("batch priority and undo through the task workspace", async ({ page }) => {
+  await boot(page, "today");
+  await page.getByText("افزودن", { exact: true }).first().click();
+  await page.getByLabel("عنوان *").fill("نمونه آزمون");
+  await page.getByRole("dialog").getByText("ذخیره", { exact: true }).click();
+  await page.getByLabel("انتخاب گروهی").check();
+  await page.getByText("تغییر اولویت", { exact: true }).click();
+  await page.getByText("واگرد آخرین تغییر گروهی", { exact: true }).click();
+  await expect(
+    page.getByText("واگرد آخرین تغییر گروهی", { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});

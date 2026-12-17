@@ -159,9 +159,8 @@ export function Queue() {
   );
 }
 function Coverage() {
-  const { state, tr, rows } = useApp();
-  const a = state.atlas,
-    problems = rows("problem_records");
+  const { state, tr } = useApp();
+  const a = state.atlas;
   return (
     <section>
       <h2>{tr("پوشش موقت فصل‌ها", "Provisional chapter coverage")}</h2>
@@ -204,9 +203,9 @@ function Coverage() {
           "تمرین یکتا · مستقل · با کمک",
           "Distinct exercises · independent · assisted",
         )}{" "}
-        · {new Set(problems.map((r) => r.unique_problem_key || r.id)).size} ·{" "}
-        {problems.filter((r) => r.independent).length} ·{" "}
-        {problems.filter((r) => r.independent === 0).length}
+        · {a?.exercises?.unique_count ?? "—"} ·{" "}
+        {a?.exercises?.independent ?? "—"} · {a?.exercises?.assisted ?? "—"} ·{" "}
+        {tr("نامشخص", "Unclassified")} {a?.exercises?.unclassified ?? "—"}
       </small>
     </section>
   );
@@ -226,11 +225,27 @@ export function Study() {
           <Records
             t="problem_records"
             custom={(r) => (
-              <button
-                onClick={() => edit("review_items", { problem_id: r.id })}
-              >
-                {tr("زمان‌بندی مرور", "Schedule review")}
-              </button>
+              <>
+                <button
+                  onClick={() =>
+                    edit("problem_records", {
+                      title: r.title,
+                      node_id: r.node_id,
+                      reference_text: r.reference_text,
+                      resource_id: r.resource_id,
+                      status: "retry",
+                      unique_problem_key: r.unique_problem_key || r.id,
+                    })
+                  }
+                >
+                  {tr("تلاش تازه", "New attempt")}
+                </button>
+                <button
+                  onClick={() => edit("review_items", { problem_id: r.id })}
+                >
+                  {tr("زمان‌بندی مرور", "Schedule review")}
+                </button>
+              </>
             )}
           />
         ),

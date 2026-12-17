@@ -236,7 +236,8 @@ export default function Atlas() {
               {k.effective_date}{" "}
               {k.stale === 1 && tr("شاهد قدیمی", "Older evidence")} ·{" "}
               {tr("جلسه", "Sessions")} {k.sessions} · {tr("مرور", "Review")}{" "}
-              {k.due || "—"} ·{" "}
+              {k.due || "—"} · {tr("آخرین مرور", "Last review")}{" "}
+              {k.last_review || "—"} ·{" "}
               {missing.length
                 ? tr("پیش‌نیازهای باز", "Open prerequisites") +
                   " · " +

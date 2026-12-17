@@ -71,9 +71,17 @@ export function Blocks({ p }: { p: Row }) {
     </>
   );
 }
-export function Planner({ recover = false }: { recover?: boolean }) {
+export function Planner({
+  recover = false,
+  weekly = false,
+  date,
+}: {
+  recover?: boolean;
+  weekly?: boolean;
+  date?: string;
+}) {
   const { state, run, tr, rows, l } = useApp();
-  const [week, setWeek] = useState(false);
+  const [week, setWeek] = useState(weekly);
   const [page, setPage] = useState(0);
   const [changes, change] = useState<Record<string, Row>>({});
   const missed: Row[] =
@@ -85,7 +93,7 @@ export function Planner({ recover = false }: { recover?: boolean }) {
         !["cancelled", "done"].includes(t.status),
     );
   const [cfg, set] = useState<Row>({
-      date: state.today,
+      date: date ?? state.today,
       mode: recover ? "minimum" : "standard",
     }),
     [p, show] = useState<Row>();
@@ -377,6 +385,29 @@ export function Planner({ recover = false }: { recover?: boolean }) {
 }
 export function TaskList() {
   const { tr, state, run, edit, l, rows, go } = useApp();
+  const [ids, pick] = useState<string[]>([]),
+    [undo, remember] = useState<string[]>([]),
+    [priority, rank] = useState("normal");
+  async function apply(action: string) {
+    if (
+      action === "cancel" &&
+      !(await confirm(
+        tr("کارهای انتخابی لغو شوند؟", "Cancel the selected tasks?"),
+      ))
+    )
+      return;
+    const changes = await run("change_tasks", {
+      ids,
+      action,
+      priority,
+      confirm: action === "cancel",
+      date: shift(state.today, 1),
+    });
+    if (changes) {
+      pick([]);
+      remember(changes);
+    }
+  }
   const [view, select] = useState("all"),
     [area, choose] = useState("");
   return (
@@ -406,6 +437,52 @@ export function TaskList() {
           </select>
         </div>
       </section>
+      {(ids.length > 0 || undo.length > 0) && (
+        <section className="line">
+          {!!ids.length && (
+            <>
+              <b>
+                {ids.length} {tr("انتخاب", "selected")}
+              </b>
+              <button onClick={() => pick([])}>
+                {tr("پاک کردن انتخاب‌ها", "Clear selections")}
+              </button>
+              <select
+                aria-label={l("priority")}
+                value={priority}
+                onChange={(e) => rank(e.target.value)}
+              >
+                {["low", "normal", "high", "critical"].map((x) => (
+                  <option key={x} value={x}>
+                    {l(x)}
+                  </option>
+                ))}
+              </select>
+              <button onClick={() => apply("priority")}>
+                {tr("تغییر اولویت", "Set priority")}
+              </button>
+              <button onClick={() => apply("defer")}>
+                {tr("تا فردا", "Until tomorrow")}
+              </button>
+              <button onClick={() => apply("order")}>
+                {tr("چیدن به ترتیب انتخاب", "Order by selection")}
+              </button>
+              <button onClick={() => apply("cancel")}>
+                {tr("لغو کارها", "Cancel tasks")}
+              </button>
+            </>
+          )}
+          {!!undo.length && (
+            <button
+              onClick={async () => {
+                if (await run("undo_tasks", { events: undo })) remember([]);
+              }}
+            >
+              {tr("واگرد آخرین تغییر گروهی", "Undo last batch")}
+            </button>
+          )}
+        </section>
+      )}
       <Records
         t="tasks"
         filter={(r) =>
@@ -421,6 +498,24 @@ export function TaskList() {
         }
         custom={(r) => (
           <>
+            {!["done", "cancelled"].includes(r.status) && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={ids.includes(r.id)}
+                  disabled={ids.length >= 100 && !ids.includes(r.id)}
+                  onChange={(e) =>
+                    pick(
+                      e.target.checked
+                        ? [...ids, r.id]
+                        : ids.filter((v) => v !== r.id),
+                    )
+                  }
+                />
+                {tr("انتخاب گروهی", "Select for batch")}{" "}
+                {ids.includes(r.id) ? ids.indexOf(r.id) + 1 : ""}
+              </label>
+            )}
             {r.due_date &&
               r.due_date < state.today &&
               !["done", "cancelled"].includes(r.status) && (
@@ -449,7 +544,7 @@ export function TaskList() {
                   {tr("شروع ۵ دقیقه", "Start 5 minutes")}
                 </button>
               )}
-              {r.status !== "done" && (
+              {!["cancelled", "done"].includes(r.status) && (
                 <button
                   onClick={() => run("complete", { id: r.id, confirm: true })}
                 >
@@ -480,18 +575,21 @@ export function TaskList() {
               >
                 + {tr("زیرکار", "Subtask")}
               </button>
-              {r.estimated_minutes > 1 && (
-                <button
-                  onClick={() => {
-                    const title = prompt(l("title"));
-                    const minutes = Number(prompt(l("estimated_minutes")));
-                    if (title && minutes)
-                      void run("split", { id: r.id, title, minutes });
-                  }}
-                >
-                  {l("split")}
-                </button>
-              )}
+              {!r.fixed &&
+                !r.occurrence_key &&
+                !["done", "cancelled"].includes(r.status) &&
+                r.estimated_minutes > 1 && (
+                  <button
+                    onClick={() => {
+                      const title = prompt(l("title"));
+                      const minutes = Number(prompt(l("estimated_minutes")));
+                      if (title && minutes)
+                        void run("split", { id: r.id, title, minutes });
+                    }}
+                  >
+                    {l("split")}
+                  </button>
+                )}
               <button
                 onClick={() =>
                   run("save", {

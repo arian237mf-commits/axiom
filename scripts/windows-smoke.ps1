@@ -146,6 +146,7 @@ $digest = (Get-FileHash $db).Hash
 Invoke-AxiomPackage $installer[0].FullName
 if ((Get-FileHash $db).Hash -ne $digest) { throw 'Reinstall changed DB' }
 Open-AxiomTestWindow
+Measure-AxiomTree 'DashboardOnly'
 if (!$instance.CloseMainWindow() -or !$instance.WaitForExit(15000)) { throw 'Quit failed' }
 $digest = (Get-FileHash $db).Hash
 Invoke-AxiomPackage (Join-Path $root 'uninstall.exe')

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useApp, Field, type Row } from "../app/context";
 import { Records } from "../components/Records";
-import { Planner, TaskList } from "./Execution";
+import { Planner, TaskList, shift } from "./Execution";
 import { Export } from "../components/Tools";
 import { periodStart } from "../contracts/period";
 import { printableReview } from "../contracts/review";
@@ -14,6 +14,8 @@ export function Timer() {
   const [cfg, set] = useState<Row>({ mode: "quick" }),
     [elapsed, draw] = useState(0),
     [outcome, out] = useState(""),
+    [checkpoint, updateCheckpoint] = useState<Row>({}),
+    [done, mark] = useState<string[]>([]),
     [full, expand] = useState(false);
   useEffect(() => {
     const start = performance.now();
@@ -47,6 +49,27 @@ export function Timer() {
       return getCurrentWindow();
     } catch {
       return null;
+    }
+  }
+  useEffect(() => {
+    out("");
+    updateCheckpoint({});
+    mark([]);
+  }, [focus?.id]);
+  async function finish(complete: boolean) {
+    if (!focus) return;
+    if (
+      await run("finish", {
+        id: focus.id,
+        outcome,
+        complete,
+        ...checkpoint,
+        checklist: done.length ? done.join(",") : null,
+      })
+    ) {
+      out("");
+      updateCheckpoint({});
+      mark([]);
     }
   }
   const task = rows("tasks").find(
@@ -113,7 +136,49 @@ export function Timer() {
               · {focus.unconfirmed_seconds}s
             </p>
           ) : (
-            <Field name="outcome" value={outcome} onChange={out} />
+            <>
+              <Field name="outcome" value={outcome} onChange={out} />
+              <details>
+                <summary>
+                  {tr(
+                    "ثبت نقطه ادامه و چک‌لیست اختیاری",
+                    "Resume checkpoint and optional checklist",
+                  )}
+                </summary>
+                {["bookmark", "next_action"].map((key) => (
+                  <Field
+                    key={key}
+                    name={key}
+                    value={checkpoint[key]}
+                    onChange={(v) =>
+                      updateCheckpoint({ ...checkpoint, [key]: v })
+                    }
+                  />
+                ))}
+                {[
+                  ["prerequisite", "پیش‌نیاز", "Prerequisite"],
+                  ["concept", "مفهوم", "Concept"],
+                  ["example", "مثال", "Example"],
+                  ["independent", "تمرین مستقل", "Independent practice"],
+                  ["summary", "خلاصه", "Summary"],
+                ].map(([key, fa, en]) => (
+                  <label key={key}>
+                    <input
+                      type="checkbox"
+                      checked={done.includes(key)}
+                      onChange={(e) =>
+                        mark(
+                          e.target.checked
+                            ? [...done, key]
+                            : done.filter((k) => k !== key),
+                        )
+                      }
+                    />
+                    {tr(fa, en)}
+                  </label>
+                ))}
+              </details>
+            </>
           )}
           <div className="line">
             {!focus.unconfirmed_seconds && (
@@ -129,20 +194,11 @@ export function Timer() {
                     ? tr("مکث", "Pause")
                     : tr("ادامه", "Resume")}
                 </button>
-                <button
-                  className="primary"
-                  onClick={async () => {
-                    if (await run("finish", { id: focus.id, outcome })) out("");
-                  }}
-                >
+                <button className="primary" onClick={() => finish(false)}>
                   {tr("پایان جلسه", "Finish")}
                 </button>
                 {task && (
-                  <button
-                    onClick={() =>
-                      run("finish", { id: focus.id, outcome, complete: true })
-                    }
-                  >
+                  <button onClick={() => finish(true)}>
                     {tr("پایان و تکمیل کار", "Finish and complete task")}
                   </button>
                 )}
@@ -357,12 +413,39 @@ export function Reviews() {
             />
           ))}
         </div>
-        <button onClick={async () => show(await run("report", d, true))}>
+        <button
+          onClick={async () => show(await run("review_summary", d, true))}
+        >
           {l("preview")}
         </button>
         {preview && (
           <>
             <Summary report={preview} />
+            {preview.risks.map((x: Row) => (
+              <p key={x.id}>
+                {x.title} · {x.due_date} ·{" "}
+                {x.coverage < 1
+                  ? tr("شواهد ناکافی", "Incomplete evidence")
+                  : tr("هدف هنوز محقق نشده", "Target outstanding")}
+              </p>
+            ))}
+            {preview.unresolved.map((x: Row) => (
+              <p key={x.id}>
+                {tr("تعهد باز", "Open commitment")} · {x.title} · {x.due_date}
+              </p>
+            ))}
+            <details>
+              <summary>
+                {tr("پیشنهاد برای هفته بعد", "Propose next week")}
+              </summary>
+              <Planner
+                weekly
+                date={shift(
+                  periodStart(state.today, "weekly", state.settings),
+                  7,
+                )}
+              />
+            </details>
             {d.next_action && (
               <label>
                 <input
@@ -440,8 +523,9 @@ export function Reviews() {
   );
 }
 export function Recovery() {
-  const { state, tr, rows, go } = useApp();
-  const last = rows("study_sessions")[0];
+  const { state, tr, rows, go, run } = useApp();
+  const last = state.navigation?.previous;
+  const step = state.navigation?.restart_step;
   return (
     <>
       <section>
@@ -457,9 +541,53 @@ export function Recovery() {
         <p>
           {last?.title} · {last?.bookmark} · {last?.next_action}
         </p>
-        <button onClick={() => go("focus")}>
-          {tr("شروع پنج دقیقه", "Start five minutes")}
-        </button>
+        {step && (
+          <p>
+            {tr("گام کوچک", "Small restart")} · {step.title} · 5′
+          </p>
+        )}
+        {state.focus ? (
+          <button onClick={() => go("focus")}>
+            {tr("بازگشت به تمرکز", "Return to focus")}
+          </button>
+        ) : (
+          state.navigation?.state !== "pause" && (
+            <>
+              {step && (
+                <button
+                  onClick={async () => {
+                    if (
+                      await run("start", {
+                        mode: "quick",
+                        task_id: step.task_id,
+                        resource_id: step.resource_id,
+                      })
+                    )
+                      go("focus");
+                  }}
+                >
+                  {tr("شروع پنج دقیقه", "Start five minutes")}
+                </button>
+              )}
+              {last?.id && (
+                <button
+                  onClick={async () => {
+                    if (
+                      await run("start", {
+                        mode: "quick",
+                        resource_id: last.resource_id,
+                        node_id: last.node_id,
+                      })
+                    )
+                      go("focus");
+                  }}
+                >
+                  {tr("ادامه از آخرین نقطه", "Continue from last checkpoint")}
+                </button>
+              )}
+            </>
+          )
+        )}
       </section>
       <Records t="interruptions" />
       <Planner recover />

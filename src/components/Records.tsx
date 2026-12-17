@@ -155,6 +155,10 @@ export function Records({
           {custom?.(r)}
           <details>
             <summary>{tr("جزئیات", "Details")}</summary>
+            <p>
+              <small>{l("id")} · </small>
+              <bdi>{r.id}</bdi>
+            </p>
             {Object.entries(catalog[t].fields)
               .filter(([k]) => r[k] != null)
               .map(([k, f]) => (

@@ -291,7 +291,8 @@ export function Dashboard() {
       (t: Row) =>
         !nav.dependencies.some((x: Row) => x.task_id === t.id) &&
         !nav.requirements.some((x: Row) => x.task_id === t.id && !x.ready) &&
-        nav.state !== "pause",
+        nav.state !== "pause" &&
+        (nav.capacity == null || nav.actions.some((x: Row) => x.id === t.id)),
     ),
     r = d.report,
     fresh = !d.mission;
@@ -507,6 +508,18 @@ export function Dashboard() {
             {nav.recommended.estimate}′ / {nav.capacity}′
           </p>
         )}
+        <p>
+          <small>
+            {tr("آخرین فایل پشتیبان", "Latest backup file")} ·{" "}
+            {state.last_backup
+              ? new Date(
+                  Number(state.last_backup.name.split("-")[0]),
+                ).toLocaleString(fa ? "fa-IR" : "en", {
+                  timeZone: prefs.timezone || "UTC",
+                })
+              : "—"}
+          </small>
+        </p>
         {nav.missing.length > 0 && (
           <small>
             {tr("داده کافی نیست", "Insufficient data")} ·{" "}
@@ -518,6 +531,20 @@ export function Dashboard() {
             {tr("موانع، موعدها و گزینه‌ها", "Blockers, deadlines and options")}{" "}
             · {nav.conflicts?.length ?? 0}
           </summary>
+          {nav.goal_prerequisites.map((x: Row) => (
+            <p key={x.goal_key + x.prerequisite_key}>
+              {tr("پیش‌نیاز راهبردی", "Strategic prerequisite")} · {x.title} →{" "}
+              {x.goal_key}
+            </p>
+          ))}
+          {nav.goal_risks.map((x: Row) => (
+            <p key={x.id}>
+              {x.title} · {x.due_date} ·{" "}
+              {x.coverage < 1
+                ? tr("شاهد ناکافی", "Incomplete evidence")
+                : tr("هدف باز", "Target still open")}
+            </p>
+          ))}
           {nav.exams.map((x: Row) => (
             <p key={x.occurrence_key}>
               {x.title} · {x.start_date}
