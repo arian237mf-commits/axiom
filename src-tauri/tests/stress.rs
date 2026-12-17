@@ -43,7 +43,7 @@ fn specified_volume() {
     let hits = c.go("search", json!({"q":"تمرین ۱۲"}));
     assert!(!hits.as_array().unwrap().is_empty());
     println!(
-        "Rust debug fixture · reopen {open:?} · dashboard n=40 p50={}us p95={}us · knowledge DTO {q:?} · search {:?}",
+        "Rust fixture · reopen {open:?} · dashboard n=40 p50={}us p95={}us · knowledge DTO {q:?} · search {:?}",
         times[19],
         times[37],
         s.elapsed()

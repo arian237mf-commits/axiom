@@ -140,10 +140,30 @@ impl Service<'_> {
         }
         Ok(json!({"windows":windows,"recommend":high==2,"threshold":threshold}))
     }
-    pub(crate) fn review_report(&self, p: &V) -> R<V> {
+    pub(crate) fn review_summary(&self, p: &V) -> R<V> {
         let mut r = self.report(p)?;
-        r["goal_progress"] = json!(self.progress_tree(date(&r["to"])?)?);
+        let end = date(&r["to"])?;
+        let day_end = engines::schedule::stamp(self.tz, end + Duration::days(1), Time::MIN)?;
+        let anchor=self.one("SELECT plan_version_id id FROM daily_plans WHERE local_date=? ORDER BY revision_no LIMIT 1",&[r["to"].clone()])?;
+        let version = if anchor.is_object() {
+            anchor
+        } else {
+            self.one("SELECT id FROM plan_versions WHERE published_at_ms<? ORDER BY version_no DESC LIMIT 1",&[json!(day_end)])?
+        };
+        r["version"] = version["id"].clone();
+        let scores = if version["id"].is_string() {
+            self.version_scores(&version["id"], end)?
+        } else {
+            vec![]
+        };
+        let horizon = end + Duration::days(7);
+        r["risks"]=json!(scores.iter().filter(|g|date(&g["goal"]["due_date"]).is_ok_and(|d|d<=horizon) && (g["coverage"].as_f64()!=Some(1.) || g["value"].as_f64()!=Some(1.))).map(|g|json!({"id":g["goal"]["id"],"title":g["goal"]["title"],"due_date":g["goal"]["due_date"],"coverage":g["coverage"],"value":g["value"]})).collect::<Vec<_>>());
+        r["goal_progress"] = json!(scores);
         r["unresolved"]=json!(self.query("SELECT DISTINCT t.id,t.title,t.due_date,t.goal_id FROM daily_plans d JOIN daily_plan_items i ON i.daily_plan_id=d.id JOIN tasks t ON t.id=i.task_id WHERE d.local_date BETWEEN ? AND ? AND d.revision_no=(SELECT max(revision_no) FROM daily_plans x WHERE x.local_date=d.local_date) AND t.status NOT IN ('done','cancelled') AND t.deleted_at_ms IS NULL ORDER BY t.due_date,t.id",&[r["from"].clone(),r["to"].clone()])?);
+        Ok(r)
+    }
+    pub(crate) fn review_report(&self, p: &V) -> R<V> {
+        let r = self.review_summary(p)?;
         check(
             matches!(
                 s(&p["kind"]),

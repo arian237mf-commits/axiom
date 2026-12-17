@@ -340,16 +340,17 @@ impl Service<'_> {
             .map(|d| s(&d["task_id"]))
             .collect();
         let mut candidates = vec![];
-        let tasks=self.query("SELECT t.*,a.active,g.priority goal_priority,ar.target_bp,
- (SELECT sum(duration_seconds)/60.0 FROM study_sessions ss WHERE ss.deleted_at_ms IS NULL AND ss.area_id=t.area_id AND ss.local_date BETWEEN ? AND ?) actual
- FROM tasks t LEFT JOIN goals g ON g.id=t.goal_id AND g.deleted_at_ms IS NULL LEFT JOIN life_areas a ON a.id=t.area_id LEFT JOIN allocation_rules ar ON ar.area_id=t.area_id AND ar.deleted_at_ms IS NULL
+        let tasks=self.query("WITH used AS MATERIALIZED (SELECT area_id,sum(duration_seconds)/60.0 actual FROM study_sessions WHERE deleted_at_ms IS NULL AND local_date BETWEEN ? AND ? GROUP BY area_id)
+ SELECT t.id,t.title,t.status,t.next_action,t.area_id,t.priority,t.created_at_ms,t.due_date,t.due_at_ms,t.fixed,t.estimated_minutes,t.occurrence_key,t.goal_id,t.project_id,t.sort_order,a.active,g.priority goal_priority,ar.target_bp,used.actual,
+ g.deleted_at_ms closed_goal,p.status project_status
+ FROM tasks t LEFT JOIN used ON used.area_id=t.area_id LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN goals g ON g.id=t.goal_id LEFT JOIN life_areas a ON a.id=t.area_id LEFT JOIN allocation_rules ar ON ar.area_id=t.area_id AND ar.deleted_at_ms IS NULL
  WHERE t.status NOT IN ('done','cancelled','inbox') AND t.deleted_at_ms IS NULL AND (t.snoozed_until IS NULL OR t.snoozed_until<=?) AND NOT EXISTS(SELECT 1 FROM recurrence_rules rr WHERE rr.task_id=t.id AND rr.deleted_at_ms IS NULL)",&[json!(week),json!(week+Duration::days(6)),json!(day)])?;
         let series = self.series()?;
-        let weekly = if series["active_version_id"].is_null() {
-            0
+        let adjustment=self.one("SELECT shares_json FROM allocation_exceptions WHERE start_date<=?1 AND end_date>=?1 AND deleted_at_ms IS NULL",&[json!(day)])?;
+        let temporary = if adjustment.is_object() {
+            parse(&adjustment["shares_json"])?
         } else {
-            let active = self.get("plan_versions", &series["active_version_id"])?;
-            n(&parse(&active["snapshot_json"])?["plan"]["weekly_minutes"])
+            V::Null
         };
         let budget = if series["active_version_id"].is_null() {
             None
@@ -358,6 +359,7 @@ impl Service<'_> {
                 parse(&self.get("plan_versions", &series["active_version_id"])?["snapshot_json"])?;
             snapshot["plan"]["weekly_minutes"].as_i64()
         };
+        let weekly = budget.unwrap_or_default();
         let limit = match (budget, p["weekly_cap"].as_i64()) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
@@ -383,7 +385,12 @@ impl Service<'_> {
                 "critical" => 1.,
                 _ => 0.5,
             };
-            let target = weekly as f64 * n(&t["target_bp"]) as f64 / 10000.;
+            let share = if temporary.is_object() {
+                n(&temporary[s(&t["area_id"])])
+            } else {
+                n(&t["target_bp"])
+            };
+            let target = weekly as f64 * share as f64 / 10000.;
             let mut factors = [
                 priority,
                 if days == 999 {
@@ -421,6 +428,12 @@ impl Service<'_> {
                 Some("prerequisite".into())
             } else if waiting.contains(key) || t["status"] == "blocked" {
                 Some("blocked".into())
+            } else if (t["closed_goal"].is_number()
+                || matches!(s(&t["project_status"]), "archived" | "completed" | "paused"))
+                && t["fixed"] != 1
+                && t["priority"] != "critical"
+            {
+                Some("obsolete".into())
             } else if t["active"] == 0 && t["fixed"] != 1 {
                 Some("inactive".into())
             } else {
@@ -518,7 +531,11 @@ impl Service<'_> {
             "SELECT id FROM daily_plans WHERE local_date=? ORDER BY revision_no",
             &[cfg["date"].clone()],
         )?;
-        let id=self.put("daily_plans",&V::Null,json!({"local_date":cfg["date"],"timezone":self.tz.to_string(),"plan_version_id":self.series()?["active_version_id"],"revision_no":prev.len()+1,"baseline_revision":prev.first().map(|x|&x["id"]),"mode":cfg["mode"],"capacity_minutes":result.capacity,"proposal_json":json!(result).to_string(),"accepted_at_ms":self.now}),"PlanAccepted")?;
+        let mut saved = json!(result);
+        for key in ["start", "end", "mode", "reserve", "cap", "weekly_cap"] {
+            saved["constraints"][key] = cfg[key].clone();
+        }
+        let id=self.put("daily_plans",&V::Null,json!({"local_date":cfg["date"],"timezone":self.tz.to_string(),"plan_version_id":self.series()?["active_version_id"],"revision_no":prev.len()+1,"baseline_revision":prev.first().map(|x|&x["id"]),"mode":cfg["mode"],"capacity_minutes":result.capacity,"proposal_json":saved.to_string(),"accepted_at_ms":self.now}),"PlanAccepted")?;
         for (i, b) in result.blocks.iter().enumerate() {
             let mut data = json!({"daily_plan_id":id,"estimate_minutes":b.estimate,"sort_order":i,"planned_status":"committed"});
             data[if b.review {
@@ -665,6 +682,83 @@ impl Service<'_> {
             }
         }
         Ok(json!(generated))
+    }
+    pub(crate) fn change_tasks(&self, p: &V) -> R<V> {
+        let ids = list(&p["ids"]);
+        check(!ids.is_empty() && ids.len() <= 100, "LIMIT")?;
+        let mut unique = HashSet::new();
+        let mut changed = vec![];
+        for (i, id) in ids.iter().enumerate() {
+            let t = self.get("tasks", id)?;
+            check(
+                unique.insert(s(id)) && !matches!(s(&t["status"]), "cancelled" | "done"),
+                "TASK",
+            )?;
+            let patch = match s(&p["action"]) {
+                "cancel" => {
+                    check(
+                        p["confirm"] == true && t["fixed"] != 1 && t["priority"] != "critical",
+                        "FIXED",
+                    )?;
+                    json!({"status":"cancelled","reason":p["reason"]})
+                }
+                "defer" => {
+                    check(t["fixed"] != 1, "FIXED")?;
+                    check(date(&p["date"])? > self.today, "DATE")?;
+                    json!({"snoozed_until":p["date"]})
+                }
+                "order" => json!({"sort_order":i as i64}),
+                "priority" => {
+                    check(
+                        matches!(s(&p["priority"]), "low" | "normal" | "high" | "critical"),
+                        "TASK",
+                    )?;
+                    json!({"priority":p["priority"]})
+                }
+                _ => return Err(err("ACTION")),
+            };
+            self.put("tasks", id, patch, "BatchEdited")?;
+            changed.push(self.one("SELECT event_id FROM sync_events WHERE entity_type='tasks' AND entity_id=? ORDER BY device_seq DESC LIMIT 1",std::slice::from_ref(id))?["event_id"].clone());
+        }
+        Ok(json!(changed))
+    }
+    pub(crate) fn undo_tasks(&self, p: &V) -> R<V> {
+        let events = list(&p["events"]);
+        check(!events.is_empty() && events.len() <= 100, "LIMIT")?;
+        for event in events {
+            let r=self.one("SELECT e.entity_id,e.device_seq,e.payload_json,e.base_revision FROM sync_events e JOIN audit_log a ON a.id=e.event_id WHERE e.event_id=? AND e.entity_type='tasks' AND a.action='BatchEdited'",std::slice::from_ref(event))?;
+            let id = &r["entity_id"];
+            let current = self.get("tasks", id)?;
+            check(
+                n(&current["revision"]) == n(&r["base_revision"]) + 1,
+                "STALE",
+            )?;
+            let mut patch = parse(&r["payload_json"])?;
+            let fields = patch.as_object_mut().ok_or(err("FIELDS"))?;
+            fields.remove("revision");
+            fields.remove("updated_at_ms");
+            let history=self.query("SELECT payload_json FROM sync_events WHERE entity_type='tasks' AND entity_id=? AND device_seq<? ORDER BY device_seq DESC",&[id.clone(),r["device_seq"].clone()])?;
+            let values = history
+                .iter()
+                .map(|e| parse(&e["payload_json"]))
+                .collect::<R<Vec<_>>>()?;
+            for (k, v) in patch.as_object_mut().ok_or(err("FIELDS"))? {
+                check(
+                    matches!(
+                        k.as_str(),
+                        "status" | "reason" | "snoozed_until" | "sort_order" | "priority"
+                    ),
+                    "FIELD",
+                )?;
+                *v = values
+                    .iter()
+                    .find_map(|r| r.get(k))
+                    .cloned()
+                    .unwrap_or(V::Null);
+            }
+            self.put("tasks", id, patch, "BatchUndone")?;
+        }
+        Ok(json!(events.len()))
     }
     pub(crate) fn task_action(&self, op: &str, p: &V) -> R<V> {
         let id = &p["id"];

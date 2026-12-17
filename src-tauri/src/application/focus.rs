@@ -180,7 +180,7 @@ impl Service<'_> {
                             .filter(|x| !x.trim().is_empty())
                             .or(task["title"].as_str())
                             .unwrap_or("Focus");
-                        self.put("study_sessions",&V::Null,json!({"title":title,"goal_id":task["goal_id"],"task_id":row["task_id"],"node_id":row["node_id"],"area_id":row["area_id"],"resource_id":row["resource_id"],"focus_session_id":id,"local_date":dt.date_naive(),"start":dt.format("%H:%M").to_string(),"start_at_ms":start,"end_at_ms":self.now,"duration_seconds":total,"timezone":tz.to_string(),"language_id":context["language_id"],"outcome":p["outcome"],"next_action":p["next_action"],"bookmark":p["bookmark"]}),"StudySessionFinished")?;
+                        self.put("study_sessions",&V::Null,json!({"title":title,"goal_id":task["goal_id"],"task_id":row["task_id"],"node_id":row["node_id"],"area_id":row["area_id"],"resource_id":row["resource_id"],"focus_session_id":id,"local_date":dt.date_naive(),"start":dt.format("%H:%M").to_string(),"start_at_ms":start,"end_at_ms":self.now,"duration_seconds":total,"timezone":tz.to_string(),"language_id":context["language_id"],"outcome":p["outcome"],"next_action":p["next_action"],"bookmark":p["bookmark"],"checklist":p["checklist"]}),"StudySessionFinished")?;
                         if !row["resource_id"].is_null() && !p["bookmark"].is_null() {
                             self.put(
                                 "resources",

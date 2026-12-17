@@ -12,7 +12,14 @@ impl Service<'_> {
         ORDER BY t.fixed IS 1 DESC,t.priority IS 'critical' DESC,t.due_date,t.id",&[json!(self.today),json!(self.now)])
     }
     pub(crate) fn navigation(&self, p: &V, report: &V) -> R<V> {
+        let accepted=self.one("SELECT id,timezone,plan_version_id,revision_no,json_extract(proposal_json,'$.constraints') constraints_json FROM daily_plans WHERE local_date=? ORDER BY revision_no DESC LIMIT 1",&[json!(self.today)])?;
         let mut cfg = p["input"].clone();
+        if cfg.is_null()
+            && accepted["constraints_json"].is_string()
+            && accepted["timezone"] == self.tz.to_string()
+        {
+            cfg = parse(&accepted["constraints_json"])?;
+        }
         if cfg.is_null() {
             cfg = json!({});
         }
@@ -31,6 +38,39 @@ impl Service<'_> {
             r => json!(r?),
         };
         let active = self.series()?["active_version_id"].clone();
+        let goals = self.progress_tree(self.today)?;
+        let mut goal_blockers = vec![];
+        let mut goal_risks = vec![];
+        if active.is_string() {
+            let doc = parse(&self.get("plan_versions", &active)?["snapshot_json"])?;
+            let by_key: HashMap<_, _> = goals
+                .iter()
+                .map(|g| (s(&g["goal"]["stable_id"]), g))
+                .collect();
+            for dep in list(&doc["goal_dependencies"]) {
+                let Some(pre) = by_key.get(s(&dep["prerequisite_key"])) else {
+                    continue;
+                };
+                if pre["value"].as_f64() != Some(1.) || pre["coverage"].as_f64() != Some(1.) {
+                    goal_blockers.push(json!({"goal_key":dep["goal_key"],"prerequisite_key":dep["prerequisite_key"],"title":pre["goal"]["title"],"level":pre["value"],"coverage":pre["coverage"]}));
+                }
+            }
+            for goal in &goals {
+                for part in std::iter::once(goal).chain(list(&goal["milestones"])) {
+                    let data = if part["goal"].is_object() {
+                        &part["goal"]
+                    } else {
+                        part
+                    };
+                    if date(&data["due_date"]).is_ok_and(|d| d <= self.today + Duration::days(7))
+                        && (part["value"].as_f64() != Some(1.)
+                            || part["coverage"].as_f64() != Some(1.))
+                    {
+                        goal_risks.push(json!({"id":data["id"],"title":data["title"],"due_date":data["due_date"],"value":part["value"],"coverage":part["coverage"]}));
+                    }
+                }
+            }
+        }
         if active.is_null() {
             unknown.push("strategy");
         }
@@ -38,7 +78,7 @@ impl Service<'_> {
         if alignment["drift"].is_null() {
             unknown.push("alignment");
         }
-        let last=self.one("SELECT id,local_date,next_action,bookmark,task_id,resource_id,node_id FROM study_sessions WHERE deleted_at_ms IS NULL ORDER BY end_at_ms DESC,id LIMIT 1",&[])?;
+        let last=self.one("SELECT id,title,local_date,next_action,bookmark,task_id,resource_id,node_id FROM study_sessions WHERE deleted_at_ms IS NULL ORDER BY end_at_ms DESC,id LIMIT 1",&[])?;
         if !list(&report["series"]).iter().any(|d| n(&d["seconds"]) > 0) {
             unknown.push("activity");
         }
@@ -123,6 +163,16 @@ impl Service<'_> {
             actions.push(action);
         }
         let due = self.due_count()?;
+        let active_focus = self.active()?;
+        let mut restart = V::Null;
+        if cfg["mode"] != "rest"
+            && active_focus.is_null()
+            && let Some(action) = actions
+                .iter()
+                .find(|a| a["review"] != true && n(&a["estimate"]) >= 5)
+        {
+            restart = json!({"task_id":action["id"],"title":action["title"],"start":action["start"],"minutes":5,"resource_id":action["resource_id"]});
+        }
         let deferred = (due - actions.iter().filter(|r| r["review"] == true).count() as i64).max(0);
         let paused=self.one("SELECT id FROM interruptions WHERE status='pause' AND deleted_at_ms IS NULL AND start_date<=?1 AND coalesce(end_date,?1)>=?1 LIMIT 1",&[json!(self.today)])?;
         let mut adjust = vec![];
@@ -162,7 +212,7 @@ impl Service<'_> {
         };
         let backlog = if recovery { self.backlog()? } else { vec![] };
         Ok(
-            json!({"state":state,"revision":self.rev,"date":self.today,"version":active,"goals":self.progress_tree(self.today)?,"deadlines":risks,"exams":exams,"dependencies":deps,"requirements":needs,"due":due,"deferred_reviews":deferred,"projects":projects,"exceptions":report["exceptions"],"alignment":alignment,"restart":report["restart"],"previous":last,"backlog":backlog,"adjustments":adjust,"missing":unknown,"recommended":actions.first(),"actions":actions,"capacity":plan["capacity"],"conflicts":plan["rejected"],"proposal":plan,"input":cfg}),
+            json!({"state":state,"accepted":accepted,"goal_prerequisites":goal_blockers,"goal_risks":goal_risks,"focus":active_focus,"restart_step":restart,"revision":self.rev,"date":self.today,"version":active,"goals":goals,"deadlines":risks,"exams":exams,"dependencies":deps,"requirements":needs,"due":due,"deferred_reviews":deferred,"projects":projects,"exceptions":report["exceptions"],"alignment":alignment,"restart":report["restart"],"previous":last,"backlog":backlog,"adjustments":adjust,"missing":unknown,"recommended":actions.first(),"actions":actions,"capacity":plan["capacity"],"conflicts":plan["rejected"],"proposal":plan,"input":cfg}),
         )
     }
 }

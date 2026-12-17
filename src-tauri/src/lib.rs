@@ -191,6 +191,13 @@ impl App {
             }
             _ => {}
         }
+        let latest_backup = if r.op == "state" && r.payload["route"] == "dashboard" {
+            self.backups()?
+                .into_iter()
+                .find(|x| !s(&x["name"]).contains("-import-"))
+        } else {
+            None
+        };
         let tx = self
             .db
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
@@ -222,7 +229,8 @@ impl App {
         let p = &r.payload;
         check(p.to_string().len() <= 8_388_608, "LIMIT")?;
         let v=match r.op.as_str(){
- "state"=>a.state(p,self.demo)?,
+ "state"=>{let mut state=a.state(p,self.demo)?;if let Some(file)=latest_backup{state["last_backup"]=file;}state},
+ "review_summary"=>a.review_summary(p)?,
  "list"=>a.page(p)?,"search"=>a.search(p)?,"record"=>{let t=s(&p["table"]);check(CATALOG[t]["internal"]==false,"TABLE")?;a.get(t,&p["id"])?},"dashboard"=>a.dashboard(p)?,
  "health"=>health(&tx)?,
  "history"=>{let t=s(&p["table"]);check(matches!(t,"projects"|"ideas"|"experiments"),"TABLE")?;a.get(t,&p["id"])?;json!(a.query("SELECT a.action,a.at_ms,a.revision_after,coalesce(e.payload_json,a.diff_json) diff_json FROM audit_log a LEFT JOIN sync_events e ON e.event_id=a.id WHERE a.entity_type=? AND a.entity_id=? ORDER BY a.revision_after DESC,a.at_ms DESC,a.id",&[p["table"].clone(),p["id"].clone()])?)},

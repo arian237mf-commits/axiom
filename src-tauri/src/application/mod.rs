@@ -36,10 +36,13 @@ impl Service<'_> {
         } else {
             "deleted_at_ms IS NULL"
         };
+        let order = if t == "tasks" {
+            "sort_order IS NULL,sort_order,updated_at_ms DESC,id"
+        } else {
+            "updated_at_ms DESC,id"
+        };
         let items = self.query(
-            &format!(
-                "SELECT * FROM {t} WHERE {filter} ORDER BY updated_at_ms DESC,id LIMIT 100 OFFSET ?"
-            ),
+            &format!("SELECT * FROM {t} WHERE {filter} ORDER BY {order} LIMIT 100 OFFSET ?"),
             &[json!(offset)],
         )?;
         let total = scalar(self.db, &format!("SELECT count(*) FROM {t} WHERE {filter}"))?;
@@ -99,6 +102,9 @@ impl Service<'_> {
         }
         if matches!(s(&p["route"]), "analytics" | "reviews" | "recovery") {
             result["report"] = self.report(&V::Null)?;
+            if p["route"] == "recovery" {
+                result["navigation"] = self.navigation(&V::Null, &result["report"])?;
+            }
         }
         Ok(result)
     }
@@ -395,6 +401,8 @@ impl Service<'_> {
                 }
                 Ok(json!({"count":count}))
             }
+            "change_tasks" => self.change_tasks(p),
+            "undo_tasks" => self.undo_tasks(p),
             "complete" | "split" => self.task_action(op, p),
             "accept" => self.accept(p),
             "accept_week" => self.week(p, true),

@@ -88,16 +88,17 @@ impl Service<'_> {
             .filter(|x| n(&x["end_at_ms"]) > self.now)
             .take(4)
             .collect::<Vec<_>>();
-        let due = self.due_count()?;
+
         let from = self.today - Duration::days(if p["period"] == "month" { 29 } else { 6 });
         let report = self.report(&json!({"from":from}))?;
+        let navigation = self.navigation(&V::Null, &report)?;
         let domains=self.query("SELECT a.id,a.title,a.color, (SELECT count(*) FROM knowledge_nodes k WHERE k.area_id=a.id AND k.deleted_at_ms IS NULL) topics,
  (SELECT count(*) FROM knowledge_nodes k WHERE k.area_id=a.id AND k.deleted_at_ms IS NULL AND (trim(coalesce(k.studied_output,''))!='' OR EXISTS(SELECT 1 FROM study_sessions ss WHERE ss.node_id=k.id AND ss.deleted_at_ms IS NULL AND trim(coalesce(ss.outcome,''))!=''))) studied,
  (SELECT count(DISTINCT k.id) FROM knowledge_nodes k JOIN mastery_evidence e ON k.id=e.node_id JOIN assessments aa ON e.assessment_id=aa.id WHERE k.area_id=a.id AND e.verified=1 AND k.deleted_at_ms IS NULL AND aa.deleted_at_ms IS NULL AND e.deleted_at_ms IS NULL) verified
  FROM life_areas a WHERE a.deleted_at_ms IS NULL AND a.active IS NOT 0 ORDER BY a.sort_order,a.title LIMIT 20",&[])?;
         let next=self.one("SELECT g.id,g.title,g.why,m.title milestone,m.due_date FROM goals g LEFT JOIN milestones m ON m.goal_id=g.id AND m.deleted_at_ms IS NULL WHERE g.deleted_at_ms IS NULL ORDER BY m.due_date IS NULL,m.due_date,g.sort_order LIMIT 1",&[])?;
         Ok(
-            json!({"navigation":self.navigation(&V::Null,&report)?,"mission":doc["plan"],"draft":!series.is_null()&&active.is_null(),"phase":phase,"next":next,"plan":plan,"tasks":tasks,"deadlines":deadlines,"events":upcoming,"due":due,"report":report,"areas":domains}),
+            json!({"navigation":navigation,"mission":doc["plan"],"draft":!series.is_null()&&active.is_null(),"phase":phase,"next":next,"plan":plan,"tasks":tasks,"deadlines":deadlines,"events":upcoming,"due":navigation["due"],"report":report,"areas":domains}),
         )
     }
 }

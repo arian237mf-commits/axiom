@@ -240,16 +240,18 @@ impl Service<'_> {
     pub(crate) fn atlas(&self, p: &V) -> R<V> {
         let offset = n(&p["offset"]).max(0);
         let query = json!(s(&p["q"]));
-        let nodes=self.query("WITH upcoming AS MATERIALIZED (SELECT node_id,min(due_date) due FROM review_items WHERE node_id IS NOT NULL AND active IS NOT 0 AND deleted_at_ms IS NULL GROUP BY node_id), evidence AS (SELECT e.*,row_number() OVER(PARTITION BY e.node_id ORDER BY effective_date DESC,e.created_at_ms DESC,e.rowid DESC) rn FROM mastery_evidence e JOIN assessments a ON a.id=e.assessment_id AND a.node_id=e.node_id WHERE e.verified=1 AND e.deleted_at_ms IS NULL AND a.deleted_at_ms IS NULL)
+        let nodes=self.query("WITH previous AS MATERIALIZED (SELECT i.node_id,max(l.local_date) day FROM review_items i JOIN review_logs l ON l.review_item_id=i.id WHERE i.deleted_at_ms IS NULL AND i.node_id IS NOT NULL GROUP BY i.node_id), upcoming AS MATERIALIZED (SELECT node_id,min(due_date) due FROM review_items WHERE node_id IS NOT NULL AND active IS NOT 0 AND deleted_at_ms IS NULL GROUP BY node_id), evidence AS (SELECT e.*,row_number() OVER(PARTITION BY e.node_id ORDER BY effective_date DESC,e.created_at_ms DESC,e.rowid DESC) rn FROM mastery_evidence e JOIN assessments a ON a.id=e.assessment_id AND a.node_id=e.node_id WHERE e.verified=1 AND e.deleted_at_ms IS NULL AND a.deleted_at_ms IS NULL)
  SELECT k.*,e.claimed_level level,e.effective_date, (e.effective_date<?) stale,
  (SELECT count(*) FROM study_sessions ss WHERE ss.node_id=k.id AND ss.deleted_at_ms IS NULL) sessions,
  upcoming.due due,
+ previous.day last_review,
  (trim(coalesce(k.studied_output,''))!='' OR EXISTS(SELECT 1 FROM study_sessions ss WHERE ss.node_id=k.id AND ss.deleted_at_ms IS NULL AND trim(coalesce(ss.outcome,''))!='')) studied
- FROM knowledge_nodes k LEFT JOIN upcoming ON upcoming.node_id=k.id LEFT JOIN evidence e ON e.node_id=k.id AND e.rn=1 WHERE k.deleted_at_ms IS NULL AND instr(normalize(k.title),normalize(?))>0 ORDER BY k.sort_order,k.id LIMIT 500 OFFSET ?",&[json!(self.today-Duration::days(self.settings["fresh_days"].as_i64().unwrap_or(90).clamp(1,3650))),query.clone(),json!(offset)])?;
+ FROM knowledge_nodes k LEFT JOIN previous ON previous.node_id=k.id LEFT JOIN upcoming ON upcoming.node_id=k.id LEFT JOIN evidence e ON e.node_id=k.id AND e.rn=1 WHERE k.deleted_at_ms IS NULL AND instr(normalize(k.title),normalize(?))>0 ORDER BY k.sort_order,k.id LIMIT 500 OFFSET ?",&[json!(self.today-Duration::days(self.settings["fresh_days"].as_i64().unwrap_or(90).clamp(1,3650))),query.clone(),json!(offset)])?;
         let edges = self.query(
             "WITH visible AS MATERIALIZED (SELECT id FROM knowledge_nodes WHERE deleted_at_ms IS NULL AND instr(normalize(title),normalize(?))>0 ORDER BY sort_order,id LIMIT 500 OFFSET ?) SELECT * FROM knowledge_edges WHERE deleted_at_ms IS NULL AND from_node_id IN visible AND to_node_id IN visible ORDER BY id",
             &[query.clone(),json!(offset)],
         )?;
+        let exercises=self.one("SELECT count(distinct coalesce(nullif(trim(unique_problem_key),''),id)) unique_count,count(*) FILTER(WHERE independent=1) independent,count(*) FILTER(WHERE independent=0) assisted,count(*) FILTER(WHERE independent IS NULL) unclassified FROM problem_records WHERE deleted_at_ms IS NULL",&[])?;
         let mut courses: std::collections::BTreeMap<String, [i64; 4]> = Default::default();
         // Aggregate all topics independently of the rendering limit.
         let summaries=self.query("WITH latest AS (SELECT e.node_id,e.claimed_level,row_number() OVER(PARTITION BY e.node_id ORDER BY effective_date DESC,e.created_at_ms DESC,e.rowid DESC) ord FROM mastery_evidence e JOIN assessments a ON a.id=e.assessment_id AND a.node_id=e.node_id WHERE e.verified=1 AND e.deleted_at_ms IS NULL AND a.deleted_at_ms IS NULL)
@@ -308,7 +310,7 @@ impl Service<'_> {
             x[3] += n(&k["mastered"]);
         }
         Ok(
-            json!({"chapters":summaries,"imbalance":imbalance,"warnings":warnings,"nodes":nodes,"edges":edges,"courses":courses,"offset":offset,"total":self.one("SELECT count(*) total FROM knowledge_nodes WHERE deleted_at_ms IS NULL AND instr(normalize(title),normalize(?))>0",&[query])?["total"]}),
+            json!({"exercises":exercises,"chapters":summaries,"imbalance":imbalance,"warnings":warnings,"nodes":nodes,"edges":edges,"courses":courses,"offset":offset,"total":self.one("SELECT count(*) total FROM knowledge_nodes WHERE deleted_at_ms IS NULL AND instr(normalize(title),normalize(?))>0",&[query])?["total"]}),
         )
     }
 }
