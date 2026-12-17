@@ -90,8 +90,13 @@ function Measure-AxiomTree([string]$Phase) {
         } else { Write-AxiomEvidence "Resident $Phase membership changed" }
     } catch { Write-AxiomEvidence "Resident $Phase counter unavailable" }
     try {
-        $count = @(Get-NetTCPConnection -ErrorAction Stop | Where-Object { ($ids -contains $_.OwningProcess) -and ($_.State -in 'Established','SynSent') -and ($_.RemoteAddress -notin '127.0.0.1','::1') }).Count
-        Write-AxiomEvidence "Network $Phase non-loopback TCP snapshot $count"
+        $connections = @(Get-NetTCPConnection -ErrorAction Stop | Where-Object { ($ids -contains $_.OwningProcess) -and ($_.State -in 'Established','SynSent') -and (![Net.IPAddress]::IsLoopback([Net.IPAddress]$_.RemoteAddress)) })
+        Write-AxiomEvidence "Network $Phase non-loopback TCP snapshot $($connections.Count)"
+        foreach ($connection in $connections) {
+            $owner = Get-Process -Id $connection.OwningProcess -ErrorAction SilentlyContinue
+            $role = if (!$owner) { 'exited' } elseif ($owner.Id -eq $instance.Id) { 'main' } elseif ($owner.ProcessName -eq 'msedgewebview2') { 'WebView2' } else { 'other' }
+            Write-AxiomEvidence "Network $Phase owner $role port $($connection.RemotePort) state $($connection.State)"
+        }
     } catch { Write-AxiomEvidence "Network $Phase TCP snapshot unavailable" }
 }
 function Test-AxiomInteraction([string]$Key,[string]$Target) {
@@ -99,8 +104,10 @@ function Test-AxiomInteraction([string]$Key,[string]$Target) {
         $shell = New-Object -ComObject WScript.Shell
         if (!$shell.AppActivate($instance.Id)) { Write-AxiomEvidence "Interaction $Target foreground unavailable"; return }
         Start-Sleep -Milliseconds 75
+        $instance.Refresh()
+        if ($instance.MainWindowTitle -eq "AXIOM | $Target") { Write-AxiomEvidence "Interaction $Target already active, no measurement"; return }
         $timer = [Diagnostics.Stopwatch]::StartNew()
-        $shell.SendKeys("^+$Key")
+        $shell.SendKeys("^+($Key)")
         do {
             Start-Sleep -Milliseconds 20
             $instance.Refresh()
@@ -112,6 +119,22 @@ function Test-AxiomInteraction([string]$Key,[string]$Target) {
             }
         } while ($timer.Elapsed.TotalSeconds -lt 5)
         Write-AxiomEvidence "Interaction $Target response unconfirmed"
+        if ($Target -ne 'Dashboard') {
+            # A repeat via the alternate native SendKeys implementation still
+            # requires a real foreground and a transition to a new route.
+            Add-Type -AssemblyName System.Windows.Forms
+            $timer.Restart()
+            [System.Windows.Forms.SendKeys]::SendWait("^+$Key")
+            do {
+                Start-Sleep -Milliseconds 25
+                $instance.Refresh()
+                if ($instance.MainWindowTitle -eq "AXIOM | $Target") {
+                    Write-AxiomEvidence "Interaction $Target retry to paint $($timer.ElapsedMilliseconds) ms launch to response $($launchClock.ElapsedMilliseconds) ms"
+                    Measure-AxiomTree $Target
+                    return
+                }
+            } while ($timer.Elapsed.TotalSeconds -lt 3)
+        }
     } catch { Write-AxiomEvidence "Interaction $Target automation unavailable" }
 }
 Write-AxiomEvidence "Revision $env:GITHUB_SHA"

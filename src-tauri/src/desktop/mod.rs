@@ -96,6 +96,9 @@ fn configure(app: &AppHandle, p: &Value) {
     if p["widget"] == 1 {
         let w = app.get_webview_window("widget").or_else(|| {
             WebviewWindowBuilder::new(app, "widget", WebviewUrl::App("index.html#/widget".into()))
+                .additional_browser_args(
+                    "--disable-background-networking --disable-sync --no-first-run",
+                )
                 .title("AXIOM · Focus")
                 .inner_size(346., 286.)
                 .min_inner_size(280., 200.)
