@@ -86,6 +86,7 @@ impl Service<'_> {
             let mut resource = p["resource_id"].clone();
             if !p["task_id"].is_null() {
                 let t = self.get("tasks", &p["task_id"])?;
+                self.check_ready(&p["task_id"])?;
                 if project.is_null() {
                     project = t["project_id"].clone();
                 } else {

@@ -88,6 +88,10 @@ pub struct Proposal {
     pub capacity: i64,
     pub windows: Vec<Window>,
     pub revision: i64,
+    pub strategy: &'static str,
+    pub expansions: usize,
+    pub conditional: Vec<(String, String)>,
+    pub rejected: Vec<(String, String)>,
 }
 pub fn propose(
     day: Date,
@@ -112,6 +116,7 @@ pub fn propose(
             .then(a.id.cmp(&b.id))
     });
     let mut p = Proposal {
+        strategy: "first-fit",
         capacity: cap,
         windows: windows.clone(),
         ..Default::default()
@@ -122,7 +127,21 @@ pub fn propose(
         let slot = windows
             .iter_mut()
             .find(|(a, b)| *a + m <= (*b).min(deadline) && m + p.total <= cap);
-        if slot.is_none() || t.blocked.is_some() {
+        if slot.is_none()
+            || t.blocked.is_some()
+            || m <= 0
+            || (t.fixed && t.due.is_some_and(|d| d < day))
+        {
+            p.rejected.push((
+                t.id.clone(),
+                t.blocked.clone().unwrap_or_else(|| {
+                    if t.fixed {
+                        "deadline".into()
+                    } else {
+                        "capacity".into()
+                    }
+                }),
+            ));
             if t.fixed || t.due.is_some_and(|x| x <= day) {
                 p.conflicts.push(t.title.clone())
             }
@@ -148,4 +167,131 @@ pub fn propose(
         });
     }
     p
+}
+
+// Integer tie breakers keep identical input stable across platforms. No clock
+// deadline or randomized hash iteration can change a preview during acceptance.
+#[derive(Default, Clone)]
+struct State {
+    free: Vec<Window>,
+    selected: Vec<(usize, usize)>,
+    rank: (usize, usize, i64, i64),
+}
+fn benefit(task: &Candidate, day: Date, weights: [f64; 5]) -> (usize, usize, i64) {
+    let points = task
+        .factors
+        .iter()
+        .zip(weights)
+        .map(|(x, y)| x * y)
+        .sum::<f64>();
+    (
+        usize::from(task.fixed),
+        usize::from(task.due.is_some_and(|d| d <= day) && !task.review),
+        (points * 10000.).round() as i64,
+    )
+}
+/// Explore skip and placement in each gap. Retain a bounded frontier,
+/// compare the result to the incumbent and leave the tail to first-fit.
+pub fn optimize(
+    day: Date,
+    windows: Vec<Window>,
+    cap: i64,
+    weights: [f64; 5],
+    mut jobs: Vec<Candidate>,
+) -> Proposal {
+    if jobs.len() > 512 || cap == 0 || windows.len() > 16 {
+        let mut p = propose(day, windows, cap, weights, jobs);
+        p.strategy = "bounded-fallback";
+        return p;
+    }
+    let mut base = propose(day, windows.clone(), cap, weights, jobs.clone());
+    jobs.sort_by_key(|c| {
+        (
+            !c.fixed,
+            c.cutoff.unwrap_or(i64::MAX),
+            c.due.unwrap_or(Date::MAX),
+            std::cmp::Reverse(benefit(c, day, weights).2),
+            c.created,
+            c.id.clone(),
+        )
+    });
+    let mut frontier = vec![State {
+        free: windows.clone(),
+        ..State::default()
+    }];
+    let mut visits = 0;
+    for (i, t) in jobs.iter().enumerate().take(24) {
+        if t.blocked.is_some() || t.fixed && t.due.is_some_and(|d| d < day) {
+            continue;
+        }
+        let m = t.minutes.unwrap_or(if t.review { 3 } else { 25 });
+        if m <= 0 {
+            continue;
+        }
+        let (fixed, due, score) = benefit(t, day, weights);
+        let mut next = vec![];
+        for state in frontier {
+            for (j, &(start, end)) in state.free.iter().enumerate() {
+                visits += 1;
+                if start + m > end.min(t.cutoff.unwrap_or(i64::MAX)) || state.rank.3 + m > cap {
+                    continue;
+                }
+                let mut branch = state.clone();
+                branch.rank.0 += fixed;
+                branch.rank.1 += due;
+                branch.rank.2 += score;
+                branch.rank.3 += m;
+                branch.free[j].0 += m;
+                branch.selected.push((i, j));
+                next.push(branch);
+            }
+            next.push(state);
+        }
+        next.sort_by_key(|x| std::cmp::Reverse(x.rank));
+        next.dedup_by(|a, b| a.free == b.free && a.rank == b.rank);
+        next.truncate(24);
+        frontier = next;
+    }
+    let best = &frontier[0];
+    let mut gaps = windows.clone();
+    let mut chosen = vec![];
+    for &(i, j) in &best.selected {
+        let mut block = propose(day, vec![gaps[j]], cap, weights, vec![jobs[i].clone()]);
+        gaps[j].0 += block.total;
+        chosen.append(&mut block.blocks);
+    }
+    let selected: std::collections::HashSet<_> = chosen.iter().map(|b| b.id.as_str()).collect();
+    let mut alternative = propose(
+        day,
+        gaps,
+        cap - best.rank.3,
+        weights,
+        jobs.iter()
+            .filter(|t| !selected.contains(t.id.as_str()))
+            .cloned()
+            .collect(),
+    );
+    alternative.blocks.extend(chosen);
+    alternative.blocks.sort_by_key(|b| b.start);
+    alternative.windows = windows;
+    alternative.capacity = cap;
+    alternative.total += best.rank.3;
+    let value = |p: &Proposal| {
+        let ids: std::collections::HashSet<_> = p.blocks.iter().map(|b| b.id.as_str()).collect();
+        jobs.iter()
+            .filter(|t| ids.contains(t.id.as_str()))
+            .map(|t| benefit(t, day, weights))
+            .fold((0, 0, 0, p.total), |(a, b, c, m), (x, y, z)| {
+                (a + x, b + y, c + z, m)
+            })
+    };
+    let p = if value(&alternative) > value(&base) {
+        alternative.strategy = "beam";
+        &mut alternative
+    } else {
+        base.strategy = "incumbent";
+        &mut base
+    };
+    p.expansions = visits;
+    std::mem::take(p)
 }

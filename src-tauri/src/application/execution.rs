@@ -174,9 +174,34 @@ impl Service<'_> {
         Ok(out)
     }
     pub(crate) fn proposal(&self, p: &V) -> R<Proposal> {
-        self.select_day(p, &HashSet::new())
+        self.select_day(p, &HashSet::new(), &HashSet::new(), None)
     }
-    fn select_day(&self, p: &V, assigned: &HashSet<String>) -> R<Proposal> {
+    pub(super) fn requirements(&self) -> R<Vec<V>> {
+        self.query("WITH RECURSIVE needs(task_id,node_id,required) AS (
+ SELECT task_id,node_id,coalesce(required_level,3) FROM task_knowledge_links WHERE deleted_at_ms IS NULL AND hard=1 AND trim(coalesce(override_reason,''))=''
+ UNION SELECT p.task_id,e.from_node_id,coalesce(e.required_level,3) FROM needs p JOIN knowledge_edges e ON e.to_node_id=p.node_id WHERE e.deleted_at_ms IS NULL AND e.edge_type='prerequisite' AND e.hard=1 AND trim(coalesce(e.override_reason,''))=''),
+ evidence AS (SELECT m.*,row_number() OVER(PARTITION BY m.node_id ORDER BY m.effective_date DESC,m.created_at_ms DESC,m.rowid DESC) rn FROM mastery_evidence m JOIN assessments a ON a.id=m.assessment_id AND a.node_id=m.node_id AND a.deleted_at_ms IS NULL WHERE m.verified=1 AND m.deleted_at_ms IS NULL AND m.effective_date<=?)
+ SELECT p.task_id,p.node_id,k.title,max(p.required) required,m.id evidence_id,m.assessment_id,m.effective_date,m.claimed_level level FROM needs p JOIN tasks t ON t.id=p.task_id AND t.status NOT IN ('cancelled','done') AND t.deleted_at_ms IS NULL LEFT JOIN knowledge_nodes k ON k.id=p.node_id AND k.deleted_at_ms IS NULL LEFT JOIN evidence m ON m.node_id=k.id AND m.rn=1 GROUP BY p.task_id,p.node_id ORDER BY p.task_id,p.node_id",&[json!(self.today)])
+    }
+    pub(super) fn dependencies(&self) -> R<Vec<V>> {
+        self.query("SELECT d.dependent_task_id task_id,d.prerequisite_task_id prerequisite,t.due_date,t.fixed FROM task_dependencies d JOIN tasks t ON t.id=d.dependent_task_id AND t.deleted_at_ms IS NULL AND t.status NOT IN ('done','cancelled') LEFT JOIN tasks pre ON pre.id=d.prerequisite_task_id AND pre.deleted_at_ms IS NULL WHERE d.deleted_at_ms IS NULL AND d.hard IS NOT 0 AND coalesce(pre.status,'')!='done' ORDER BY d.id",&[])
+    }
+    pub(super) fn check_ready(&self, id: &V) -> R<()> {
+        check(
+            !self.dependencies()?.iter().any(|d| d["task_id"] == *id)
+                && !self.requirements()?.iter().any(|d| {
+                    d["task_id"] == *id && d["level"].as_i64().unwrap_or(-1) < n(&d["required"])
+                }),
+            "BLOCKED",
+        )
+    }
+    fn select_day(
+        &self,
+        p: &V,
+        assigned: &HashSet<String>,
+        prior: &HashSet<String>,
+        replacing: Option<Date>,
+    ) -> R<Proposal> {
         let day = date(&p["date"])?;
         let mode = s(&p["mode"]);
         check(
@@ -204,7 +229,7 @@ impl Service<'_> {
             .iter()
             .filter(|e| {
                 (e["fixed"] == 1 || e["kind"] == "rest" || e["blocks_capacity"] == 1)
-                    && (e["all_day"] != 1 || e["blocks_capacity"] == 1)
+                    && (e["kind"] == "rest" || e["all_day"] != 1 || e["blocks_capacity"] == 1)
             })
             .map(|e| (n(&e["start_at_ms"]) / 60000, n(&e["end_at_ms"]) / 60000))
             .collect();
@@ -218,6 +243,12 @@ impl Service<'_> {
             .or(self.settings["reserve_bp"].as_i64())
             .unwrap_or(1500)
             .clamp(0, 10000);
+        for k in ["reserve", "cap", "weekly_cap"] {
+            check(
+                p[k].is_null() || p[k].as_i64().is_some_and(|x| x >= 0),
+                "CAPACITY",
+            )?;
+        }
         let reserve = p["reserve"]
             .as_i64()
             .unwrap_or((minutes * bp + 9999) / 10000)
@@ -229,7 +260,7 @@ impl Service<'_> {
             "deep" => max,
             _ => first["daily_cap_minutes"].as_i64().unwrap_or(max),
         };
-        let interruption=self.one("SELECT status,capacity_override FROM interruptions WHERE deleted_at_ms IS NULL AND start_date<=?1 AND coalesce(end_date,?1)>=?1 AND status!='closed' ORDER BY updated_at_ms DESC,id LIMIT 1",&[json!(day)])?;
+        let interruption=self.one("SELECT CASE WHEN max(status='pause')=1 THEN 'pause' END status,min(capacity_override) capacity_override FROM interruptions WHERE deleted_at_ms IS NULL AND start_date<=?1 AND coalesce(end_date,?1)>=?1 AND status!='closed' ORDER BY updated_at_ms DESC,id LIMIT 1",&[json!(day)])?;
         let cap = interruption["capacity_override"].as_i64().unwrap_or(
             if interruption["status"] == "pause" {
                 0
@@ -252,7 +283,11 @@ impl Service<'_> {
         } else {
             interruption["capacity_override"].as_i64().unwrap_or(max)
         };
-        let cap = cap.min(protection).min(hard).max(0);
+        let cap = cap
+            .min(protection)
+            .min(hard)
+            .min(if mode == "minimum" { 25 } else { max })
+            .max(0);
         let week = day
             - Duration::days(
                 (day.weekday().num_days_from_sunday() as i64
@@ -262,10 +297,40 @@ impl Service<'_> {
                         .clamp(0, 6))
                 .rem_euclid(7),
             );
+        let deps = self.dependencies()?;
+        let mut conditional = vec![];
+        let mut waiting = HashSet::new();
+        let mut pressure = HashSet::new();
+        for d in &deps {
+            let parent = s(&d["prerequisite"]);
+            if prior.contains(parent) {
+                conditional.push((s(&d["task_id"]).to_owned(), parent.to_owned()));
+            } else {
+                waiting.insert(s(&d["task_id"]));
+            }
+            if d["fixed"] == 1 || date(&d["due_date"]).is_ok_and(|v| v <= day + Duration::days(6)) {
+                pressure.insert(parent);
+            }
+        }
+        for _ in 0..6 {
+            let before = pressure.len();
+            for d in &deps {
+                if pressure.contains(s(&d["task_id"])) {
+                    pressure.insert(s(&d["prerequisite"]));
+                }
+            }
+            if before == pressure.len() {
+                break;
+            }
+        }
+        let needs = self.requirements()?;
+        let missing: HashSet<_> = needs
+            .iter()
+            .filter(|d| d["level"].as_i64().unwrap_or(-1) < n(&d["required"]))
+            .map(|d| s(&d["task_id"]))
+            .collect();
         let mut candidates = vec![];
         let tasks=self.query("SELECT t.*,a.active,g.priority goal_priority,ar.target_bp,
- EXISTS(SELECT 1 FROM task_dependencies d JOIN tasks pre ON pre.id=d.prerequisite_task_id WHERE d.dependent_task_id=t.id AND d.deleted_at_ms IS NULL AND d.hard IS NOT 0 AND pre.status!='done') blocked,
- EXISTS(SELECT 1 FROM task_knowledge_links k WHERE k.task_id=t.id AND k.deleted_at_ms IS NULL AND k.hard=1 AND trim(coalesce(k.override_reason,''))='' AND coalesce((SELECT claimed_level FROM mastery_evidence m JOIN assessments ax ON ax.id=m.assessment_id AND ax.deleted_at_ms IS NULL WHERE m.node_id=k.node_id AND verified=1 AND m.deleted_at_ms IS NULL ORDER BY effective_date DESC,m.created_at_ms DESC LIMIT 1),-1)<coalesce(k.required_level,3)) prerequisite,
  (SELECT sum(duration_seconds)/60.0 FROM study_sessions ss WHERE ss.deleted_at_ms IS NULL AND ss.area_id=t.area_id AND ss.local_date BETWEEN ? AND ?) actual
  FROM tasks t LEFT JOIN goals g ON g.id=t.goal_id AND g.deleted_at_ms IS NULL LEFT JOIN life_areas a ON a.id=t.area_id LEFT JOIN allocation_rules ar ON ar.area_id=t.area_id AND ar.deleted_at_ms IS NULL
  WHERE t.status NOT IN ('done','cancelled','inbox') AND t.deleted_at_ms IS NULL AND (t.snoozed_until IS NULL OR t.snoozed_until<=?) AND NOT EXISTS(SELECT 1 FROM recurrence_rules rr WHERE rr.task_id=t.id AND rr.deleted_at_ms IS NULL)",&[json!(week),json!(week+Duration::days(6)),json!(day)])?;
@@ -289,9 +354,9 @@ impl Service<'_> {
         };
         let cap = if let Some(limit) = limit {
             check(limit >= 0, "CAPACITY")?;
-            let spent=self.one("WITH effective AS (SELECT local_date,json_extract(proposal_json,'$.total') minutes,row_number() OVER(PARTITION BY local_date ORDER BY revision_no DESC) rn FROM daily_plans WHERE local_date BETWEEN ?1 AND ?2 AND local_date<>?3),
+            let spent=self.one("WITH effective AS (SELECT local_date,json_extract(proposal_json,'$.total') minutes,row_number() OVER(PARTITION BY local_date ORDER BY revision_no DESC) rn FROM daily_plans WHERE local_date BETWEEN ?1 AND ?2 AND local_date<>?3 AND (?4 IS NULL OR local_date NOT BETWEEN ?3 AND ?4)),
             used AS (SELECT local_date,minutes FROM effective WHERE rn=1 UNION ALL SELECT local_date,(sum(duration_seconds)+59)/60 FROM study_sessions WHERE local_date BETWEEN ?1 AND ?2 AND deleted_at_ms IS NULL GROUP BY local_date)
-            SELECT coalesce(sum(m),0) minutes FROM (SELECT max(minutes) m FROM used GROUP BY local_date)",&[json!(week),json!(week+Duration::days(6)),json!(day)])?;
+            SELECT coalesce(sum(m),0) minutes FROM (SELECT max(minutes) m FROM used GROUP BY local_date)",&[json!(week),json!(week+Duration::days(6)),json!(day),json!(replacing)])?;
             cap.min((limit - n(&spent["minutes"])).max(0))
         } else {
             cap
@@ -309,7 +374,7 @@ impl Service<'_> {
                 _ => 0.5,
             };
             let target = weekly as f64 * n(&t["target_bp"]) as f64 / 10000.;
-            let factors = [
+            let mut factors = [
                 priority,
                 if days == 999 {
                     0.2
@@ -329,8 +394,22 @@ impl Service<'_> {
                     0.2
                 },
             ];
-            let blocked = if t["blocked"] == 1 || t["prerequisite"] == 1 || t["status"] == "blocked"
+            let key = s(&t["id"]);
+            if p["strategy"] == "unlock" && pressure.contains(key) {
+                factors[0] = 1.;
+                factors[1] = 1.;
+            }
+            let blocked = if t["fixed"] == 1 && days < 0 {
+                Some("missed".into())
+            } else if t["occurrence_key"].is_string()
+                && days < 0
+                && t["fixed"] != 1
+                && t["priority"] != "critical"
             {
+                Some("expired".into())
+            } else if missing.contains(key) {
+                Some("prerequisite".into())
+            } else if waiting.contains(key) || t["status"] == "blocked" {
                 Some("blocked".into())
             } else if t["active"] == 0 && t["fixed"] != 1 {
                 Some("inactive".into())
@@ -373,6 +452,11 @@ impl Service<'_> {
             review_left -= 1;
             true
         });
+        let solve = if p["strategy"] == "greedy" {
+            propose
+        } else {
+            optimize
+        };
         let mut result = if let Some(pin) = p["manual_task"].as_str() {
             let pos = candidates
                 .iter()
@@ -389,7 +473,7 @@ impl Service<'_> {
                 "CAPACITY",
             )?;
             let selected = propose(day, vec![(start, end)], cap, weights, vec![pinned]);
-            let mut remaining = propose(
+            let mut remaining = solve(
                 day,
                 free(slots.clone(), vec![(start, end)]),
                 cap - selected.total,
@@ -403,8 +487,10 @@ impl Service<'_> {
             remaining.blocks.sort_by_key(|b| b.start);
             remaining
         } else {
-            propose(day, slots, cap, weights, candidates)
+            solve(day, slots, cap, weights, candidates)
         };
+        conditional.retain(|(id, _)| result.blocks.iter().any(|b| &b.id == id));
+        result.conditional = conditional;
         result.revision = self.rev;
         result.fingerprint = hash(serde_json::to_vec(&(&result, p))?);
         Ok(result)
@@ -438,6 +524,64 @@ impl Service<'_> {
         let input = &p["input"];
         let from = date(&input["date"])?;
         check(from >= self.today, "DATE")?;
+        let deadlines=self.query("SELECT id,fixed,due_date FROM tasks WHERE deleted_at_ms IS NULL AND status NOT IN ('cancelled','done') AND (fixed=1 OR due_date<=?)",&[json!(from+Duration::days(6))])?;
+        let map: HashMap<_, _> = deadlines.iter().map(|r| (s(&r["id"]), r)).collect();
+        let rank = |v: &V| {
+            let mut score = (0, 0, 0i64, 0i64);
+            for day in list(&v["days"]) {
+                for block in list(&day["plan"]["blocks"]) {
+                    if let Some(t) = map.get(s(&block["id"])) {
+                        score.0 += i64::from(t["fixed"] == 1);
+                        score.1 += i64::from(
+                            t["due_date"].is_string() && s(&day["date"]) <= s(&t["due_date"]),
+                        );
+                    }
+                    score.2 += 1;
+                    score.3 += n(&block["estimate"]);
+                }
+            }
+            score
+        };
+        let mut winner = "greedy";
+        let mut best = self.trajectory(input, from, winner, false)?;
+        let mut trials = vec![json!({"strategy":winner,"result":rank(&best)})];
+        if input["strategy"] != "greedy"
+            && scalar(
+                self.db,
+                "SELECT count(*) FROM tasks WHERE deleted_at_ms IS NULL AND status NOT IN ('done','cancelled','inbox')",
+            )? <= 512
+        {
+            for strategy in ["beam", "unlock"] {
+                if strategy == "unlock" && self.dependencies()?.is_empty() {
+                    continue;
+                }
+                let trial = self.trajectory(input, from, strategy, false)?;
+                trials.push(json!({"strategy":strategy,"result":rank(&trial)}));
+                if rank(&trial) > rank(&best) {
+                    winner = strategy;
+                    best = trial;
+                }
+            }
+        }
+        let fingerprint = hash(serde_json::to_vec(&(input, &best, self.rev, winner))?);
+        if commit {
+            check(p["proposal"]["fingerprint"] == fingerprint, "STALE")?;
+            check(
+                list(&best["days"])
+                    .iter()
+                    .any(|d| d["status"] == "proposed"),
+                "UNKNOWN_CAPACITY",
+            )?;
+            let actual = self.trajectory(input, from, winner, true)?;
+            check(actual == best, "STALE")?;
+        }
+        best["fingerprint"] = json!(fingerprint);
+        best["strategy"] = json!(winner);
+        best["trials"] = json!(trials);
+        Ok(best)
+    }
+    fn trajectory(&self, input: &V, from: Date, strategy: &str, commit: bool) -> R<V> {
+        let mut prior = HashSet::new();
         let mut seen = HashSet::new();
         if input["redistribute"] != true {
             for row in self.query("SELECT coalesce(i.task_id,i.review_item_id) item FROM daily_plan_items i JOIN daily_plans d ON i.daily_plan_id=d.id WHERE d.local_date BETWEEN ?1 AND ?2 AND d.revision_no=(SELECT MAX(revision_no) FROM daily_plans x WHERE x.local_date=d.local_date)",&[json!(from),json!(from+Duration::days(6))])?{
@@ -453,16 +597,25 @@ impl Service<'_> {
             let day = from + Duration::days(offset);
             let mut cfg = input.clone();
             cfg["date"] = json!(day);
+            cfg["strategy"] = json!(strategy);
             let existing=self.one("SELECT revision_no,proposal_json FROM daily_plans WHERE local_date=? ORDER BY revision_no DESC LIMIT 1",&[json!(day)])?;
             if existing.is_object() && input["redistribute"] != true {
                 let original = parse(&existing["proposal_json"])?;
                 for block in list(&original["blocks"]) {
                     seen.insert(s(&block["id"]).to_owned());
+                    if strategy != "greedy" {
+                        prior.insert(s(&block["id"]).to_owned());
+                    }
                 }
                 plans.push(json!({"date":day,"status":"retained","minutes":original["total"]}));
                 continue;
             }
-            let result = match self.select_day(&cfg, &seen) {
+            let result = match self.select_day(
+                &cfg,
+                &seen,
+                &prior,
+                (input["redistribute"] == true).then_some(from + Duration::days(6)),
+            ) {
                 Err(e) if e.code == "UNKNOWN_CAPACITY" => {
                     plans.push(json!({"date":day,"status":"unknown"}));
                     continue;
@@ -471,23 +624,19 @@ impl Service<'_> {
             };
             for block in &result.blocks {
                 seen.insert(block.id.clone());
+                if strategy != "greedy" {
+                    prior.insert(block.id.clone());
+                }
             }
             total += result.total;
             self.save_day(&cfg, &result)?;
             plans.push(json!({"date":day,"status":"proposed","plan":result,"previous":existing["revision_no"]}));
         }
-        let fingerprint = hash(serde_json::to_vec(&(input, &plans, self.rev))?);
-        if commit {
-            check(p["proposal"]["fingerprint"] == fingerprint, "STALE")?;
-            check(
-                plans.iter().any(|day| day["status"] == "proposed"),
-                "UNKNOWN_CAPACITY",
-            )?;
-        } else {
+        if !commit {
             self.db.execute_batch("ROLLBACK TO rolling_week")?;
         }
         self.db.execute_batch("RELEASE rolling_week")?;
-        Ok(json!({"days":plans,"total":total,"fingerprint":fingerprint}))
+        Ok(json!({"days":plans,"total":total}))
     }
     pub(crate) fn next_occurrences(&self, p: &V) -> R<V> {
         let rule = self.get("recurrence_rules", &p["id"])?;
@@ -514,6 +663,7 @@ impl Service<'_> {
                 }
                 check(t["status"] != "cancelled", "TASK")?;
                 check(p["confirm"] == true, "CONFIRM_DONE")?;
+                self.check_ready(id)?;
                 self.put(
                     "tasks",
                     id,
@@ -522,6 +672,7 @@ impl Service<'_> {
                 )
             }
             "split" => {
+                check(!matches!(s(&t["status"]),"done"|"cancelled") && t["fixed"]!=1 && t["occurrence_key"].is_null() && !self.one("SELECT id FROM recurrence_rules WHERE task_id=? AND deleted_at_ms IS NULL",std::slice::from_ref(id))?.is_object(),"FIXED")?;
                 let size = n(&p["minutes"]);
                 check(size > 0 && size < n(&t["estimated_minutes"]), "ESTIMATE")?;
                 self.put(
@@ -530,10 +681,49 @@ impl Service<'_> {
                     json!({"estimated_minutes":n(&t["estimated_minutes"])-size}),
                     "Split",
                 )?;
-                self.put("tasks",&V::Null,json!({"parent_task_id":id,"title":p["title"],"area_id":t["area_id"],"goal_id":t["goal_id"],"due_date":t["due_date"],"estimated_minutes":size,"status":"todo"}),"Split")
+                let mut data =
+                    json!({"parent_task_id":id,"title":p["title"],"estimated_minutes":size});
+                for key in [
+                    "area_id",
+                    "goal_id",
+                    "milestone_id",
+                    "project_id",
+                    "resource_id",
+                    "priority",
+                    "due_date",
+                    "due_time",
+                    "due_at_ms",
+                    "snoozed_until",
+                    "status",
+                    "next_action",
+                ] {
+                    data[key] = t[key].clone();
+                }
+                let child = self.put("tasks", &V::Null, data, "Split")?;
+                self.inherit_links(id, &child)?;
+                Ok(child)
             }
             _ => Err(err("COMMAND")),
         }
+    }
+    fn inherit_links(&self, source: &V, target: &V) -> R<()> {
+        for (table, field) in [
+            ("task_dependencies", "dependent_task_id"),
+            ("task_dependencies", "prerequisite_task_id"),
+            ("task_knowledge_links", "task_id"),
+        ] {
+            for mut link in self.query(
+                &format!("SELECT * FROM {table} WHERE {field}=? AND deleted_at_ms IS NULL"),
+                std::slice::from_ref(source),
+            )? {
+                link.as_object_mut()
+                    .unwrap()
+                    .retain(|k, _| !CATALOG[table]["fields"][k].is_null());
+                link[field] = target.clone();
+                self.put(table, &V::Null, link, "LinkInherited")?;
+            }
+        }
+        Ok(())
     }
     pub(crate) fn materialize(&self, p: &V) -> R<V> {
         let rule = self.get("recurrence_rules", &p["id"])?;
@@ -570,7 +760,9 @@ impl Service<'_> {
         t["completed_at_ms"] = V::Null;
         t["status"] = json!("todo");
         t["occurrence_key"] = key;
-        self.put("tasks", &V::Null, t, "OccurrenceCreated")
+        let id = self.put("tasks", &V::Null, t, "OccurrenceCreated")?;
+        self.inherit_links(&rule["task_id"], &id)?;
+        Ok(id)
     }
 }
 fn event_bounds(e: &V, day: Option<Date>, x: Option<&V>) -> R<(i64, i64)> {
