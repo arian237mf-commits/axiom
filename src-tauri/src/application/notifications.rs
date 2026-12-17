@@ -47,7 +47,26 @@ impl Service<'_> {
             .unwrap()
             .num_seconds_from_midnight();
         let silent = quiet(now, clock("quiet_start", 79200), clock("quiet_end", 28800));
-        if now >= clock("morning", 32400) {
+        let mut wake = 60;
+        let morning = clock("morning", 32400);
+        if now < morning {
+            wake = wake.min((morning - now) as i64);
+        }
+        if now >= morning {
+            // Active records are the evidence for these prompts. Never infer
+            // inactivity from the computer's idle time.
+            if self
+                .one("SELECT id FROM daily_plans LIMIT 1", &[])?
+                .is_object()
+            {
+                let summary = self.report(&json!({}))?;
+                if summary["recover"] == true {
+                    self.reminder("recovery", "recovery", self.now)?;
+                }
+                if summary["comparison"]["recommend"] == true {
+                    self.reminder("anomaly", "analytics", self.now)?;
+                }
+            }
             self.reminder("morning", "dashboard", self.now)?;
             if self.review_allowance(self.today)? > 0 && !self.queue()?.is_empty() {
                 self.reminder("review", "review_items", self.now)?;
@@ -63,20 +82,43 @@ impl Service<'_> {
                 if self.one(&format!("SELECT id FROM {table} WHERE deleted_at_ms IS NULL AND {clause} LIMIT 1"),&[json!(self.today)])?.is_object(){self.reminder(kind,table,self.now)?;}
             }
         }
-        for (table, kind, field) in [
-            ("calendar_events", "calendar", "start_at_ms"),
-            ("tasks", "task", "due_at_ms"),
-        ] {
-            for r in self.query(&format!("SELECT id,{field} AS due FROM {table} WHERE deleted_at_ms IS NULL AND {field} BETWEEN ? AND ? LIMIT 50"),&[json!(self.now-3600000),json!(self.now)])?{self.reminder(kind,s(&r["id"]),n(&r["due"]))?;}
+        let mut next = self.now + 60000;
+        for e in self.calendar(self.today, self.today + Duration::days(1))? {
+            let due = n(&e["start_at_ms"]);
+            if due > self.now {
+                next = next.min(due);
+            } else if due >= self.now - 3600000
+                || (e["all_day"] == 1 && now >= morning && n(&e["end_at_ms"]) > self.now)
+            {
+                self.reminder(
+                    if e["kind"] == "exam" {
+                        "exam"
+                    } else {
+                        "calendar"
+                    },
+                    s(&e["occurrence_key"]),
+                    due.max(start),
+                )?;
+            }
         }
+        for t in self.query("SELECT id,due_at_ms FROM tasks WHERE deleted_at_ms IS NULL AND status NOT IN ('done','cancelled') AND due_at_ms BETWEEN ? AND ? AND coalesce(snoozed_until,'')<=? AND NOT EXISTS(SELECT 1 FROM recurrence_rules r WHERE r.deleted_at_ms IS NULL AND r.task_id=tasks.id) ORDER BY due_at_ms,id",&[json!(self.now-3600000),json!(next),json!(self.today)])?{
+            let due=n(&t["due_at_ms"]);
+            if due>self.now{next=next.min(due);}else{self.reminder("task",s(&t["id"]),due)?;}
+        }
+        if let Some(at)=self.one("SELECT min(snooze_until_ms) at_ms FROM reminders WHERE status='snoozed' AND snooze_until_ms>?",&[json!(self.now)])?["at_ms"].as_i64(){
+            next=next.min(at);
+        }
+        wake = wake.min((next - self.now + 999) / 1000).max(1);
         let sent=n(&self.one("SELECT count(distinct dispatched_at_ms) c FROM reminders WHERE dispatched_at_ms>=? AND kind!='timer'",&[json!(start)])?["c"]);
         let mut digest = vec![];
         for row in self.query("SELECT * FROM reminders WHERE status IN ('pending','snoozed') AND coalesce(snooze_until_ms,due_at_ms)<=? ORDER BY due_at_ms LIMIT 200",&[json!(self.now)])?{
+ let disabled=s(&self.settings["disabled"]).split(',').any(|k|k.trim()==s(&row["kind"]));
+ if disabled {self.put("reminders",&row["id"],json!({"status":"cancelled"}),"CategoryDisabled")?;continue}
  let stale=n(&row["due_at_ms"])<self.now-86400000&&row["status"]!="snoozed";
  if !stale&&row["kind"]!="timer"&&(silent||sent>=self.settings["daily_limit"].as_i64().unwrap_or(5)){continue}
  if !stale{digest.push(row["kind"].clone())}
  self.put("reminders",&row["id"],json!({"status":if stale{"expired"}else{"attempted"},"dispatched_at_ms":self.now,"attempt_count":n(&row["attempt_count"])+1}),"ReminderChanged")?;}
-        Ok(json!({"digest":digest}))
+        Ok(json!({"digest":digest,"wake":wake}))
     }
     pub(crate) fn snooze(&self, p: &V) -> R<V> {
         let minutes = n(&p["minutes"]);

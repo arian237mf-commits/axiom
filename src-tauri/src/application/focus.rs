@@ -40,13 +40,14 @@ impl App {
             self.auto_backup(now)?;
         }
         result["dirty"] = json!(rev != revision(&self.db)?);
-        result["wake"] = json!(if session.is_null() {
+        let timer = if session.is_null() {
             60
         } else if limit > 0 {
             (limit - n(&session["confirmed_seconds"]) - elapsed / 1000).clamp(1, 30)
         } else {
             30
-        });
+        };
+        result["wake"] = json!(timer.min(result["wake"].as_i64().unwrap_or(60)));
         Ok(result)
     }
 }

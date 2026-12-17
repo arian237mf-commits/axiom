@@ -283,7 +283,17 @@ impl Service<'_> {
         } else {
             interruption["capacity_override"].as_i64().unwrap_or(max)
         };
+        let used=n(&self.one("SELECT (coalesce(sum(duration_seconds),0)+59)/60 used FROM study_sessions WHERE local_date=? AND deleted_at_ms IS NULL",&[json!(day)])?["used"]);
+        let remaining = profiles
+            .iter()
+            .filter_map(|v| v["daily_cap_minutes"].as_i64())
+            .chain(interruption["capacity_override"].as_i64())
+            .chain(p["cap"].as_i64())
+            .min()
+            .map(|v| (v - used).max(0))
+            .unwrap_or(max);
         let cap = cap
+            .min(remaining)
             .min(protection)
             .min(hard)
             .min(if mode == "minimum" { 25 } else { max })
@@ -542,15 +552,18 @@ impl Service<'_> {
             }
             score
         };
-        let mut winner = "greedy";
+        let large = scalar(
+            self.db,
+            "SELECT count(*) FROM tasks WHERE deleted_at_ms IS NULL AND status NOT IN ('done','cancelled','inbox')",
+        )? > 512;
+        let mut winner = if large && input["strategy"] != "greedy" {
+            "rolling"
+        } else {
+            "greedy"
+        };
         let mut best = self.trajectory(input, from, winner, false)?;
         let mut trials = vec![json!({"strategy":winner,"result":rank(&best)})];
-        if input["strategy"] != "greedy"
-            && scalar(
-                self.db,
-                "SELECT count(*) FROM tasks WHERE deleted_at_ms IS NULL AND status NOT IN ('done','cancelled','inbox')",
-            )? <= 512
-        {
+        if input["strategy"] != "greedy" && !large {
             for strategy in ["beam", "unlock"] {
                 if strategy == "unlock" && self.dependencies()?.is_empty() {
                     continue;
