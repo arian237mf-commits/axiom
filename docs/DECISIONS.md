@@ -30,3 +30,27 @@ Keep two distinct totals for the first and latest accepted daily revisions. Supp
 ## 010 • Windows engineering delivery
 
 Use a target-specific Tauri shell, LLVM-MinGW and Rust Windows GNU target to produce a real x64 GUI binary on the available Linux host. A separate NSIS per-user QA script embeds Evergreen x64 and the loader. Release optimization level 1 reduced cross-link cost. Static PE inspection, archive test and byte comparisons validate the package contents. They cannot establish Windows behavior. The intended production build remains a Windows x64 MSVC Tauri NSIS build. No release identity, certificate or CI deployment was assumed. The current installer is labeled QA in its filename, welcome page and Start entry. The same app identifier keeps data compatibility possible and requires a separate test account to protect live data.
+
+## 011 • Schema compatibility and command replay
+
+Keep migrations 001–003 byte-for-byte stable. Migration 004 adds tables and indexes without rewriting existing records. Historical archives are compared to the exact schema their manifests name and upgraded only inside staging. A mismatched or previously unbound mutation receipt is rejected. This avoids returning a successful response for a different command. See tests/upgrade.rs, tests/regression.rs and DATABASE_INTEGRITY_REPORT.md.
+
+## 012 • Goal weights and publication
+
+A metric contributes only once to its parent. Child goals and milestones forward their evaluated fraction to the parent. A dependency link describes ordering and never adds a second contribution. Draft periods and goal dependencies use stable plan keys. A superseded plan can be marked archived in a separate table. The immutable version body and evidence survive archive and later changes. Impact counts cover matching open tasks and document differences. The editor does not promise predictive workload estimates.
+
+## 013 • Time and scheduling
+
+Use the configured local week boundary, default Saturday. A seven-day preview can span two such weeks. Use the tighter explicit and strategic weekly limits, subtract the greater of accepted and logged minutes per day, preserve retained assignments and recompute within the write transaction. Mode and manual limits stay within free windows and hard capacity. When redistributing, earlier days can be conservative until later revisions are replaced. The planner never authorizes a strategy change. Persist focus timezone, language and project in a companion row. Legacy sessions with no row use the active timezone. Credit the confirmed duration to the starting day. Avoid duplicate study rows for the same timer.
+
+## 014 • Reviews and evidence
+
+Use the latest dated verified level. A stale flag defaults to 90 days without reducing the level. Preserve date-only review intervals in local time. A custom policy requires eight strictly increasing positive whole days, at most 3,650. Default intervals are 1, 3, 7, 14, 30, 60, 90 and 180. For zero-based stage s, Good schedules interval s and increments by one, Easy schedules interval s+1 and advances by two, Hard decrements by one and uses the reduced stage interval, and Again restarts at zero tomorrow. Clamp stages and indexes to 0–7. Schedule from the grading day even after an absence. The default allowance of 20 attempts per day is adjustable from 1 through 200. A missed item stays due. Review logs preserve actual due dates and transitions independently of future policy edits. Course alerts require explicit scope keys, an exam in the same area and at least 30 percent without documented work.
+
+## 015 • Historical comparisons and missing records
+
+Compare equally weighted calendar days. Prefer the first accepted daily plan version, then the version published by the selected day in the current display zone. Label days without dated targets when current shares are used as a comparison. Average integer basis points using largest remainder and stable ID order to keep 10,000. Temporary allocations never overlap, are kept separate and suppress recommendations during exceptions. Recovery looks beyond the default chart period. An accepted recovery, a later study session or completion of a planned task can end the missed sequence.
+
+## 016 • Windows QA
+
+Supersedes the Linux-only delivery assumption in ADR 010. Use the official Tauri MSVC offline NSIS bundle for the candidate. Validate through a public repository workflow with read-only contents permission, pinned actions, disposable runner and synthetic test profiles. Keep installer artifacts separate from Git history. The build job does not sign the binary or certify client OS, shell accessibility, offline use or interactive readiness.

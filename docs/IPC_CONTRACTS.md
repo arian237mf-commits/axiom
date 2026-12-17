@@ -32,3 +32,17 @@ A successful state includes route, today, now, revision, demo, settings, data, o
 Application writes append typed event names with lightweight metadata and a separate local change payload. See schemas/sync-envelope.schema.json. The v1 file codec checks UUIDs, version, operation, positive sequence and duplicate event/device-sequence identities. SyncTransport is an extension point. No connection, replay, pairing, conflict resolution or background network service ships in this build.
 
 The payload layer includes dynamic JSON, shared field metadata and per-action Rust validators. Full generated static DTO coverage and independently validated schemas for each operation remain engineering work. Tests use the same Rust application with a temporary root over stdin. This test-only binary is behind the harness feature and excluded from the QA installer.
+
+## QA2 extensions
+
+| Request | Payload and effect |
+|---|---|
+| preview_week, accept_week | input contains date, mode and optional start, end, reserve minutes, weekly_cap and redistribute. Acceptance also takes the exact preview proposal and workspace revision. |
+| path_for | A knowledge node id returns transitive prerequisites and evidence history. |
+| history | A projects, ideas or experiments table and id return dated revisions and the local change payload. |
+| archive_version | A superseded version id, reason and confirm flag append archive state. |
+| detach | An attachment id and true confirm flag mark metadata detached. The original file is retained. |
+| resource | The native relink operation requests a file from the OS picker, checks compatible type and expected revision, then updates an external link in place. |
+| state | Review-enabled routes include review_due and bounded queue. Languages adds tracks, recovery adds overdue, and reports include recall, research, assessments, recovery_count and adjusted allocation when applicable. |
+
+Changes in projects, assessments and resource links pass through service checks. Internal operation payloads remain JSON. See the Rust tests for invalid state, stale revision, cyclic, conflicting and duplicate requests.

@@ -1,0 +1,56 @@
+"""Cross-check the three ledgers, published testing citations and evidence snapshots."""
+from pathlib import Path
+import re
+
+DOC = Path(__file__).resolve().parents[1] / 'docs'
+
+
+def table(name, columns):
+    result = {}
+    for line in (DOC / (name + '.md')).read_text(encoding='utf-8').splitlines():
+        if not line.startswith('| '):
+            continue
+        values = [v.strip() for v in line.strip('|').split('|')]
+        if len(values) != columns or not all(values) or values[0] in result:
+            raise ValueError(f'Invalid or repeated {name} row {values[0]}')
+        result[values[0]] = values[1:]
+    return result
+
+
+def check():
+    spec = (DOC / 'SPEC.md').read_text(encoding='utf-8')
+    identifiers = set(re.findall(r'\b[A-Z]+-\d\d\b', spec))
+    status = table('IMPLEMENTATION_STATUS', 6)
+    trace = table('REQUIREMENTS_TRACEABILITY', 7)
+    gates = table('RELEASE_READINESS', 7)
+    if not (identifiers == trace.keys() == status.keys() and len(trace) == 156):
+        raise ValueError('Requirement sets disagree')
+    if {f'AT-{i:02}' for i in range(1,41)} != {k for k in trace if k.startswith('AT-')}:
+        raise ValueError('Acceptance case set differs from AT-01 through AT-40')
+    rust = (DOC / 'evidence/qa2-rust.txt').read_text(encoding='utf-8')
+    browser = (DOC / 'evidence/qa2-browser.txt').read_text(encoding='utf-8')
+    cases = set(re.findall(r'^test ([^ ]+) \.\.\. ok$', rust, re.M))
+    cases.update('B'+s for s in re.findall(r'✓\s+(\d+) tests/ui.spec.ts',browser))
+    if 'FAILED' in rust or 'failed' in browser or not cases:
+        raise ValueError('Unexpected regression log')
+    for key,(result,dependencies,module,tests,seen,gap) in trace.items():
+        if (module,tests,seen,gap) != tuple(status[key][1:]):
+            raise ValueError(f'Different evidence for {key}')
+        for dep in re.findall(r'\b[A-Z]+-\d\d\b',dependencies):
+            if dep not in identifiers or dep == key:
+                raise ValueError(f'Invalid dependency {dep} for {key}')
+        if result == 'COMPLETE_VERIFIED':
+            if key in gates or gap!='—' or status[key][0]!='tested':
+                raise ValueError(f'Contradictory gate for {key}')
+            for name in tests.split(', '):
+                if name not in cases:
+                    raise ValueError(f'No captured passing result for {key} and {name}')
+        elif gates.get(key) != trace[key] or gap=='—':
+            raise ValueError(f'Missing release gate {key}')
+    if gates.keys()-trace.keys():
+        raise ValueError('Unknown release blocker')
+    print(f'{len(trace)} identifiers, 40 acceptance cases, {len(gates)} open rows. All verified citations matched the captured run.')
+
+
+if __name__ == '__main__':
+    check()

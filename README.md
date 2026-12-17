@@ -1,6 +1,6 @@
 # AXIOM 1.0.0 · Windows engineering build
 
-**Release blocked. Use disposable test data in an isolated Windows account.** The application is a local, Persian-first study planner with an English interface. All 17 routes run against a Rust/SQLite service. Some mandatory workflows are incomplete. Windows execution and the clean-machine acceptance suite have not run. No personal plan has been published. See [the requirement matrix](docs/IMPLEMENTATION_STATUS.md) and [test report](docs/TEST_REPORT.md) before evaluating.
+**Release blocked. Use disposable test data in an isolated Windows account.** The application is a local, Persian-first study planner with an English interface. All 17 routes run against a Rust/SQLite service. Some mandatory workflows are incomplete. A Windows Server runner tests the MSVC package. Interactive and disconnected Windows 10 and 11 qualification remains open. No personal plan has been published. See [the requirement matrix](docs/REQUIREMENTS_TRACEABILITY.md) and [test report](docs/TEST_REPORT.md) before evaluating.
 
 - [راهنمای فارسی، نصب، برنامه سالانه، کار روزانه و پشتیبان‌گیری](docs/USER_GUIDE_FA.md)
 - [Release notes](docs/RELEASE_NOTES.md) and [Windows verification](docs/WINDOWS_QA.md)
@@ -11,7 +11,7 @@
 
 ## Evaluate the unsigned installer
 
-Compare the downloaded file to SHA256SUMS.txt before any test. A checksum alone cannot authenticate an unsigned publisher. Respect OS and organization security controls. The **QA** build uses NSIS, installs per user under %LOCALAPPDATA%\Programs\AXIOM-QA and includes the x64 Microsoft Evergreen offline installer. It attempts local runtime setup if the runtime is absent. Use the Start menu entry AXIOM QA. Windows behavior is pending verification. The installer and app use different directories. A later release with the same application identifier may open the same data.
+Compare the downloaded file to SHA256SUMS.txt before any test. A checksum alone cannot authenticate an unsigned publisher. Respect OS and organization security controls. The **QA2 MSVC** build uses NSIS, installs per user under %LOCALAPPDATA%\AXIOM and includes the x64 Microsoft Evergreen offline installer. It attempts local runtime setup if the runtime is absent. Use the Start menu entry AXIOM. The installer and app use different directories. A later release with the same application identifier may open the same data.
 
 The Dashboard suggests a local zone. Confirm it, or use Settings. Verify the Persian or Gregorian calendar, first weekday and preferences. Create or import an annual draft in Goals. Editing and importing alone do not publish anything. Schedule a day, confirm a proposal, start Focus and explicitly finish. Periodic reviews are snapshots of recorded data. The optional demo workspace has separate storage. **Do not test restore or reset with personal data.** Archives are unencrypted and include journal entries and history. Linked files stay outside backups. Backup safety and local retention are described in DATA_MODEL.md.
 
@@ -45,9 +45,9 @@ pnpm tauri dev
 pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis
 ```
 
-The Tauri MSVC build is a separate candidate under src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis. Tauri is configured for offlineInstaller and currentUser. It needs a Windows runner and the full manual matrix. Repackage notices and documentation with that candidate and check offline runtime installation again. No certificate was provided.
+The Tauri MSVC installer is produced under src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis. Tauri is configured for offlineInstaller and currentUser. It needs a Windows runner and the full manual matrix. Repackage notices and documentation with that candidate and check offline runtime installation again. No certificate was provided.
 
-## Reproduce the engineering package on Linux x64
+## Alternative cross-build on Linux x64
 
 The checked-in QA scripts build a Windows GNU target. This procedure requires the reviewed Microsoft WebView2 x64 offline redistributable, a current rustup installation with the GNU target, LLVM-MinGW, GNU binutils, NSIS 3.11 with AMD64 Unicode stubs and 7-Zip 25.01 with NSIS support. No key or signer is needed to reproduce the unsigned QA build. Recheck Microsoft redistribution terms, authenticity and license notices before distribution. The runtime build downloaded from [Microsoft](https://go.microsoft.com/fwlink/?linkid=2124701) can change. Its recorded hash is in TEST_REPORT.md.
 
@@ -68,6 +68,10 @@ bash scripts/qa-package.sh
 ```
 
 For extracted distributions set NSISDIR, MAKENSIS and SEVENZIP to the NSIS data directory and full paths of the two executables. The packaging script tests the archive and compares the seven input payload hashes. Build timestamps, runtime revisions and tools can change the final hash. No bit-identical build guarantee is implied.
+
+## QA2 release controls
+
+[Release status](docs/RELEASE_READINESS.md) lists each open row. See [changes](docs/CHANGELOG.md), [database checks](docs/DATABASE_INTEGRITY_REPORT.md), [measurements](docs/PERFORMANCE_REPORT.md), [security review](docs/SECURITY_REPORT.md) and [open limitations](docs/KNOWN_LIMITATIONS.md). The tracker is rebuilt with `python3 scripts/trace.py` followed by `python3 scripts/status.py`. The Windows QA workflow runs on manual dispatch or changes to the workflow or smoke script. Only an isolated GitHub-hosted runner may execute the installer smoke script. The workflow retains a passing binary for seven days.
 
 ## Maintenance
 

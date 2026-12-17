@@ -1,6 +1,6 @@
 # Windows release checklist
 
-**No native result recorded. Every case below is pending.** The current QA package targets Windows x64. It was linked on Linux and has no publishing signature. The QA NSIS script and the standard Tauri MSVC bundle are separate installer paths. Execute the matrix for every candidate proposed for release. Passing the QA package does not qualify another binary.
+**Production release blocked.** A fresh hosted Windows Server x64 runner exercised installation, opening, attempted second instance, reinstall, uninstall and persistence with MSVC build 8dba2c8. See TEST_REPORT.md for the candidate run and PERFORMANCE_REPORT.md for the measurements. Client Windows 10 and 11, hardware sleep and disconnected use require the matrix below. Preserve OS protections. The earlier GNU cross-build uses a different NSIS script and is outside the MSVC evidence.
 
 ## Prepare
 
@@ -19,8 +19,8 @@ pnpm tauri info
 Before installing the delivered QA file, compare its digest with SHA256SUMS.txt obtained from the trusted source. Confirm the Microsoft payload's publisher using the redistributable on the build machine. Keep a log of prompts or runtime errors.
 
 ```powershell
-Get-FileHash .\AXIOM_1.0.0_x64_QA-setup.exe -Algorithm SHA256
-Get-AuthenticodeSignature .\AXIOM_1.0.0_x64_QA-setup.exe
+Get-FileHash .\AXIOM_1.0.0_x64_QA2-setup.exe -Algorithm SHA256
+Get-AuthenticodeSignature .\AXIOM_1.0.0_x64_QA2-setup.exe
 Get-AuthenticodeSignature .\MicrosoftEdgeWebView2RuntimeInstallerX64.exe
 ```
 
@@ -42,3 +42,14 @@ Get-AuthenticodeSignature .\MicrosoftEdgeWebView2RuntimeInstallerX64.exe
 | End-to-end and upgrade · AT-40 | Complete draft, publication, day, focus, assessment, review, backup, restore, restart. Compare the report with recorded time and observations. Reinstall, upgrade over the previous candidate with a backup, and uninstall. Check data directory preservation, shortcut and startup cleanup. Do not remove the shared runtime. |
 
 For every check record case ID, package SHA-256, environment, preconditions, observed behavior, expected behavior, evidence file, pass/fail/blocked, defect and rerun result. Redact personal text and full paths. Re-run after fixes and update the tracker. Do not authorize a release while §17 is open. Owner plan calibration and publication occur separately after installation and approval.
+
+## Client verification procedure
+
+1. Snapshot a fresh standard-user Windows 10 or 11 x64 VM. Use one image with a supported WebView2 runtime and another where the runtime is already absent. Do not remove a system component to construct the test. Record winver, display scale, free storage, preferred calendar and input languages. Disconnect the guest network through the VM host, then check the installer digest against the delivered manifest.
+2. Start the installer normally. Record prompts, setup log and runtime result. Launch AXIOM. Confirm that a new production profile has an empty task list, no mastery values, no plan activation and no invented progress. Open the Persian guide in the installation directory. Repeat with the other image.
+3. With synthetic records, time 30 launches from process start to a responsive first control. Record cold and warm values separately. After ten quiet seconds sample process-tree CPU and working set over 60 seconds, including WebView2. Use Task Manager or Performance Monitor with the AXIOM process and its descendants selected. Repeat for an active report and populated graph. Record 30 user actions and sort latencies to obtain the nearest-rank p95. Capture date, image, VM resources and sample size.
+4. Enable tray behavior. Start a focus session, wait for a checkpoint, close the main window and reopen by tray and by second launch. Verify exactly one AXIOM process and one active timer. Test all tray commands, explicit quit, autostart disabled and enabled through sign-out, a colliding shortcut, successful remapping, widget restoration, 100/150/200 percent DPI and monitor removal.
+5. Suspend for at least two minutes during a session. After wake, resolve uncertain time and verify the session total, no overlap and one study record. Repeat with a forced test-process exit after a checkpoint. Test an OS time-zone change and date rollover. Check quiet hours, snooze and reminder deduplication. Confirm that the lock screen, widget and notification contain no journal content.
+6. On an isolated test network with monitoring, observe traffic attributable to AXIOM, its WebView2 children and the OS runtime separately. Exercise normal routes, imports, backups, local documents and an idle period without opening external URLs. Investigate any traffic before accepting the privacy gate. Preserve only sanitized captures. Test explicit link opening separately.
+7. Create a plan version, task, linked file, managed document and study record. Export a backup and verify it on a fresh profile. Record database counts and file digests. Upgrade from the previous installed version using a disposable profile copy. Recheck plan and managed file hashes, then uninstall and verify the data folder still exists. Repeat interrupted install, low space and locked-file cases on restored VM snapshots. Verify an unsuccessful restore leaves the previous profile readable.
+8. Record each AT case as pass, fail or blocked with the exact build SHA-256, the test input, observed result and a redacted log or capture. Keep unresolved failures in RELEASE_READINESS.md. A successful lifecycle script alone does not qualify this matrix.
