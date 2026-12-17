@@ -110,8 +110,10 @@ fn configure(app: &AppHandle, p: &Value) {
                 let _ = w.center();
             }
         }
-    } else if let Some(w) = app.get_webview_window("widget") {
-        let _ = w.hide();
+    } else if let Some(w) = app.get_webview_window("widget")
+        && w.destroy().is_err()
+    {
+        let _ = app.emit_to("main", "fault", "WIDGET");
     }
 }
 #[tauri::command]
@@ -170,6 +172,16 @@ async fn native(window: WebviewWindow, action: String) -> ResultV {
     let app = window.app_handle();
     let autostart = app.autolaunch();
     match action.as_str() {
+        "ready" | "ready_dashboard" | "ready_knowledge" | "ready_analytics" => {
+            let title = match action.as_str() {
+                "ready_dashboard" => "AXIOM | Dashboard",
+                "ready_knowledge" => "AXIOM | Knowledge",
+                "ready_analytics" => "AXIOM | Analytics",
+                _ => "AXIOM",
+            };
+            window.set_title(title).map_err(|_| err())?;
+            return Ok(Value::Null);
+        }
         "enable" => autostart.enable().map_err(|_| err())?,
         "disable" => autostart.disable().map_err(|_| err())?,
         "quit" => quit(app),
@@ -306,13 +318,16 @@ pub fn run() {
                         if r["dirty"] == true {
                             let _ = handle.emit("dirty", ());
                         }
-                        if r["digest"].as_array().is_some_and(|v| !v.is_empty()) {
-                            let _ = handle
+                        if r["digest"].as_array().is_some_and(|v| !v.is_empty())
+                            && handle
                                 .notification()
                                 .builder()
                                 .title("AXIOM")
                                 .body("یادآوری جدید · New reminder")
-                                .show();
+                                .show()
+                                .is_err()
+                        {
+                            let _ = handle.emit_to("main", "fault", "NOTIFICATION");
                         }
                         r["wake"].as_u64().unwrap_or(60)
                     } else {

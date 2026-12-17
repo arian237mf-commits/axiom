@@ -7,14 +7,8 @@ import { catalog } from "../contracts/api";
 import { invoke } from "@tauri-apps/api/core";
 import Papa from "papaparse";
 const Atlas = lazy(() => import("./Atlas"));
-const RichText = lazy(() => import("./Markdown"));
-export function Markdown({ text }: { text: string }) {
-  return (
-    <Suspense fallback={<pre>{text}</pre>}>
-      <RichText text={text} />
-    </Suspense>
-  );
-}
+import Markdown from "./Markdown";
+export { Markdown };
 export function Reading({ t }: { t: string }) {
   const { rows } = useApp();
   return (

@@ -28,8 +28,25 @@ function Open-AxiomTestWindow {
         if ($app.HasExited) { throw "Application exited $($app.ExitCode)" }
     } until (($app.MainWindowHandle -ne 0 -and (Test-Path $db)) -or $sw.Elapsed.TotalSeconds -gt 40)
     if ($app.MainWindowHandle -eq 0 -or !(Test-Path $db)) { throw 'Window or database missing' }
-    Write-AxiomEvidence "Window and database present after $($sw.ElapsedMilliseconds) ms. Interactive readiness unmeasured."
+    Write-AxiomEvidence "Window and database present after $($sw.ElapsedMilliseconds) ms."
+    do {
+        $app.Refresh()
+        if ($app.MainWindowTitle -eq 'AXIOM | Dashboard') { break }
+        Start-Sleep -Milliseconds 25
+    } while ($sw.Elapsed.TotalSeconds -lt 45)
+    if ($app.MainWindowTitle -eq 'AXIOM | Dashboard') {
+        Write-AxiomEvidence "Dashboard painted after $($sw.ElapsedMilliseconds) ms"
+    } else {
+        Write-AxiomEvidence 'Dashboard paint marker unavailable'
+    }
+    $script:launchClock = $sw
     $script:instance = $app
+    if (!$script:probeSent) {
+        $script:probeSent = $true
+        Test-AxiomInteraction '3' 'Analytics'
+        Test-AxiomInteraction '2' 'Knowledge'
+        Test-AxiomInteraction '1' 'Dashboard'
+    }
     $before = $app.TotalProcessorTime
     Start-Sleep -Seconds 5
     $app.Refresh()
@@ -37,7 +54,7 @@ function Open-AxiomTestWindow {
     Write-AxiomEvidence "Main process working set $($app.WorkingSet64) bytes, first five seconds CPU $cpu percent of one core, WebView children excluded."
 }
 function Get-AxiomSample([int]$Parent) {
-    $all = @(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,WorkingSetSize,UserModeTime,KernelModeTime)
+    $all = @(Get-CimInstance Win32_Process -Property Name,ProcessId,ParentProcessId,WorkingSetSize,UserModeTime,KernelModeTime)
     $seen = @{}
     $seen[$Parent] = $true
     do {
@@ -46,15 +63,56 @@ function Get-AxiomSample([int]$Parent) {
             if ($seen.ContainsKey([int]$entry.ParentProcessId)) { $seen[[int]$entry.ProcessId] = $true }
         }
     } until ($seen.Count -eq $size)
+    $mainBytes = 0.0
+    $webBytes = 0.0
     $ticks = 0.0
     $bytes = 0.0
     foreach ($entry in $all) {
         if ($seen.ContainsKey([int]$entry.ProcessId)) {
+            if ($entry.ProcessId -eq $Parent) { $mainBytes = [double]$entry.WorkingSetSize }
+            if ($entry.Name -eq 'msedgewebview2.exe') { $webBytes += [double]$entry.WorkingSetSize }
             $bytes += [double]$entry.WorkingSetSize
             $ticks += [double]$entry.UserModeTime + [double]$entry.KernelModeTime
         }
     }
-    return [pscustomobject]@{Bytes=$bytes; Ticks=$ticks; Members=($seen.Keys | Sort-Object) -join ','}
+    return [pscustomobject]@{Main=$mainBytes; WebView=$webBytes; Bytes=$bytes; Ticks=$ticks; Members=($seen.Keys | Sort-Object) -join ','}
+}
+function Measure-AxiomTree([string]$Phase) {
+    $tree = Get-AxiomSample $instance.Id
+    $ids = @($tree.Members.Split(',') | ForEach-Object { [int]$_ })
+    Write-AxiomEvidence "Memory $Phase main $($tree.Main) WebView2 $($tree.WebView) tree $($tree.Bytes) bytes"
+    try {
+        $perf = @(Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Property IDProcess,WorkingSet,WorkingSetPrivate | Where-Object { $ids -contains [int]$_.IDProcess })
+        if ($perf.Count -eq $ids.Count) {
+            $privateBytes = ($perf | Measure-Object WorkingSetPrivate -Sum).Sum
+            $sharedBytes = ($perf | Measure-Object WorkingSet -Sum).Sum - $privateBytes
+            Write-AxiomEvidence "Resident $Phase private $privateBytes shareable $sharedBytes bytes"
+        } else { Write-AxiomEvidence "Resident $Phase membership changed" }
+    } catch { Write-AxiomEvidence "Resident $Phase counter unavailable" }
+    try {
+        $count = @(Get-NetTCPConnection -ErrorAction Stop | Where-Object { ($ids -contains $_.OwningProcess) -and ($_.State -in 'Established','SynSent') -and ($_.RemoteAddress -notin '127.0.0.1','::1') }).Count
+        Write-AxiomEvidence "Network $Phase non-loopback TCP snapshot $count"
+    } catch { Write-AxiomEvidence "Network $Phase TCP snapshot unavailable" }
+}
+function Test-AxiomInteraction([string]$Key,[string]$Target) {
+    try {
+        $shell = New-Object -ComObject WScript.Shell
+        if (!$shell.AppActivate($instance.Id)) { Write-AxiomEvidence "Interaction $Target foreground unavailable"; return }
+        Start-Sleep -Milliseconds 75
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        $shell.SendKeys("^+$Key")
+        do {
+            Start-Sleep -Milliseconds 20
+            $instance.Refresh()
+            if ($instance.MainWindowTitle -eq "AXIOM | $Target") {
+                Write-AxiomEvidence "Interaction $Target input to paint $($timer.ElapsedMilliseconds) ms launch to response $($launchClock.ElapsedMilliseconds) ms"
+                Start-Sleep -Seconds 1
+                Measure-AxiomTree $Target
+                return
+            }
+        } while ($timer.Elapsed.TotalSeconds -lt 5)
+        Write-AxiomEvidence "Interaction $Target response unconfirmed"
+    } catch { Write-AxiomEvidence "Interaction $Target automation unavailable" }
 }
 Write-AxiomEvidence "Revision $env:GITHUB_SHA"
 Write-AxiomEvidence "Windows $((Get-CimInstance Win32_OperatingSystem).Caption), processor $((Get-CimInstance Win32_Processor | Select-Object -First 1).Name), cores $env:NUMBER_OF_PROCESSORS"
@@ -82,6 +140,7 @@ if ($initial.Members -eq $final.Members -and $final.Ticks -ge $initial.Ticks) {
 } else {
     Write-AxiomEvidence "Process membership changed. CPU data inconclusive."
 }
+Measure-AxiomTree 'Idle'
 if (!$instance.CloseMainWindow() -or !$instance.WaitForExit(15000)) { throw 'Window close failed' }
 $digest = (Get-FileHash $db).Hash
 Invoke-AxiomPackage $installer[0].FullName

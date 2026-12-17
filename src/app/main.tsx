@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef } from "react";
-import { isWidget, Widget, useNative } from "./native";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { desktop, isWidget, Widget, useNative } from "./native";
 import { createPortal } from "react-dom";
 import { message } from "../locales/errors";
 import { createRoot } from "react-dom/client";
@@ -20,19 +21,33 @@ import { Today } from "../features/Execution";
 import { CalendarDays } from "lucide-react";
 import { Calendar } from "../features/Execution";
 import { Network } from "lucide-react";
-import { Knowledge } from "../features/Learning";
+const Knowledge = lazy(() =>
+  import("../features/Learning").then((m) => ({ default: m.Knowledge })),
+);
 import { BookOpen } from "lucide-react";
-import { Study } from "../features/Learning";
+const Study = lazy(() =>
+  import("../features/Learning").then((m) => ({ default: m.Study })),
+);
 import { LanguagesIcon } from "lucide-react";
-import { Languages } from "../features/Learning";
+const Languages = lazy(() =>
+  import("../features/Learning").then((m) => ({ default: m.Languages })),
+);
 import { Library } from "lucide-react";
-import { Resources } from "../features/Learning";
+const Resources = lazy(() =>
+  import("../features/Learning").then((m) => ({ default: m.Resources })),
+);
 import { Lightbulb } from "lucide-react";
-import { Ideas } from "../features/Research";
+const Ideas = lazy(() =>
+  import("../features/Research").then((m) => ({ default: m.Ideas })),
+);
 import { FlaskConical } from "lucide-react";
-import { Projects } from "../features/Research";
+const Projects = lazy(() =>
+  import("../features/Research").then((m) => ({ default: m.Projects })),
+);
 import { NotebookPen } from "lucide-react";
-import { Journal } from "../features/Research";
+const Journal = lazy(() =>
+  import("../features/Research").then((m) => ({ default: m.Journal })),
+);
 import { TimerIcon } from "lucide-react";
 import { Focus } from "../features/Behavior";
 import { ClipboardCheck } from "lucide-react";
@@ -154,6 +169,26 @@ const current = () =>
   Object.hasOwn(routes, location.hash.slice(2))
     ? location.hash.slice(2)
     : "dashboard";
+function Ready({ route, fail }: { route: string; fail: (v: string) => void }) {
+  useEffect(() => {
+    if (!desktop) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        invoke("native", {
+          action: ["dashboard", "knowledge", "analytics"].includes(route)
+            ? "ready_" + route
+            : "ready",
+        }).catch(() => fail("WINDOW"));
+      });
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [route, fail]);
+  return null;
+}
 function Shell() {
   const [route, setRoute] = useState(current),
     [state, set] = useState<State>(),
@@ -165,6 +200,30 @@ function Shell() {
   const go = (r: string) => (location.hash = "/" + r);
   const update = () => refresh((t) => t + 1);
   useNative(update, fail);
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (
+        !event.ctrlKey ||
+        !event.shiftKey ||
+        document.querySelector("dialog[open]") ||
+        event.altKey
+      )
+        return;
+      const next = (
+        {
+          Digit1: "dashboard",
+          Digit2: "knowledge",
+          Digit3: "analytics",
+        } as Record<string, string>
+      )[event.code];
+      if (next) {
+        event.preventDefault();
+        go(next);
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
   const fa = state?.settings.locale !== "en";
   function report(e: any) {
     fail(message(e?.code || "IPC", fa) + " " + (e?.details || ""));
@@ -316,7 +375,10 @@ function Shell() {
             {state.demo && <p className="danger">DEMO · محیط نمونه</p>}
             <h1>{label(route, fa)}</h1>
             {state.route === route ? (
-              <Page key={route} />
+              <Suspense fallback={<p role="status">…</p>}>
+                <Page key={route} />
+                <Ready route={route} fail={fail} />
+              </Suspense>
             ) : (
               <p role="status">…</p>
             )}

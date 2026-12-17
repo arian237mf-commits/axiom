@@ -318,11 +318,11 @@ export function Planner({ recover = false }: { recover?: boolean }) {
                 {p.total}′ · {tr("زمان تازه پیشنهادی", "Newly proposed time")}
               </h3>
               {p.trials && (
-                <details>
-                  <summary>
+                <article>
+                  <strong>
                     {tr("راهبرد انتخابی", "Selected strategy")} ·{" "}
                     {l(p.strategy)}
-                  </summary>
+                  </strong>
                   <p>
                     {tr(
                       "موعد ثابت · به‌موقع · تعداد · دقیقه",
@@ -334,7 +334,7 @@ export function Planner({ recover = false }: { recover?: boolean }) {
                       {l(v.strategy)} · {v.result.join(" · ")}
                     </p>
                   ))}
-                </details>
+                </article>
               )}
               {p.days.map((day: Row) => (
                 <details key={day.date}>

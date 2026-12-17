@@ -2,7 +2,22 @@ import { test, expect, type Page } from "@playwright/test";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { Command } from "../src/contracts/api";
+const network = new WeakMap<Page, string[]>();
+test.afterEach(async ({ page }) => {
+  expect(network.get(page) ?? []).toEqual([]);
+});
 async function boot(page: Page, path = "settings") {
+  const nonlocal: string[] = [];
+  await page.route(/^https?:/, async (route) => {
+    const u = new URL(route.request().url());
+    if (!["localhost", "127.0.0.1", "[::1]"].includes(u.hostname)) {
+      nonlocal.push(u.origin);
+      await route.abort();
+      return;
+    }
+    await route.continue();
+  });
+  network.set(page, nonlocal);
   const processHandle = spawn("src-tauri/target/debug/harness", [], {
     stdio: ["pipe", "pipe", "inherit"],
   });
