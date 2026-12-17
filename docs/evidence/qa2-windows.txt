@@ -1,0 +1,45 @@
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.09s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.02s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.14s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.02s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.86s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.39s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.50s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Revision 9b2d58aba94b48eef0f9ad60e01ef471305c91e8
+Windows Microsoft Windows Server 2025 Datacenter, processor AMD EPYC 7763 64-Core Processor, cores 4
+Installer bytes 305570227 SHA256 4D01E83CA7704700B03E879D302513C65BD7F4BF53C7A619DA58F19C37F10E94
+Executable bytes 21205504 SHA256 C806FE71B3128A5C5FC312EAA644E4B0BC3F9A4668145E3843336878A7361E94
+Installed file bytes 21923686
+Window and database present after 3099 ms. Interactive readiness unmeasured.
+Main process working set 45232128 bytes, first five seconds CPU 1.5625 percent of one core, WebView children excluded.
+Second launch closed while first remained running
+Relaunch process tree bytes 363978752
+Idle tree bytes 362872832 then 364716032, members 2724,7408,7872,8068,8532,10048,10168
+Idle CPU percent of one logical processor 0.23418867480655 over 60.0477372 s
+Window and database present after 110 ms. Interactive readiness unmeasured.
+Main process working set 32612352 bytes, first five seconds CPU 3.125 percent of one core, WebView children excluded.
+Reinstall, second open, uninstall and database preservation passed
+
+Independent extraction
+AXIOM_1.0.0_x64_QA2-setup.exe: PE32 executable for MS Windows 4.00 (GUI), Intel i386, Nullsoft Installer self-extracting archive, 5 sections
+Verified installer AXIOM_1.0.0_x64_QA2-setup.exe 305570227 4D01E83CA7704700B03E879D302513C65BD7F4BF53C7A619DA58F19C37F10E94
+NSIS archive check passed
+Names ['$PLUGINSDIR/System.dll', '$PLUGINSDIR/modern-wizard.bmp', '$PLUGINSDIR/nsDialogs.dll', '$PLUGINSDIR/nsis_tauri_utils.dll', '$PLUGINSDIR/StartMenu.dll', '$TEMP/MicrosoftEdgeWebView2RuntimeInstaller.exe', 'axiom.exe', 'LICENSES.txt', 'THIRD_PARTY_NOTICES.md', 'RELEASE_NOTES.md', 'USER_GUIDE_FA.md']
+Verified axiom.exe c806fe71b3128a5c5fc312eaa644e4b0bc3f9a4668145e3843336878a7361e94
+Verified USER_GUIDE_FA.md 1d1277722b1d232f9ced05812f76a0cf6b7989a95ff7b745c56e95302ac492e0
+Verified RELEASE_NOTES.md b1f1bc6411f3f9181d273c086cd8727a8f96b6885b84d829559905585f79f2c7
+Verified THIRD_PARTY_NOTICES.md ace3ecd575422a092a4be64df3b69bcf8291e487d4f8cfe7d937e480bb3ef501
+Verified LICENSES.txt 7ed37612c777b065fc265db4d3440ad4d1aa3d2007b1e41673fcf5e688390d42
+Verified Microsoft runtime 00e9d4b9a1fc262393234092f4aa5ec565479caed2801d2df01634a7429674eb

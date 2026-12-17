@@ -218,19 +218,19 @@
   "WIN-09": [
     "PARTIAL",
     "windows-smoke.ps1",
-    "Hosted per-user install, reinstall and uninstall preserve DB digest",
+    "MSVC package 9b2d58a passed Server 2025 install, reinstall and uninstall with preserved database hash",
     "Offline missing-runtime, previous-build upgrades, interruption and Windows 10 and 11 testing"
   ],
   "NFR-03": [
-    "PARTIAL",
-    "windows-smoke.ps1, specified_volume",
-    "Server launch proxies and process sampling, portable stress latency",
-    "Desktop readiness, interactive p95, active working set and prolonged tray idle"
+    "DEFECTIVE",
+    "qa2-windows.txt, specified_volume",
+    "Server window and DB at 3099 ms, idle tree 364716032 bytes, CPU 0.234 percent",
+    "Initial window proxy and memory exceed targets. Profile WebView2 and verify interaction latency on client OS"
   ],
   "NFR-06": [
     "PARTIAL",
     "windows-smoke.ps1, specified_volume",
-    "Server launch proxies and process sampling, portable stress latency",
+    "Seven processes, 60.048 seconds and 0.234 percent of one core in a fresh Server 2025 profile",
     "Desktop readiness, interactive p95, active working set and prolonged tray idle"
   ],
   "NFR-04": [

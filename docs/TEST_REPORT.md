@@ -1,75 +1,52 @@
-# AXIOM 1.0.0 QA · verification report
+# AXIOM 1.0.0 QA2 · verification
 
-**Release blocked.** The available host runs Debian GNU/Linux 13 x64. There was no Windows desktop, MSVC runner, WebView2 execution environment or code-signing identity. The available tools produced an unsigned x64 engineering installer. Nothing was installed on a Windows machine. Mandatory feature and verification work also remains. The test results cover specific cases and do not indicate a product completion percentage.
+**Production gate remains open.** Package inputs come from 9b2d58a. Later qualification tests and reports do not alter the executable or its installed resources. No owner data was used. The full identifier and scenario matrices are REQUIREMENTS_TRACEABILITY.md and RELEASE_READINESS.md.
 
-## Reproducible results
+## Local testing
 
-Run the commands in README.md from the repository root. See docs/evidence/ in the source archive for captured output with machine-specific directory prefixes shortened. Fixtures use disposable temporary SQLite databases. No personal plan or progress was inserted in the normal workspace.
+| Run | Actual outcome | Raw evidence under docs/evidence |
+|---|---|---|
+| Public baseline 0aa2d9c | 33 Rust, 6 frontend, 10 browser cases reproduced. Six new negative tests exposed failures. | baseline-defects.txt |
+| Formatting, ESLint, TypeScript, Vitest, Vite, rustfmt, Clippy with warnings denied | Passed. Vite still flags large chunks. | qa2-quality.txt |
+| Rust, locked dependencies | 60 passed, zero failures or ignored. Includes one in-crate forced restore failure, integration tests and a subprocess termination. | qa2-rust.txt |
+| Frontend | 8 passed, including 24 years of calendar round trips. | qa2-quality.txt |
+| Playwright with host Chromium | 13 passed with one worker in 36.7 seconds. | qa2-browser.txt |
+| Volume and recovery | Full dataset measured, backup verified, restored row counts and database integrity checked. | qa2-benchmark.txt |
+| Dependency checks | JavaScript audit clean, five Rust maintenance warnings outstanding. | qa2-pnpm-audit.txt, qa2-cargo-audit.txt |
 
-| Layer | Result | Scope |
-| --- | --- | --- |
-| Frozen dependencies, lint, Prettier, TypeScript and Rust formatting | Passed | Node 24.22.3, pnpm 11.25.0, Rust 1.100.1 |
-| Clippy with warnings denied | Passed | Linux host targets. Windows-only shell was cross-compiled separately. |
-| Rust integration tests | 33 passed, 0 failed, 0 ignored | Real SQLite, injected clock cases, engine checks, competing writers, imports, backup and recovery, full service journey and stress. No separate in-crate unit cases. |
-| Vitest | 6 passed | jsdom, React Testing Library, parsing and export |
-| Playwright | 10 passed in 34.5 s | One Chromium worker, loopback Vite and a real temporary Rust subprocess per case. Tauri invoke was bridged to stdin. Native plugins are outside this test. |
-| Frontend distribution | Passed with warning | 865.22 kB minified main JS, 265.39 kB gzip. Separate ELK worker 1593.71 kB. Bundle-size warning remains. |
-| Windows GNU custom-protocol release link | Passed | 64-bit GUI PE, optimized at level 1. Imported libraries inspected with objdump. WebView2Loader.dll accompanies the executable. |
-| Offline NSIS QA packaging | Passed static checks | NSIS 3.11 AMD64 Unicode. 7-Zip 25.01 archive test succeeded. Independent extraction/hash checks passed for all seven source payloads. |
-| Native acceptance, MSVC and signing | Unexecuted | Follow WINDOWS_QA.md. Both native and functional gates remain open. |
+All tests use temporary directories or synthetic in-memory input. Browser tests use the actual Rust service through a line-based test executable and isolated SQLite databases. Browser tests exclude the native Tauri boundary. B1–B13 in the tracker correspond to the ordered cases in tests/ui.spec.ts. V1–V6 identify tests/core.test.tsx. The remaining two frontend cases are in tests/period.test.ts. Older unprefixed logs describe the earlier build.
 
-B1 through B10 in the matrix are the browser cases in order. They check RTL to LTR and persistence, annual draft and Life Map navigation, persistent task completion, focus with quick capture, all 17 route headings and first sections at 1024×720 and 1366×768 with no page error or horizontal overflow, Persian keyboard capture and search, typed restore, ELK worker with a saved node, JSON draft through publication and accepted day after reload, and confirmed zone persistence. Browser reload keeps the Rust process. Rust integration tests independently reopen the database.
+1. Foundations test RTL, English switching and persistence.
+2. Annual draft and roadmap navigation.
+3. Task completion and reopen state after reload.
+4. Focus with idea capture.
+5. Empty dashboard and 17 route layouts, with limited evidence of deeper controls.
+6. Keyboard capture and Persian search.
+7. Typed restore confirmation.
+8. Graph worker with a stored node.
+9. JSON import, publication and accepted day across reload.
+10. Timezone confirmation.
+11. Seven-day preview, acceptance, reload and seven retained days.
+12. Annual JSON download and reimport in an independent profile with linked child goal, metric, goal dependency and quarterly period. The reopened draft matched and remained unpublished.
+13. Negative result exported from an archived research project with its resource reference and measured value.
 
-V1 through V6 check accessible dialog naming and links, sanitized mixed-language math, basic ICS round-trip and unsupported recurrence rejection, leap Nowruz conversion, escaped Persian printable HTML and spreadsheet formula neutralization. The screenshot comes from B5 and contains no demo activity.
+## Debugging evidence
 
-The service journey confirmed a five-minute session, one task, one review, a quarter of a count metric and a retained periodic review after restore and restart. Additional tests opened competing connections and confirmed only one simultaneous start or approval succeeded. A stale recovery preview left task state and revision intact. A deliberately invalid acceptance rolled back. Calendar tests covered a nonexistent hour, an ambiguous hour, leap month end, time zone change, exclusive all-day end and a fixed cutoff. These tests do not cover all combinations or every control.
+- The original dashboard coverage logic excluded topics outside the graph viewport. The 510-topic regression now passes. The other five defect reproductions in tests/regression.rs cover replay payload mismatch, invalid targets and times, metric reference typing and generated deadlines or cancelled tasks.
+- The first Windows run [49929746064](https://github.com/arian237mf-commits/axiom/actions/runs/49929746064) failed with access denied at the rename in interrupted_restore_and_auto. The test now releases the process database handle before constructing the post-crash disk layout. The live replace path already released it. The next Windows run [49931002289](https://github.com/arian237mf-commits/axiom/actions/runs/49931002289) completed test, build and lifecycle checks.
+- The extended volume fixture initially requested a 1,000-minute reserve inside a 120-minute window. The engine correctly assigned zero minutes. The test now asks for a 12-minute reserve and still requires a positive allocation no greater than 108 minutes. Its first run also exposed a repeated review lookup. The fix and measured difference appear in PERFORMANCE_REPORT.md. The failing diagnostic is kept as qa2-slow-atlas.txt.
+- A first browser round-trip fixture lacked a metric baseline and correctly failed validation. The successful case specifies both baseline and target. No valid test was disabled.
 
-## Measurements
+## Repetition
 
-The host exposed AMD EPYC 9V74 hardware with a two-CPU cgroup quota and 8 GiB memory limit. These are virtual guest measurements in the Rust debug profile. The fixture creates 10,000 tasks, 5,000 topics, 15,000 links, 20,000 sessions, 50,000 review items and 50,000 review logs. The harness times each dashboard service request including its revision lookup. It records one reopen, one knowledge request and one search per run.
+From the checkout follow README.md using pinned lockfiles. Run `bash scripts/check --locked` for Rust and the test harness on Linux, `pnpm test` and `CHROMIUM=/usr/bin/chromium pnpm test:e2e`. Run `cargo test --manifest-path src-tauri/Cargo.toml --locked --test stress -- --nocapture` separately for timings. The Windows workflow uses scripts/verify.ps1 and scripts/windows-smoke.ps1. The isolated runner refuses an existing AXIOM installation or profile. Interactive acceptance remains governed by WINDOWS_QA.md.
 
-| Measurement | Run A | Run B |
-| --- | ---: | ---: |
-| Reopen existing populated database | 2.96 ms | 3.75 ms |
-| Dashboard p50 of 40 | 22.11 ms | 22.51 ms |
-| Dashboard p95 of 40 | 28.35 ms | 27.60 ms |
-| Bounded knowledge response, 500 nodes | 85.24 ms | 89.64 ms |
-| Normalized search | 59.17 ms | 69.47 ms |
+## Hosted Windows candidate
 
-An earlier run took 11.585 seconds for the knowledge response. Repeated study-output lookups lacked an appropriate index. Migration 003 added that partial index and related lookup indexes. Subsequent runs are recorded above. No conclusion about cold startup, Windows UI p95, rendering, idle CPU or total browser-process memory can be drawn from this test. No performance waiver was assumed.
+[Run 50052977234](https://github.com/arian237mf-commits/axiom/actions/runs/50052977234) completed successfully for commit 9b2d58aba94b48eef0f9ad60e01ef471305c91e8. The workflow tested 55 Rust cases and 11 browser cases present in that commit, ran the frontend checks, built one MSVC offline package and performed the installation checks on Windows Server 2025. Five additional Rust cases and two browser cases were subsequently run on Linux. The later commits contain only test, verification and documentation work. See evidence/qa2-windows.txt for selected job output.
 
-## Dependency and package review
+The fresh runner opened a main window and created a database. The second process closed while the original remained running. The app was closed, reinstalled without changing the database digest, opened again and uninstalled. The executable disappeared and the database digest matched. This verifies the specified checks on the hosted machine. The local service process, WebView2 navigation and installed end-to-end workflows still need the client procedures in WINDOWS_QA.md.
 
-- The JavaScript audit reported no known vulnerabilities after upgrading KaTeX. Earlier RustSec findings affecting SQLite bindings and ZIP processing led to rusqlite 0.44.0, libsqlite3-sys 0.41.0 and zip 9.9.0 with default features disabled. The bundled archive format uses stored entries.
-- cargo-audit 0.23.0 checked 527 dependencies against a local snapshot of 1,651 advisories. No known vulnerabilities were reported in that scan. It flagged five unmaintained packages, chrono 0.4.46, chrono-tz 0.10.4, zbus_names 4.3.5, zvariant 5.15.1 and zvariant_derive 5.15.1. Resolve maintenance risk, refresh the database and re-run both audits before release. Inventory entries labeled Check upstream require license review, as do the runtime redistributable and toolchain components.
-- 7-Zip labeled the NSIS subtype with BadCmd=13 while reporting a successful archive test. The extracted payload hashes matched. The static reader cannot validate installer control flow, registry, repair, runtime detection or uninstall behavior.
-- QA installer size is 309,498,170 bytes. Verify using the separate SHA256SUMS.txt. No publisher signature is claimed.
+The GitHub Actions artifact ZIP SHA-256 was 88142cce46d230a530dee2ea847a6d0fbe528b556950591d5aef9ccda3a422a3. The file inside it was renamed AXIOM_1.0.0_x64_QA2-setup.exe without changing its bytes. The installer digest 4d01e83ca7704700b03e879d302513c65bd7f4bf53c7a619da58f19c37f10e94 matches the file used by the Windows script. After independent extraction, the application digest c806fe71b3128a5c5fc312eaa644e4b0bc3f9a4668145e3843336878a7361e94 matches the installed file. The runtime also matches the independently obtained Microsoft x64 standalone redistributable. 7-Zip reports a BadCmd=13 subtype marker when reading NSIS. Static extraction cannot certify script execution. The Windows run supplies separate behavioral evidence.
 
-| Payload | SHA-256 |
-| --- | --- |
-| AXIOM_1.0.0_x64_QA-setup.exe | 5ce69a313cdc9b36c4441403fa8c3e9abbce46a5b335a31c8dda59ee44bcd089 |
-| axiom.exe | c8cd8f6239755919c13a8885b93bfafcd61c81b18898bbca29235dfa94f7b276 |
-| WebView2Loader.dll | 86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5 |
-| Microsoft x64 standalone runtime installer | 00e9d4b9a1fc262393234092f4aa5ec565479caed2801d2df01634a7429674eb |
-
-## Work remaining for release
-
-The [implementation matrix](IMPLEMENTATION_STATUS.md) maps all 156 identifiers, including 40 acceptance cases. Each non-tested row retains the specific limitation. Functional gaps include full calibration, strategic hierarchy editing and roll-ups, flexible planning and complete recurrence interchange, transitive readiness, study and language analytics, artifact management, adjusted allocation, next-week suggestions, complete recovery decisions, category reminders, accessible navigation and storage maintenance controls. Some graphs and lists use bounded projections. Filters have explicit scope. Some labels, forms and error cases still need localization and screen-reader review.
-
-Finish those features and their tests in dependency order. Expand randomized, interruption and migration tests. Re-run the complete portable suite, rebuild on Windows, complete the native matrix, resolve security and license risks and recheck §17. Code signing depends on an approved identity. Automated access to a Windows runner and a publisher identity were unavailable. No owner setup or approval has occurred.
-
-## Milestone record
-
-M0 established the repository, original specification, route map, ADRs and initial tracker. The following entries preserve the incremental test record. A passing slice was used to exercise subsequent integrations while open cases stayed outstanding. Several phase gates are still incomplete. The entries describe the state at each stage. Later work added limited simple ICS recurrence, further validation and the final regression above.
-
-- M1 • 3 integration tests, one RTL/LTR browser flow and one component test passed. Initial jsdom showModal gap corrected with native open fallback. Windows startup pending.
-- M2 • 5 Rust tests cumulative and 2 browser workflows passed. Snapshot projection timestamp typing fixed after a republish failure. Import and history field coverage still need full QA.
-- M3 • 8 Rust tests and 3 Playwright workflows passed on serialized rerun. Concurrent Vite runs initially collided. Recurring ICS unsupported. DST gap rejects, folds use earliest UTC.
-- M4 • 12 Rust tests and 3 Vitest cases passed. Browser distribution and file picker still require verification.
-- M5 • 14 Rust tests passed. Project limit and override, negative result after archive, journal privacy in state and audit tested. Type check passed.
-- M6 • 5 behavior tests plus 4 Chromium workflows passed. Windows GNU target cargo check passed on initial shell after switching C compiler from Zig to LLVM MinGW. No native execution.
-- M7 • 20 Rust tests cumulative. 6 browser cases including 17 routes at 1366×768 and 1024×720, Ctrl+N and Ctrl+K passed. Persian dictionary expanded after sweep. No Windows DPI equivalent claimed.
-- M8 • Windows GNU check succeeded with Tauri tray, autostart, file picker and reminder shell. pnpm build passed with a bundle size warning. Native gates remain blocked on Windows execution.
-- M9 • 26 Rust tests passed including annual_to_backup, fresh restore, rollback, duplicate envelope, hostile inputs and purge dependency guard. KaTeX updated. pnpm audit reported no known vulnerabilities. 3 Vitest cases passed.
-- M10 • Regression and cross-built QA package recorded above. Production release blocked.
-- M11 • Deferred to the owner after a verified installation and explicit personal plan approval.
+Regenerate both status files from the ledger and run `python3 scripts/check-evidence.py` to cross-check all verified test names. For a Git-produced archive use `python3 scripts/verify-source.py PATH_TO_ZIP --revision COMMIT`. It checks entries, ZIP CRCs, file contents against Git objects and the archive comment. A source checksum is independent of the Windows build. The project does not claim byte-for-byte reproducibility of independently rebuilt installers.

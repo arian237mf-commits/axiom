@@ -4,10 +4,10 @@ This build has open functional and environmental gates. No waiver has been appli
 
 - COMPLETE_VERIFIED · 29
 - COMPLETE_UNVERIFIED · 12
-- PARTIAL · 84
+- PARTIAL · 83
 - MISSING · 0
 - ENVIRONMENT_BLOCKED · 31
-- DEFECTIVE · 0
+- DEFECTIVE · 1
 
 ## Every open requirement and acceptance case
 
@@ -97,7 +97,7 @@ Requirement | Audit class | Dependencies | Module | Evidence source | Observed s
 | WIN-06 | ENVIRONMENT_BLOCKED | UI-01, Windows x64 | desktop/mod.rs, app/native.tsx, tauri.conf.json, windows-smoke.ps1 | PE, silence_digest | Generic native digest and snooze service | Windows delivery, CTA and fallback |
 | WIN-07 | ENVIRONMENT_BLOCKED | UI-01, Windows x64 | desktop/mod.rs, app/native.tsx, tauri.conf.json, windows-smoke.ps1 | interrupted, PE | Clock gap detection on checkpoint | Windows suspend and resume |
 | WIN-08 | ENVIRONMENT_BLOCKED | UI-01, Windows x64 | desktop/mod.rs, app/native.tsx, tauri.conf.json, windows-smoke.ps1 | PE | Window state plugin and saved theme | Windows multi-monitor and DPI |
-| WIN-09 | PARTIAL | UI-01, Windows x64 | desktop/mod.rs, app/native.tsx, tauri.conf.json, windows-smoke.ps1 | PE, NSIS, windows-smoke.ps1 | Per-user QA build with embedded Evergreen runtime · Hosted per-user install, reinstall and uninstall preserve DB digest | Offline missing-runtime, previous-build upgrades, interruption and Windows 10 and 11 testing |
+| WIN-09 | PARTIAL | UI-01, Windows x64 | desktop/mod.rs, app/native.tsx, tauri.conf.json, windows-smoke.ps1 | PE, NSIS, windows-smoke.ps1 | Per-user QA build with embedded Evergreen runtime · MSVC package 9b2d58a passed Server 2025 install, reinstall and uninstall with preserved database hash | Offline missing-runtime, previous-build upgrades, interruption and Windows 10 and 11 testing |
 | WIN-10 | ENVIRONMENT_BLOCKED | UI-01, Windows x64 | desktop/mod.rs, app/native.tsx, tauri.conf.json, windows-smoke.ps1 | B5, B6 | Primary keyboard paths and font size | Windows keyboard, screen reader, scaling and motion |
 | NOT-01 | PARTIAL | DATA-01, WIN-06 | notifications.rs, focus.rs, desktop/mod.rs | silence_digest | Morning, task, review, calendar and timer paths | Recurring events, recovery and anomaly triggers |
 | NOT-02 | PARTIAL | DATA-01, WIN-06 | notifications.rs, focus.rs, desktop/mod.rs | silence_digest | Midnight quiet period and one digest | Caps, snooze and category changes with pending reminders |
@@ -120,10 +120,10 @@ Requirement | Audit class | Dependencies | Module | Evidence source | Observed s
 | SYNC-01 | PARTIAL | DATA-01, audit | sync/mod.rs, persistence/mod.rs | envelope_and_trash, receipt_binds_payload | Versioned local envelope, duplicate rejection and tombstones · Fixed and retested — Receipt not tied to command or body | Older receipts cannot prove payload identity. They fail closed. |
 | NFR-01 | ENVIRONMENT_BLOCKED | Production build, §13 | desktop/, tests/stress.rs, scripts/ | PE, NSIS | x64 GUI binary compiled and packaged | Windows 10 and 11 compatibility |
 | NFR-02 | ENVIRONMENT_BLOCKED | Production build, §13 | desktop/, tests/stress.rs, scripts/ | B1–10 | Local harness and bundled assets | Windows offline workflows and network trace |
-| NFR-03 | PARTIAL | Production build, §13 | desktop/, tests/stress.rs, scripts/ | specified_volume, windows-smoke.ps1, specified_volume | Backend timings in TEST_REPORT · Server launch proxies and process sampling, portable stress latency | Desktop readiness, interactive p95, active working set and prolonged tray idle |
+| NFR-03 | DEFECTIVE | Production build, §13 | desktop/, tests/stress.rs, scripts/ | specified_volume, qa2-windows.txt, specified_volume | Backend timings in TEST_REPORT · Server window and DB at 3099 ms, idle tree 364716032 bytes, CPU 0.234 percent | Initial window proxy and memory exceed targets. Profile WebView2 and verify interaction latency on client OS |
 | NFR-04 | PARTIAL | Production build, §13 | desktop/, tests/stress.rs, scripts/ | specified_volume, specified_volume | Specified volumes, 500-node bound and query timing · 500-node bounded data, full-size service reads and annual analytics, backup and restore | Measured desktop on populated profile, graph interaction and warm p95 |
 | NFR-05 | PARTIAL | Production build, §13 | desktop/, tests/stress.rs, scripts/ | interrupted, upgrade_then_corrupt_checksum, interrupted_restore_and_auto, interrupted_sqlite_writer, failed_second_swap_restores_database_and_files | Simulated failure paths · Real writer termination and interrupted path swap | Low disk, power loss and native sleep |
-| NFR-06 | PARTIAL | Production build, §13 | desktop/, tests/stress.rs, scripts/ | PE, windows-smoke.ps1, specified_volume | 60-second idle wake and timer deadlines · Server launch proxies and process sampling, portable stress latency | Desktop readiness, interactive p95, active working set and prolonged tray idle |
+| NFR-06 | PARTIAL | Production build, §13 | desktop/, tests/stress.rs, scripts/ | PE, windows-smoke.ps1, specified_volume | 60-second idle wake and timer deadlines · Seven processes, 60.048 seconds and 0.234 percent of one core in a fresh Server 2025 profile | Desktop readiness, interactive p95, active working set and prolonged tray idle |
 | NFR-07 | ENVIRONMENT_BLOCKED | Production build, §13 | desktop/, tests/stress.rs, scripts/ | B1, B5–6, V2, V4 | RTL, keyboard, mixed text and leap date | Windows 200 percent scaling, high contrast and keyboard audit |
 | NFR-08 | PARTIAL | Production build, §13 | desktop/, tests/stress.rs, scripts/ | lint, Clippy, audit | Static checks pass, see audit report | Broader generative testing and maintenance warnings |
 | NFR-09 | ENVIRONMENT_BLOCKED | Production build, §13 | desktop/, tests/stress.rs, scripts/ | journal_privacy, PE | Local-only data service, generic notifications | Windows outbound trace and permissions |
