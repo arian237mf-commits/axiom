@@ -1,0 +1,57 @@
+test abhi_seasonal_plan_to_week_and_versioned_restoration ... ok
+test atomic_invalid ... ok
+test batch_undo_is_atomic_and_stale_safe ... ok
+test capacity ... ok
+test cj_exam_displaces_work_without_double_booking ... ok
+test closed_and_restored_goal_resource_history ... ok
+test concurrent_start_and_approval ... ok
+test de_task_remainder_dependency_chain_and_undo ... ok
+test deferred_task_is_not_an_unscheduled_deadline_alert ... ok
+test dst_fold_gap_and_month_end ... ok
+test explicit_deadline_and_all_day ... ok
+test f_habit_zero_skip_pause_resume_and_future ... ok
+test f_versioned_restoration ... ok
+test filtered_pages_are_global_and_read_only ... ok
+test g_recurrence_export_reimport_exceptions ... ok
+test g_shared_evidence ... ok
+test historical_and_temporary_targets ... ok
+test independent_reservations_and_release ... ok
+test inherited_deadline_and_cancelled_state ... ok
+test j_temporary_exception ... ok
+test lifecycle_undo_keeps_completion_clock ... ok
+test locked_versions ... ok
+test manual_pin_revalidated_after_new_prerequisite_and_longer_estimate ... ok
+test metrics_are_not_goal_keys ... ok
+test observed_calibration_and_corrective_work ... ok
+test optional_work_and_retained_conflicts ... ok
+test period_overlap_invalid_and_foreign_zone_conflict ... ok
+test persisted_constraints_reassess ... ok
+test planned_continuation_never_duplicates_time_or_outlives_release ... ok
+test planner ... ok
+test planner_invariants_over_generated_inputs ... ok
+test prerequisites_through_satisfied_intermediate ... ok
+test recurrence ... ok
+test rest_and_manual_slots ... ok
+test retained_card_and_pin_follow_current_availability_and_zone ... ok
+test retained_deadline_cannot_unlock_a_dependent_day ... ok
+test seven_day_pause_and_fixed_deadline ... ok
+test split_preserves_dependencies ... ok
+test task_transitions_and_relative_dates ... ok
+test tree_and_change_impact ... ok
+test vision_scenarios ... ok
+test week_chain_saturates_seven_days_without_claiming_completion ... ok
+test weekly_capacity_and_atomic_replan ... ok
+
+B2 tests/ui.spec.ts:64 annual draft
+B3 tests/ui.spec.ts:72 task to persisted completion
+B11 tests/ui.spec.ts:223 seven day proposal persists and retains accepted days
+B12 tests/ui.spec.ts:245 annual JSON download can be reopened as an unpublished draft
+B15 tests/ui.spec.ts:403 batch priority and undo through the task workspace
+B19 tests/ui.spec.ts:531 publication validation waits for a pending draft transaction
+B20 tests/ui.spec.ts:558 daily task filters search beyond the first hundred and clear cleanly
+B33 tests/ui.spec.ts:1187 a published synthetic mission starts its recommended task from a populated dashboard
+B35 tests/ui.spec.ts:1331 weekly preview identifies the original commitment after its fixed cutoff moves
+B39 tests/ui.spec.ts:1693 daily task editor retains a parent, first step, linked resource, prerequisite and series
+B43 tests/ui.spec.ts:2095 QA5 calendar grids and recurring ICS exchange preserve moved and skipped dates
+
+Vitest 6 passed, 4 outside filter. V3 and V4 are the calendar and Nowruz cases in core.test.tsx. Two period cases and two calendar exchange cases passed.

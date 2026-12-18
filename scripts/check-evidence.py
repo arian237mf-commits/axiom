@@ -38,7 +38,14 @@ def check():
     cases = set(re.findall(r'^test ([^ ]+) \.\.\. ok$', rust, re.M))
     cases.update('B'+s for s in re.findall(r'✓\s+(\d+) tests/ui.spec.ts',browser))
     browser_rows = re.findall(r'✓\s+(\d+) tests/ui.spec.ts:(\d+):\d+ › (.*?) \(', browser)
+    planning = (DOC / 'evidence/qa5-planning.txt').read_text(encoding='utf-8')
+    cases.update(re.findall(r'^test (\S+) \.\.\. ok$',planning,re.M))
+    cases.update(re.findall(r'\bV[34]\b',planning))
     source = (DOC.parent / "tests/ui.spec.ts").read_text(encoding="utf-8").splitlines()
+    for code,line,title in re.findall(r'^(B\d+) tests/ui.spec.ts:(\d+) (.+)$',planning,re.M):
+        if title not in source[int(line)-1]:
+            raise ValueError(f'Planning browser evidence differs at {code}')
+        cases.add(code)
     if not browser_rows or f"{len(browser_rows)} passed (" not in browser:
         raise ValueError("Browser count missing")
     for expected, (ordinal, line, title) in enumerate(browser_rows, 1):
