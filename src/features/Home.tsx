@@ -278,6 +278,40 @@ function CompassArt() {
     </svg>
   );
 }
+function completeTargets(distribution?: Row) {
+  return (
+    distribution &&
+    Object.values<Row>(distribution.areas).reduce(
+      (total, a) => total + a.target,
+      0,
+    ) === 10000
+  );
+}
+function Allocation({ distribution, id }: { distribution: Row; id: string }) {
+  const { tr } = useApp();
+  const area = distribution.areas[id];
+  const target = (d?: Row) =>
+    completeTargets(d) ? (d?.areas[id]?.target ?? 0) / 100 + "%" : "—";
+  return (
+    <small>
+      {tr("سهم هدف", "Target share")} <bdi>{target(distribution)}</bdi>
+      {distribution.adjusted && (
+        <>
+          {" "}
+          · {tr("موقت", "Temporary")} <bdi>{target(distribution.adjusted)}</bdi>
+        </>
+      )}
+      {" · "}
+      {tr("سهم ثبت‌شده", "Recorded share")}{" "}
+      <bdi>
+        {distribution.seconds > 0
+          ? (((area?.seconds ?? 0) * 100) / distribution.seconds).toFixed(1) +
+            "%"
+          : "—"}
+      </bdi>
+    </small>
+  );
+}
 export function Dashboard() {
   const { state, fa, prefs, run, go, l, tr, fmt } = useApp();
   const [zone, setZone] = useState(
@@ -428,6 +462,16 @@ export function Dashboard() {
             <ArrowUpRight />
           </button>
         </div>
+        {r.distribution.reference_days > 0 &&
+          completeTargets(r.distribution) && (
+            <small>
+              {tr(
+                "روزهای بدون نسخهٔ تاریخی با سهم فعلی سنجیده شده‌اند",
+                "Days compared with current shares because historical targets are missing",
+              )}{" "}
+              · {r.distribution.reference_days}
+            </small>
+          )}
         {d.areas.length ? (
           d.areas.map((a: Row) => (
             <article key={a.id} className="line">
@@ -439,6 +483,7 @@ export function Dashboard() {
               <small>
                 {tr("دارای شاهد", "Assessed")} {a.verified}/{a.topics}
               </small>
+              <Allocation distribution={r.distribution} id={a.id} />
               <span className="push">
                 {r.distribution.areas[a.id]?.seconds
                   ? Math.round(r.distribution.areas[a.id].seconds / 60) + "′"

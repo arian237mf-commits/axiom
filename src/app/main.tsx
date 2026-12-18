@@ -165,10 +165,10 @@ const routes: Record<
     page: Settings,
   },
 };
-const current = () =>
-  Object.hasOwn(routes, location.hash.slice(2))
-    ? location.hash.slice(2)
-    : "dashboard";
+const current = () => {
+  const route = location.hash.slice(2).split("?")[0];
+  return Object.hasOwn(routes, route) ? route : "dashboard";
+};
 function Ready({ route, fail }: { route: string; fail: (v: string) => void }) {
   useEffect(() => {
     if (!desktop) return;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp, Field, type Row } from "../app/context";
 import schema from "../../schemas/plan-import.schema.json";
 import template from "../../schemas/plan-template.json";
@@ -44,6 +44,23 @@ function Wizard() {
     [verified, verify] = useState("");
   const [historical, display] = useState<Row>(),
     [asOf, at] = useState(state.today);
+  const readGoal = () =>
+    new URLSearchParams(location.hash.split("?")[1]).get("goal");
+  const [selected, selectGoal] = useState(readGoal);
+  useEffect(() => {
+    const follow = () => selectGoal(readGoal());
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
+  const found = selected && scores.some((x: Row) => x.goal.id === selected);
+  useEffect(() => {
+    if (!selected) return;
+    const item = document.getElementById(
+      found ? "score-" + selected : "unavailable-goal",
+    );
+    item?.focus({ preventScroll: true });
+    item?.scrollIntoView({ block: "center" });
+  }, [selected, found]);
   const [parentDrop, reparent] = useState(false);
   const [archiveReason, reasonForArchive] = useState("");
   const [reason, setReason] = useState(""),
@@ -317,11 +334,25 @@ function Wizard() {
           ))}
         </div>
       </section>
+      {selected && !found && (
+        <p id="unavailable-goal" tabIndex={-1} role="status">
+          {tr(
+            "این هدف در نسخهٔ فعال در دسترس نیست.",
+            "This goal is unavailable in the active version.",
+          )}
+        </p>
+      )}
       {scores.length > 0 && (
         <section>
           <h2>{l("goals")}</h2>
           {scores.map((x: Row) => (
-            <article key={x.goal.id}>
+            <article
+              key={x.goal.id}
+              id={"score-" + x.goal.id}
+              tabIndex={-1}
+              aria-current={selected === x.goal.id ? "true" : undefined}
+              className={selected === x.goal.id ? "linked-goal" : undefined}
+            >
               {x.goal.title} · {percent(x.value)} ·{" "}
               {tr("پوشش معیارها", "Metric coverage")} {percent(x.coverage)}
               {x.goal.parent_goal_id && (
@@ -687,8 +718,18 @@ export function Roadmap() {
                   </p>
                 ) : null,
               )}
-              <button onClick={() => go("goals")}>
-                {tr("اهداف", "Goals")}
+              <button
+                onClick={() =>
+                  go(
+                    v.goal_id
+                      ? "goals?goal=" + encodeURIComponent(v.goal_id)
+                      : "goals",
+                  )
+                }
+              >
+                {v.goal_id
+                  ? tr("نمایش هدف مرتبط", "View linked goal")
+                  : tr("اهداف", "Goals")}
               </button>
             </details>
           ))}
