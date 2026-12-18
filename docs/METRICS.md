@@ -26,3 +26,9 @@ The area and goal filters apply to time and session outputs. Task, reminder, ass
 - **Optional work.** Stretch minutes consume capacity. They are excluded from committed minutes, completion obligations and outstanding review tasks. An explicitly accepted continuation can count toward recovery while its earlier reservation is open, with no duplicate time or completion.
 - **Readiness and balance.** Assessment-linked verified levels determine readiness. Freshness is computed against the configured number of days. It never discounts an earlier result. The course imbalance signal needs a confirmed scope, earlier study activity or demonstrated depth and later untouched material. An unmeasured depth stays unknown.
 - **Recovery.** Classification distinguishes missed fixed work, essential commitments, expired generated occurrences, obsolete work and flexible items. A recorded recovery counts one accepted event. Preview counts and proposed skips contribute zero.
+
+### Reading the QA3 comparisons
+
+An area card uses the selected 7 or 30 calendar dates for time and outputs. Share is area seconds divided by all recorded seconds, including records without an area. With no recorded seconds the share is unknown. Show targets only for complete 10,000-point distributions. Affected days with no historical version are counted beside the current-share fallback. Chapter coverage and assessed counts on these cards have no time filter. See B36.
+
+In Projects, two numeric results belong to one chart only if their project ID, dataset reference, metric and unit match. A missing dataset or observation cannot be charted as zero. Bar length is absolute value relative to the largest magnitude in the series. The numeric cell preserves sign. No direction of improvement is inferred. B37 compares a negative observation, an explicit zero and an unmeasured result.

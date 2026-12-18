@@ -32,3 +32,5 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml --test qualification3 -
 ```
 
 The four tests in commitments.rs recheck accepted work. A nine-task chain fills seven dates without claiming completion. Replacing a deadline, increasing a duration, adding a required concept, disabling a card or changing the local time zone invalidates the affected reservation. The retained day keeps its original record and provides no conditional unlock while in conflict. B35 verifies the conflict reason, ID and unchanged revision in the UI.
+
+The optimizer and benchmark code in 69529e9 is unchanged from the measured f8106e4 build. The supplementary release test `midnight_offsets_dst_and_capacity_overrides` verifies elapsed-minute calculations with spring and fall transitions, intersecting protected intervals, a prior-local-date event and an interruption limit. It also checks that these proposals do not alter the workspace revision.

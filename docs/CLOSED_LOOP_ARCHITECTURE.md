@@ -1,6 +1,6 @@
 # QA3 decision flow
 
-Application and bundle input revision `f8106e417dd4f3af555788c8e21a874b2ff2b73a`. The existing SQLite database, application service and Tauri boundary remain in place. There is no background agent making decisions or sending information elsewhere.
+Application and bundle input revision `69529e9d4463f13dddb995627a3bf8ee7827c0ce`. The existing SQLite database, application service and Tauri boundary remain in place. There is no background agent making decisions or sending information elsewhere.
 
 ## One decision, two entry points
 
@@ -47,3 +47,7 @@ This service explains a recommendation at a particular read revision. Reproducti
 The report selector requests a new 7 or 30 day window. The navigation service still evaluates the local operational day. Source details query the original task ID and current read revision. A recommended study action calls start with that task ID, and a due card opens the review queue. Recovery and pause states suppress the recommendation start button. Accepted work, measured focus, recorded attempts and confirmed mastery remain independent records.
 
 An exercise attempt has its own ID. The optional exercise key groups repeated attempts, falling back to the initial ID. Neither selecting an example path nor recording independent work creates a verified assessment. Imported concepts are unassessed until evidence is recorded locally. The user controls every cross-workspace link in an import preview.
+
+## Read-only decisions in the interface
+
+The dashboard presents historical targets, temporary shares and logged proportions from the same report that supplies its totals. Switching period invalidates the scoped report on date or revision change. The roadmap passes a goal UUID to the active goal projection. An unavailable target is reported without substituting another goal. Research comparisons use the report engine's project, dataset, metric and unit keys. Side-by-side configuration and artifact inspection can include records with missing numeric evidence. These interactions do not create observations, edit the plan or affect project limits. See B36–B38.

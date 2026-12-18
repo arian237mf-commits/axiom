@@ -21,3 +21,7 @@ A third attempt on one exercise reproduced a schema 4 constraint failure both in
 ## How to review open work
 
 Use FUNCTIONAL_BLOCKERS.md for implementation and evidence gaps, ENVIRONMENT_BLOCKERS.md for environment-only checks, and REQUIREMENTS_TRACEABILITY.md for component ownership, dependencies and evidence. Each of the 40 original acceptance rows remains separately addressable. The audit at the QA2 revision preserves the earlier findings.
+
+## Changes since f8106e4
+
+The previous dashboard had no inline target share comparison and the roadmap button always opened the full goal list. The earlier project view grouped measurements by metric and unit alone, even though the report service required compatible datasets and projects. The updated views use the existing record identifiers and report values. B36–B38 exercise those fixes. B39–B42, the mixed-calendar tests and the restored interval replay add verification to existing behavior. The change from 53 to 64 verified identifiers includes these additional checks. No original acceptance scenario was reclassified in this increment. See SYSTEM_SCENARIOS.md for K–P and TEST_REPORT.md for the build boundary.

@@ -108,3 +108,19 @@ Use application-scoped WebView2 resolver rules for remote hostnames while retain
 An accepted time interval can still fit the calendar after an edit that makes its task infeasible. In the failing fixture, the deadline was moved from 10:00 to 08:30, leaving a 09:00 reservation that previously unlocked a later paper. The weekly preview now passes held items through the current task and review eligibility rules, compares estimate, cutoff and window against the original block, and reports any conflicts by source ID. Completed tasks are excluded from pending time. If any retained block fails, no conditional prerequisite credit comes from that day. This conservative choice may leave otherwise useful time unassigned. The user can redistribute explicitly. The regression fixture binds the change to the same revision checks as a new plan.
 
 The local browser runner also ignores stale Vite process markers left by a terminated preview. Strict port binding and a fresh listener remain mandatory for the built-asset suite. A live process occupying the port still fails the run.
+
+## 029 • Operational comparisons and source navigation
+
+The dashboard uses the report's daily baseline and exception-adjusted targets, both in basis points. Display a target only when all shares together account for 10,000 basis points. Actual shares use recorded seconds across the full period including unassigned time. An empty time ledger has unknown shares. The toggle for seven and thirty days changes outputs and recorded time. The coverage counts are lifetime measures.
+
+A roadmap record passes a goal identifier in the local hash route. Match only against the active snapshot, focus the matching score on load and show an unavailable message for a stale reference. Opening the target never changes the draft. This is independent of linked tasks and the strategic lock.
+
+## 030 • Experiment comparison
+
+Allow a deliberate selection of up to four results across list pages. Resolve missing experiment rows by ID through the read-only record operation. Reset the comparison on revision changes. Include parameters, evidence links, baselines and signed values in a scrollable table. Require identical project ID, dataset reference, metric and unit for a chart, in agreement with reports.rs. Preserve zero. A missing value or dataset permits side-by-side reading but prevents a joint numeric chart. The initial overview labels its first-page scope. A progress bar represents absolute magnitude and the adjacent cell carries the sign.
+
+## 031 • Test profiles and package evidence
+
+On an isolated temporary directory a forced process kill left one synthetic database. End-of-input returned status zero and left none. Close the browser service pipe on page close so the Rust harness can finish its cleanup. This change affects tests only. The installed application keeps its profile after uninstall.
+
+Preserve separate regression logs for the exact installer checkout and the supplemental test-only changes. Match named tests to source lines in the expanded suite. Check the published download digest, then the embedded application, Microsoft runtime, guide and notices with an explicitly selected local 7-Zip executable. The inspection path reads member bytes from a pipe and never launches an installer.

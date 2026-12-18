@@ -4,15 +4,14 @@
 
 ## Downloads
 
-- [Windows x64 installer inside a ZIP](https://github.com/arian237mf-commits/axiom/actions/runs/50194482299/artifacts/17183210273) from [GitHub Actions](https://github.com/arian237mf-commits/axiom/actions/runs/50194482299/job/154799859010). GitHub may require sign-in. Retention ends on 25 December 2026 at 00:57 UTC. Verify the outer ZIP and its sole installer separately. The installer includes the offline Microsoft WebView2 runtime.
-- [Source, tests and documentation ZIP](https://github.com/arian237mf-commits/axiom/archive/81ed10cabe42e09193b675e3db7ebc3bef7d21a4.zip). Checked all 201 tracked files against the Git tree. The source adds evidence, documentation and verification tools after packaging. No application, bundled resources, tests or build workflow changed.
+- [Windows x64 installer inside a ZIP](https://github.com/arian237mf-commits/axiom/actions/runs/50289681814/artifacts/17224769259) from [GitHub Actions](https://github.com/arian237mf-commits/axiom/actions/runs/50289681814/job/155116398208). GitHub may require sign-in. Retention ends on 25 December 2026 at 12:13 UTC. Verify the outer ZIP and its sole installer separately. The installer includes the offline Microsoft WebView2 runtime.
+- [Exact build inputs and tests](https://github.com/arian237mf-commits/axiom/tree/69529e9d4463f13dddb995627a3bf8ee7827c0ce). The distribution manifest in the repository records the separate documentation-inclusive source ZIP after it is generated.
 
 Artifact | Source | Bytes | SHA-256
 ---|---|---:|---
-Actions ZIP | [Build f8106e4](https://github.com/arian237mf-commits/axiom/commit/f8106e417dd4f3af555788c8e21a874b2ff2b73a) | 305,493,264 | `458b452b07ea53cc117a0809bd82b02f3b5bb0d4b13071cb8d25c4fb2f802b0f`
-NSIS installer | `f8106e417dd4f3af555788c8e21a874b2ff2b73a` | 305,493,100 | `bb17d38d2ba7f2edd71e8f76e5fa90bc3d43ba0a3b0a27b948899fe8db6afedb`
-Installed axiom.exe | Same job | 21,661,184 | `a4e39c1167041d20338b3e581540b4c28daeca145a80d46fa3a9b85e752ccd66`
-Source ZIP | [81ed10cabe42e09193b675e3db7ebc3bef7d21a4](https://github.com/arian237mf-commits/axiom/tree/81ed10cabe42e09193b675e3db7ebc3bef7d21a4) | 678,097 | `6ec2322b752e266013e363cc8266bf8ed5419552014e77c752afa261947029c9`
+Actions ZIP | [Build 69529e9](https://github.com/arian237mf-commits/axiom/commit/69529e9d4463f13dddb995627a3bf8ee7827c0ce) | 305,491,209 | `1a6b19aa84bf8eab688f5fcf2c32ef90db8bef653b958cbc63afbb342a3c4160`
+NSIS installer | `69529e9d4463f13dddb995627a3bf8ee7827c0ce` | 305,491,045 | `3d3db4bfedfe60950d7396caa0414386c29d07e2f3638754f931aa2fe708f9c7`
+Installed axiom.exe | Same job | 21,663,232 | `f8411735d2ec51ae9e339e3048e6fa61bbf605236bfa7798c098ec270c214293`
 
 ## Verification
 
@@ -22,12 +21,6 @@ Use a trusted copy of [SHA256SUMS.txt](../SHA256SUMS.txt) and [the job record](e
 python scripts/verify-qa.py AXIOM-Windows-QA3.zip
 Get-FileHash -Algorithm SHA256 .\AXIOM_1.0.0_x64_QA3-setup.exe
 Get-AuthenticodeSignature .\AXIOM_1.0.0_x64_QA3-setup.exe
-```
-
-GitHub may change ZIP compression. Check archive identity and each blob against the exact commit from a Git checkout. The manifest follows the source commit to avoid hashing itself.
-
-```sh
-python3 scripts/verify-source.py --github --revision 81ed10cabe42e09193b675e3db7ebc3bef7d21a4 AXIOM_1.0.0_QA3_source.zip
 ```
 
 See the [test report](TEST_REPORT.md), [performance measurements](PERFORMANCE_REPORT.md), [security findings](SECURITY_REPORT.md), [functional gaps](FUNCTIONAL_BLOCKERS.md), [environment-only checks](ENVIRONMENT_BLOCKERS.md) and [Persian guide](USER_GUIDE_FA.md).

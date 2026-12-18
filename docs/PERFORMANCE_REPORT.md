@@ -4,46 +4,48 @@
 
 ## Hosted Windows measurements
 
-QA2 used [run 50052977234](https://github.com/arian237mf-commits/axiom/actions/runs/50052977234) at 9b2d58a. The QA3 measurements come from [run 50194482299](https://github.com/arian237mf-commits/axiom/actions/runs/50194482299) at f8106e417dd4f3af555788c8e21a874b2ff2b73a. The QA3 host ran Windows Server 2025 Datacenter with four logical processors on AMD EPYC 9V45. Different runner machines, runtime caches and loads limit direct comparisons. Each launch below is a single observation.
+QA2 used [run 50052977234](https://github.com/arian237mf-commits/axiom/actions/runs/50052977234) at 9b2d58a. The QA3 measurements come from [run 50289681814](https://github.com/arian237mf-commits/axiom/actions/runs/50289681814) at 69529e9d4463f13dddb995627a3bf8ee7827c0ce. The runner used Windows Server 2025 Datacenter and four Intel Xeon Platinum 8370C logical processors at 2.80 GHz. Different runner machines, runtime caches and loads limit direct comparisons. Each launch below is a single observation.
 
 Observation | QA2 | QA3
 ---|---:|---:
-First window and SQLite file present | 3,099 ms | 7,675 ms
-First post-render dashboard title | unmeasured | 7,885 ms
-Reinstalled window and file present | 110 ms | 114 ms
-Reinstalled dashboard paint marker | unmeasured | 491 ms
-First confirmed input response since launch | unmeasured | 8,667 ms
-End of first idle tree sample | 347.82 MiB | 371.60 MiB
-First idle CPU, one logical core | 0.234% | 0.182% over 60.04 s
-Dashboard-only steady tree | unmeasured | 346.39 MiB
-Dashboard-only CPU | unmeasured | 0.078% over 60.03 s
+First window and SQLite file present | 3,099 ms | 5,550 ms
+First post-render dashboard title | unmeasured | 5,972 ms
+Reinstalled window and file present | 110 ms | 112 ms
+Reinstalled dashboard paint marker | unmeasured | 723 ms
+First confirmed input response since launch | unmeasured | 6,625 ms
+End of first idle tree sample | 347.82 MiB | 377.06 MiB
+First idle CPU, one logical core | 0.234% | 0.104% over 60.04 s
+Dashboard-only steady tree | unmeasured | 346.67 MiB
+Dashboard-only CPU | unmeasured | 0.182% over 60.04 s
 
 The first run included native UI Automation actions on the installed, empty profile. The main window title changes after two animation frames. A response requires a new route title following invocation. Launch to first response includes automation setup. This is an upper bound on the time to a responsive control on that host. The route measurements below are individual transitions. The dashboard-only run followed reinstall with no navigation. No populated native workload or repeated Windows p95 has been established.
 
 Phase | Input to render (ms) | Main bytes | WebView2 bytes | Sum bytes | Private resident | Shareable resident
 ---|---:|---:|---:|---:|---:|---:
-Analytics | 95 | 36,294,656 | 350,179,328 | 386,473,984 | 89,399,296 | 296,865,792
-Knowledge | 385 | 36,585,472 | 360,099,840 | 396,685,312 | 95,985,664 | 300,699,648
-Dashboard | 59 | 37,031,936 | 362,299,392 | 399,331,328 | 100,810,752 | 296,689,664
-Idle after navigation | — | 36,556,800 | 353,079,296 | 389,636,096 | 91,848,704 | 297,787,392
-Dashboard after reinstall | — | 36,204,544 | 326,778,880 | 362,983,424 | 81,219,584 | 281,763,840
-Dashboard after 60 seconds | — | 35,995,648 | 327,221,248 | 363,216,896 | 77,279,232 | 285,937,664
+Analytics | 94 | 43,679,744 | 340,471,808 | 384,151,552 | 86,335,488 | 299,892,736
+Knowledge | 394 | 43,925,504 | 351,449,088 | 395,374,592 | 93,278,208 | 302,096,384
+Dashboard | 80 | 44,220,416 | 356,876,288 | 401,096,704 | 97,026,048 | 304,140,288
+Idle after navigation | — | 44,158,976 | 351,219,712 | 395,378,688 | 90,132,480 | 305,246,208
+Dashboard after reinstall | — | 36,085,760 | 326,569,984 | 362,655,744 | 81,072,128 | 281,583,616
+Dashboard after 60 seconds | — | 35,905,536 | 327,602,176 | 363,507,712 | 77,697,024 | 285,810,688
 
 WebView2 accounted for 90.1% of the steady dashboard sum. Private and shareable memory came from independently sampled counters. The sum may count shared physical pages multiple times. The 200 MB target still applies to the whole process tree. The earlier 49bf60b dashboard tree measured 371,281,920 bytes. See [previous evidence](evidence/qa3-49bf60b-windows.txt), [this package](evidence/qa3-windows.txt), [QA2](evidence/qa2-windows.txt) and [client procedure](WINDOWS_QA.md).
 
+The [preceding build](evidence/qa3-f8106e4-windows.txt) at f8106e4 recorded 7,885 ms to the first dashboard marker, 8,667 ms to the first response and 346.39 MiB at dashboard idle. The spread across hosts does not establish a causal performance effect from a UI change.
+
 ## Production web bundle and Rust service
 
-The initial JavaScript chunk fell from 881.79 to 547.60 kB, or 269.82 to 165.72 kB gzip. Lazy loading the knowledge and Markdown routes defers work. A Vite warning still flags a chunk larger than 500 kB. Disabling the optional companion now destroys its window. No WebView2 sandbox, antimalware or signing bypass is required. Neither optimization resolved the full Windows memory budget.
+The initial JavaScript chunk fell from 881.79 to 551.71 kB, or 269.82 to 166.94 kB gzip. Lazy loading the knowledge and Markdown routes defers work. A Vite warning still flags a chunk larger than 500 kB. Disabling the optional companion now destroys its window. No WebView2 sandbox, antimalware or signing bypass is required. Neither optimization resolved the full Windows memory budget.
 
 The following test served built assets on loopback in Chromium 156.0.8078.79 at 1366 × 768 with the release Rust harness, SQLite, 120 nodes, 119 edges and 80 tasks. It contains no activity history. The same procedure opened each view 21 times, recording the first separately. Time starts at programmatic navigation click and ends at a route-specific DOM marker followed by two animation frames. For knowledge the script waits for all 120 node elements. p95 is the nineteenth sorted warm sample of 20. This tests renderer and service latency, excluding human input, native window management and the packaged IPC transport.
 
 View | QA2 first / warm p95 (ms) | QA3 first / warm p95 (ms)
 ---|---:|---:
-Analytics | 128.7 / 66.6 | 79.9 / 68.6
-Knowledge | 1498.8 / 617.5 | 973.3 / 253.4
-Dashboard | 77.8 / 72.8 | 76.9 / 73.6
+Analytics | 128.7 / 66.6 | 253.1 / 63.9
+Knowledge | 1498.8 / 617.5 | 1051.0 / 252.6
+Dashboard | 77.8 / 72.8 | 65.3 / 72.7
 
-The 120-node graph p95 improved by 364.1 ms, about 59% in this comparison. It still exceeds 200 ms. The earlier QA3 build at 49bf60b recorded 667.6 ms in a separate run. The layout cache retains one ordered topology and its positions. Graph content is read fresh. A full set of stored coordinates also avoids starting the worker. The alternative table mounts at most 15 data rows for a 500-node page. The dashboard and analytics p95 values rose by 0.8 and 2.0 ms. Both runs ended at the original revision without renderer exceptions or external HTTP(S) requests. They used separate temporary profiles and real application services. Build each checkout with the locked dependencies and use QA3's benchmark script for both. Pass the corresponding built dist and harness paths. See [QA2 samples](evidence/qa2-ui-benchmark.txt) and [QA3 samples](evidence/qa3-ui-benchmark.txt).
+The 120-node graph p95 improved by 364.9 ms, about 59% in this comparison. It still exceeds 200 ms. The earlier QA3 build at 49bf60b recorded 667.6 ms in a separate run. The layout cache retains one ordered topology and its positions. Graph content is read fresh. A full set of stored coordinates also avoids starting the worker. The alternative table mounts at most 15 data rows for a 500-node page. The dashboard and analytics p95 values rose by 0.8 and 2.0 ms. Both runs ended at the original revision without renderer exceptions or external HTTP(S) requests. They used separate temporary profiles and real application services. Build each checkout with the locked dependencies and use QA3's benchmark script for both. Pass the corresponding built dist and harness paths. See [QA2 samples](evidence/qa2-ui-benchmark.txt) and [QA3 samples](evidence/qa3-ui-benchmark.txt).
 
 ```sh
 pnpm build
@@ -53,9 +55,11 @@ CHROMIUM=/usr/bin/chromium node scripts/ui-benchmark.mjs dist src-tauri/target/r
 
 ## Release service comparison
 
+The following three-trial timings are from f8106e4. The 69529e9 build has identical Rust application, migration and benchmark sources. The new run above remeasured web interaction separately. No result below is a native client claim.
+
 Debian x64 cloud workspace, AMD EPYC 9V74 virtual CPU at sampling, two CPU quota and 8 GiB memory ceiling. Rust 1.100.1, Node 24.22.3 and pnpm 11.25.0. Three separate single-test-thread release trials per revision. The baseline is the audited source at 7b0e7b20940e683faf2a546ecea3a5ede330bfd2. The baseline program prints a literal “Rust debug fixture” even when cargo reports the optimized release profile. Both logs retain the actual build profile. Earlier QA2 samples may include competing workloads. The final QA3 timing sequence ran after compilation and the browser regression suite. The ranges show substantial variance. Comparisons describe these fixture runs only.
 
-Synthetic volume comprises 10,000 tasks, 5,000 topics, 15,000 edges, 20,000 study records across 1,250 dates, 50,000 review items, 50,000 review logs, 1,000 projects, 10,000 experiments and 10,000 outcomes. See src-tauri/tests/stress.rs. The fixture checks a 500-node graph page, due count and restored record totals. The dashboard series has 40 requests per trial. Other entries are one observation per trial. Times in milliseconds include the service helper.
+The synthetic volume comprises 10,000 tasks, 5,000 topics, 15,000 edges, 20,000 study records across 1,250 dates, 50,000 review items, 50,000 review logs, 1,000 projects, 10,000 experiments and 10,000 outcomes. See src-tauri/tests/stress.rs. The fixture checks a 500-node graph page, due count and restored record totals. The dashboard series has 40 requests per trial. Other entries are one observation per trial. Times in milliseconds include the service helper.
 
 Operation | QA2 median | QA3 median | QA3 range
 ---|---:|---:|---:
@@ -76,24 +80,24 @@ Day proposal time fell from 152.318 to 63.053 ms. Annual report and verified bac
 
 Size | QA2 bytes | QA3 bytes
 ---|---:|---:
-Installer | 305,570,227 | 305,493,100
-Application executable | 21,205,504 | 21,661,184
-Installed files under application directory | 21,923,686 | 22,390,573
+Installer | 305,570,227 | 305,491,045
+Application executable | 21,205,504 | 21,663,232
+Installed files under application directory | 21,923,686 | 22,395,233
 
 The QA3 NSIS installer is 291.34 MiB. The application directory excludes the user profile and system runtime. NSIS uses a solid compressed stream. Assigning the whole packed stream to its first member would give a misleading per-file figure. The following uncompressed member counts are from the 7-Zip listing and hash-matched payloads. The last member's size uses the matched guide file.
 
 Member | Uncompressed bytes
 ---|---:
 MicrosoftEdgeWebView2RuntimeInstaller.exe | 295,219,424
-axiom.exe | 21,661,184
+axiom.exe | 21,663,232
 LICENSES.txt | 596,766
 THIRD_PARTY_NOTICES.md | 20,445
-RELEASE_NOTES.md | 1,841
-USER_GUIDE_FA.md | 29,261
+RELEASE_NOTES.md | 2,173
+USER_GUIDE_FA.md | 31,541
 System.dll, wizard bitmap, nsDialogs, NSIS Tauri utilities and StartMenu | 91,010
-Total | 317,619,931
+Total | 317,624,591
 
-The Evergreen offline installer accounts for 92.95% of uncompressed bytes. Its SHA-256 is `4fe15948ee6fc75d71cc12c45cb2ec22bc3e61c48ed524c0d2657aa36823e094`. This payload changed since the previous QA package. Runtime changes can change the installer digest even from identical sources. Offline setup on a client without WebView2 still requires verification. See [inspection](evidence/qa3-inspection.txt).
+The Evergreen offline installer accounts for 92.95% of uncompressed bytes. Its SHA-256 is `4fe15948ee6fc75d71cc12c45cb2ec22bc3e61c48ed524c0d2657aa36823e094`. Runtime changes can change the installer digest even from identical sources. Offline setup on a client without WebView2 still requires verification. See [inspection](evidence/qa3-inspection.txt).
 
 ## Original package investigation
 

@@ -1,6 +1,6 @@
 # AXIOM 1.0.0 QA3 verification
 
-**QA only.** Application, tests, installer configuration and installed resources are from `f8106e417dd4f3af555788c8e21a874b2ff2b73a`. The QA2 audit baseline was 7b0e7b20940e683faf2a546ecea3a5ede330bfd2. The previous MSVC installer was built from 9b2d58aba94b48eef0f9ad60e01ef471305c91e8. Documentation changes after the QA3 build are kept distinct in the source manifest.
+**QA only.** Application, package-time tests, installer configuration and installed resources are from `69529e9d4463f13dddb995627a3bf8ee7827c0ce`. The QA2 audit baseline was 7b0e7b20940e683faf2a546ecea3a5ede330bfd2. The QA2 MSVC installer was built from 9b2d58aba94b48eef0f9ad60e01ef471305c91e8. Supplementary tests, documentation and verification tooling follow the build. Application code and bundled resources match the package checkout. The expanded portable test revision is 0b78bb09ca5dc8c488e82fa113bd51f2cd296866.
 
 ## Recorded runs
 
@@ -8,10 +8,11 @@ Check | Result | Evidence under docs/evidence
 ---|---|---
 ESLint, strict TypeScript, Vitest, production web build | Passed. 8 frontend cases. Vite reports a large chunk. | qa3-quality.txt
 Rust formatting, locked Clippy with warnings denied, tests and IPC harness | 98 Rust tests passed. Existing migrations, rollback and crash tests retained. | qa3-rust.txt and the Windows job
-Playwright, Chromium, Linux | 35 passed in 1.2 minutes against a fresh preview of the built UI, one worker | qa3-browser.txt
-Windows Server 2025 hosted runner | 98 Rust tests, 8 Vitest cases and 35 Playwright workflows passed. Browser run 46.3 seconds. Offline NSIS installer built. | qa3-windows.txt and hosted job below
+Playwright, Chromium, Linux | 38 passed in 1.3 minutes against a fresh preview of the built UI, one worker | qa3-browser.txt
+Windows Server 2025 hosted runner | 98 Rust tests, 8 Vitest cases and 38 Playwright workflows passed. Browser time 54.8s. Offline NSIS installer built. | qa3-windows.txt and hosted job below
 First failing regression inputs | Chronological output, duplicate cross-date allocation, indirect prerequisite and deferred notification assertions failed before their repairs. They pass in the final run. | qa3-reproductions.txt
-Release workload | Three optimizer and volume runs. Separate production Chromium transition samples for both revisions. | qa3-benchmark.txt, qa2-release-baseline.txt and both ui-benchmark logs
+Expanded portable suite | 101 release Rust cases, 8 frontend cases and 42 Chromium workflows in the respective suites. These counts include the package-time tests. Lint, strict type checking, formatting and release Clippy passed. | qa3-expanded-rust.txt and qa3-expanded-browser.txt
+Release workload | Three optimizer and volume runs on identical service sources at f8106e4. Separate production Chromium transition samples for both revisions. | qa3-benchmark.txt, qa2-release-baseline.txt and both ui-benchmark logs
 Dependencies | No known production npm advisory reported. Five unmaintained Rust notices in the local database. | qa3-pnpm-audit.txt and qa3-cargo-audit.txt
 
 The browser harness launches a Rust executable for an isolated temporary workspace. All persisted requests use the application service. The browser tests replace the Tauri IPC transport. They do not certify native dialogs, notifications, the installed WebView or real hardware. No owner data was used. B numbers follow tests/ui.spec.ts in file order. V1 through V6 are in tests/core.test.tsx and two other frontend tests are in tests/period.test.ts.
@@ -54,23 +55,35 @@ The browser harness launches a Rust executable for an isolated temporary workspa
 33. Synthetic published mission through accepted recommendation to focus.
 34. Atlas zoom, minimap, collapse and persisted drag position.
 35. Changed deadline shown by title, ID and cause on a retained day.
+36. Compare allocation and activity across periods, then open the corresponding goal from a roadmap point.
+37. Compare experiment settings and evidence without plotting incompatible groups or missing numbers.
+38. Select results across two pages of 101 records.
+
+### Additional portable browser checks
+
+39. Create a child task, link a resource, add a prerequisite, create a series and generate an occurrence twice.
+40. Add the two language templates, edit independent objectives and filter samples. Defer a third language without adding a plan.
+41. Compare course coverage and evidence with nonalphabetical chapter order and two exam dates.
+42. Verify project fields, rejected unauthorized jumps, recorded stage reasons, activation limits and post-archive history.
+
+The supplemental Rust tests are in navigation_boundaries.rs. K–P in SYSTEM_SCENARIOS.md detail inputs and expected results. The first teardown experiment left one synthetic database after forced termination and zero after closing stdin. The rerun used a dedicated temporary directory and found zero remaining main.sqlite files after all 42 checks. Test cleanup does not modify the installed application.
 
 ## Hosted Windows scope
 
-[Run 50194482299](https://github.com/arian237mf-commits/axiom/actions/runs/50194482299/job/154799859010) passed on Windows Server 2025. The unsigned per-user MSVC package installed on a fresh profile. The second instance closed. UI Automation confirmed distinct route transitions for Analytics, Knowledge and Dashboard. SQLite was checked read-only after first exit and after uninstall. Schema, foreign keys, non-unique exercise index and integrity checks passed. Plan versions, tasks, study sessions, assessments and mastery evidence remained empty. Reinstall and uninstall preserved the database hash at their respective boundaries. The runner was connected. Read SECURITY_REPORT.md for the six TCP snapshots and WINDOWS_QA.md for remaining client gates.
+[Run 50289681814](https://github.com/arian237mf-commits/axiom/actions/runs/50289681814/job/155116398208) passed on Windows Server 2025. The unsigned per-user MSVC package installed on a fresh profile. The second instance closed. UI Automation confirmed distinct route transitions for Analytics, Knowledge and Dashboard. SQLite was checked read-only after first exit and after uninstall. Schema, foreign keys, non-unique exercise index and integrity checks passed. Plan versions, tasks, study sessions, assessments and mastery evidence remained empty. Reinstall and uninstall preserved the database hash at their respective boundaries. Installed hashes for both license files, release notes and the Persian guide matched the checkout on both installations. The runner was connected. Read SECURITY_REPORT.md for the six TCP snapshots and WINDOWS_QA.md for remaining client gates.
 
 The earlier run at 6b29843 timed out in B1 and B2 before packaging. The current job serves the compiled assets for browser qualification. No assertions or deadlines were removed. The earlier package at 49bf60b and its client traffic observations remain in evidence. These historical results do not qualify the new build.
 
 ## Independent package check
 
-- Actions artifact 17183210273 · 305493264 bytes · SHA-256 `458b452b07ea53cc117a0809bd82b02f3b5bb0d4b13071cb8d25c4fb2f802b0f`
-- Installer · 305493100 bytes · SHA-256 `bb17d38d2ba7f2edd71e8f76e5fa90bc3d43ba0a3b0a27b948899fe8db6afedb`
-- Installed axiom.exe · 21661184 bytes · SHA-256 `a4e39c1167041d20338b3e581540b4c28daeca145a80d46fa3a9b85e752ccd66`
+- Actions artifact 17224769259 · 305491209 bytes · SHA-256 `1a6b19aa84bf8eab688f5fcf2c32ef90db8bef653b958cbc63afbb342a3c4160`
+- Installer · 305491045 bytes · SHA-256 `3d3db4bfedfe60950d7396caa0414386c29d07e2f3638754f931aa2fe708f9c7`
+- Installed axiom.exe · 21663232 bytes · SHA-256 `f8411735d2ec51ae9e339e3048e6fa61bbf605236bfa7798c098ec270c214293`
 
-Verified the received ZIP size and GitHub digest, extracted its sole installer and matched its hash to the Windows log. 7-Zip tested the NSIS archive. The extracted application matched the runner's installed executable. The installed guide, notes and two license files matched the build inputs. The self-extracting stub is PE32. The application target is x86_64-pc-windows-msvc. Neither the hash nor a runner pass replaces publisher signing.
+Verified the received ZIP size and GitHub digest, extracted its sole installer and matched its hash to the Windows log. 7-Zip tested the NSIS archive. The extracted application matched the runner's installed executable. The installed guide, notes and two license files matched the build inputs. The self-extracting stub is PE32. The extracted application header identifies AMD64. The application target is x86_64-pc-windows-msvc. Neither the hash nor a runner pass replaces publisher signing.
 
 ## Reproduction
 
-Use `python3 scripts/verify-qa.py path/to/download.zip` with Python 3.11 or newer to compare the Actions ZIP, contained installer, Windows log and regression totals. The script also accepts the extracted installer. Obtain a trusted copy of the expected digests before relying on them.
+Use `python3 scripts/verify-qa.py path/to/download.zip` with Python 3.11 or newer to compare the Actions ZIP, contained installer, Windows log and regression totals. The script also accepts the extracted installer. With a trusted local 7-Zip binary use `python3 scripts/verify-qa.py --inspect-with 7zz AXIOM_1.0.0_x64_QA3-setup.exe` to repeat member checks. Obtain a trusted copy of the expected digests before relying on them.
 
 Use the locked toolchain in README.md. Build the harness before Playwright. Use scripts/verify.ps1 -BuildInstaller on Windows. Run python3 scripts/trace.py, python3 scripts/status.py and python3 scripts/check-evidence.py for the three ledgers and A–J citation checks. See SYSTEM_SCENARIOS.md for persisted inputs and negative cases. RELEASE_READINESS.md includes every unresolved identifier.

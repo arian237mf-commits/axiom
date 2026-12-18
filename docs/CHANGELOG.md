@@ -2,6 +2,9 @@
 
 Compared with the QA2 source at 7b0e7b20940e683faf2a546ecea3a5ede330bfd2. The application identifier is unchanged. A local backup precedes the schema 5 upgrade. Retain a separate older backup for rollback to QA2.
 
+- Added target, temporary and recorded shares to the dashboard and active goal selection from the roadmap.
+- Added cross-page experiment comparison with artifact identifiers, configuration and compatible metric charts. The earlier chart could mix projects and datasets.
+- Verified cross-calendar recovery of policy and allocation evidence. The browser suite closes the temporary service by ending its input stream.
 - Fixed the schema 4 constraint that blocked subsequent attempts at a problem. Independence is now an explicit choice. No older attempts are reclassified.
 - The task view filters across all pages. Dashboard date controls and read-only source details preserve the accepted daily plan. The graph supports a virtual keyboard table, filtered ancestry, cached layout, editable concept sequences and opt-in reference mapping.
 - Dashboard and recovery read the same decision service with source IDs, uncertainty, goal risks, prerequisites, previous checkpoint and capacity.

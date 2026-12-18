@@ -85,7 +85,7 @@ B4, PE|Quick capture and full-screen command|Windows widget, resource launch and
 interrupted|Reopen, gap and clock rollback require reconciliation|Native suspend, forced termination and clock changes
 focus_unique_pause_and_capture, annual_to_backup|Retry-safe finish and one ledger entry|Verify timed rest and continue workflow
 """)
-section('PROJ','Research, research.rs',"""
+section('PROJ','Research, ExperimentComparison, research.rs',"""
 conversion_archive|One active research project cap and explicit override|Full milestone and budget lifecycle
 B5|Workflow stage fields with reason guard|Verify jumps, reversal and history
 conversion_archive|Negative result retained after archive|Comparison, artifact and metadata workflow QA
@@ -247,7 +247,7 @@ QA3 migrates schemas 1 through 4 to schema 5. REQUIREMENTS_TRACEABILITY.md maps 
 
 Feature names refer to src/features/*.tsx. App, styles, contracts and components are under src/. Rust services are in src-tauri/src/application/, with engines, persistence, desktop, sync and backup as siblings. For AT rows the code column identifies the owning feature. Shared forms and the IPC router also apply.
 
-Test names resolve to functions in src-tauri/tests. B1 to B35 refer to tests/ui.spec.ts in file order, V1 to V6 to tests/core.test.tsx. B5 is navigation and layout evidence only. PE and NSIS refer to the original cross-build. The hosted Windows check installs the MSVC package on Windows Server. It verifies process and database lifecycle. Its scope excludes desktop interaction on Windows 10 and 11. See TEST_REPORT.md and WINDOWS_QA.md for methods and pending checks.
+Test names resolve to functions in src-tauri/tests. B1 to B42 refer to tests/ui.spec.ts in file order, V1 to V6 to tests/core.test.tsx. B5 is navigation and layout evidence only. PE and NSIS refer to the original cross-build. The hosted Windows check installs the MSVC package on Windows Server. It verifies process and database lifecycle. Its scope excludes desktop interaction on Windows 10 and 11. See TEST_REPORT.md and WINDOWS_QA.md for methods and pending checks.
 
 Requirement | Status | Code | Test | Evidence | Blocker
 ---|---|---|---|---|---

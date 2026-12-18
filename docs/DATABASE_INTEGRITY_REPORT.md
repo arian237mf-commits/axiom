@@ -42,3 +42,7 @@ The staged database and attachments use separate atomic renames with an existing
 ## Remaining risks
 
 The tests exercise synthetic databases. Independently created historical archives, full retention boundaries, low disk at each operation, reparse points, power loss during every individual rename, concurrent non-AXIOM changes to attachment files and restore over a locked Windows profile still need coverage. Keep offline copies before upgrading. A crafted, structurally valid database can contain untrusted text. Neither ZIP nor SQLite content is encrypted or signed.
+
+## Review history across restoration
+
+The release-profile test `restore_and_replay_linked_grades_across_policy_changes` creates five graded reviews linked to distinct study sessions under three scheduling policies, takes a snapshot, grades again and restores. The original five log IDs, session links, prior and subsequent due dates, stages and outcomes survive. Each log follows the corresponding rescheduling event inside its transaction. The test resolves the policy in that event and reproduces all five due dates, including one late grade. This evidence covers the present local event format. A future change to event sequencing or policy identifiers must preserve a mapping for these records.

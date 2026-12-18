@@ -6,10 +6,10 @@
     "Older receipts cannot prove payload identity. They fail closed."
   ],
   "STUDY-01": [
-    "PARTIAL",
-    "coverage_includes_offscreen_topics, no_coverage_warning_without_confirmed_scope, tree_and_change_impact, c_chapter_imbalance, compatible_measurement_series",
-    "Confirmed course only. Three early sessions expose the unvisited second chapter with null depth",
-    "Verify irregular chapter order, multiple concurrent courses and exam proximity in the same view"
+    "COMPLETE_VERIFIED",
+    "coverage_includes_offscreen_topics, no_coverage_warning_without_confirmed_scope, tree_and_change_impact, c_chapter_imbalance, compatible_measurement_series, B41",
+    "Chapter sequence 10, 2, 1 in two confirmed courses. One exam within ten days. Output without assessment and assessed depth without recorded sessions remain distinct",
+    "—"
   ],
   "DAY-05": [
     "PARTIAL",
@@ -18,10 +18,10 @@
     "Habit and series controls still need full interaction tests"
   ],
   "ENG-07": [
-    "PARTIAL",
-    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown, j_temporary_exception, c_chapter_imbalance, h_uncertainty",
-    "Adjusted allocations, unmeasured drift and course-specific depth imbalance",
-    "Verify allocation changes across multiple calendars and mixed temporary exceptions in one comparison"
+    "COMPLETE_VERIFIED",
+    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown, j_temporary_exception, c_chapter_imbalance, h_uncertainty, two_calendar_windows_keep_strategy_and_distinct_exception_targets, B41",
+    "Two strategies and adjacent seven-day windows across Persian New Year with two temporary exceptions, no recommendation after exceptions, assessment depth independent from study",
+    "—"
   ],
   "ENG-09": [
     "PARTIAL",
@@ -114,28 +114,28 @@
     "Suspend and automatic wake handling on Windows 10 and 11"
   ],
   "PROJ-01": [
-    "PARTIAL",
-    "languages_projects_and_focus_context",
-    "Project dependency DAG, active transition and per-item history",
-    "Milestone and budget interactions, stage reversals and blocked project display"
+    "COMPLETE_VERIFIED",
+    "languages_projects_and_focus_context, B42",
+    "Draft and active research cap, separate university work and explicit override. Scope, next action, hypothesis, milestone, budget and outputs retained through archive and reactivation",
+    "—"
   ],
   "PROJ-02": [
-    "PARTIAL",
-    "languages_projects_and_focus_context",
-    "Project dependency DAG, active transition and per-item history",
-    "Milestone and budget interactions, stage reversals and blocked project display"
+    "COMPLETE_VERIFIED",
+    "languages_projects_and_focus_context, B42",
+    "Rejected and authorized stage skip and reversal, then baseline through report in order. Both reasons preserved on reload",
+    "—"
   ],
   "PROJ-03": [
-    "PARTIAL",
-    "outcome_trends_and_immutable_review, compatible_measurement_series, negative_result_keeps_managed_evidence_after_transfer, B13",
-    "Numeric comparisons require matching project, dataset, metric and unit. Negative result retains managed evidence",
-    "Compare full experiment configurations, baselines and nonnumeric artifacts side by side"
+    "COMPLETE_VERIFIED",
+    "outcome_trends_and_immutable_review, compatible_measurement_series, negative_result_keeps_managed_evidence_after_transfer, B13, B37, B38",
+    "Two result pages, model metadata, files, nonnumeric evidence, negative, zero and missing values. Shared charts require one project, dataset, measure and unit",
+    "—"
   ],
   "LANG-01": [
-    "PARTIAL",
-    "languages_projects_and_focus_context, compatible_measurement_series",
-    "Distinct skill histories do not inherit a different skill comparator",
-    "Verify multi-track objectives, sample filters and skill category editing end to end"
+    "COMPLETE_VERIFIED",
+    "languages_projects_and_focus_context, compatible_measurement_series, B40",
+    "Six English and eight Arabic categories, edited goals and filtered samples. Additional inactive track with no automatic assessment or plan",
+    "—"
   ],
   "LANG-04": [
     "PARTIAL",
@@ -169,15 +169,15 @@
   ],
   "ANA-03": [
     "PARTIAL",
-    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown, j_temporary_exception, h_uncertainty",
-    "Adjusted drift remains distinct and no activity has no deviation value",
-    "Verify mixed-zone plan changes, multiple exception boundaries and dismissal behavior"
+    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown, j_temporary_exception, h_uncertainty, B36, two_calendar_windows_keep_strategy_and_distinct_exception_targets",
+    "Adjusted drift remains distinct and no activity has no deviation value. Two publication dates and exceptions reproduced in three time zones",
+    "Provide a persistent dismissal for the proposed allocation review and check the next-period reset"
   ],
   "ANA-04": [
     "PARTIAL",
-    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown, j_temporary_exception",
-    "Separate dated baseline and exception shares reconstructed from raw history",
-    "Days without a dated share still require a labeled fallback. Verify across timezone changes"
+    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown, j_temporary_exception, B36, two_calendar_windows_keep_strategy_and_distinct_exception_targets",
+    "Separate dated baseline and exception shares reconstructed from raw history. Two publication dates and exceptions reproduced in three time zones",
+    "Check fallback targets for unanchored days when a publication close to midnight moves across a date boundary"
   ],
   "REV-01": [
     "COMPLETE_UNVERIFIED",
@@ -198,10 +198,10 @@
     "—"
   ],
   "ENG-06": [
-    "PARTIAL",
-    "bounded_reviews_and_history, review_calendar_outcomes, B32",
-    "Eight custom intervals survive settings reload. The first good answer schedules two dates later under policy 2. The second overdue item survives the daily cap",
-    "Verify full historical replay across several policy changes and linked review sessions"
+    "COMPLETE_VERIFIED",
+    "bounded_reviews_and_history, review_calendar_outcomes, B32, restore_and_replay_linked_grades_across_policy_changes",
+    "Five linked grades replayed after archive restore with default and two custom policies, one missed date, four outcomes and policy reuse",
+    "—"
   ],
   "DATA-02": [
     "PARTIAL",
@@ -224,7 +224,7 @@
   "NFR-03": [
     "DEFECTIVE",
     "qa3-windows.txt, qa3-ui-benchmark.txt, specified_volume",
-    "Hosted dashboard paint 7885 ms. First confirmed input response 8667 ms from launch. Dashboard tree 363216896 bytes at 60 seconds. See PERFORMANCE_REPORT.md",
+    "See PERFORMANCE_REPORT.md for the hosted working set, startup and 252.6 ms browser graph p95",
     "Exceeds cold launch and memory targets. Improve graph interaction latency and verify on desktop clients."
   ],
   "NFR-06": [
@@ -306,10 +306,10 @@
     "—"
   ],
   "DASH-02": [
-    "COMPLETE_UNVERIFIED",
-    "b_deadline_review_research, j_temporary_exception, B21, B33",
-    "Deadline, accepted task and area data rendered on a populated dashboard",
-    "Exercise weekly outputs, upcoming appointments, target allocation and due cards together in the same profile"
+    "COMPLETE_VERIFIED",
+    "b_deadline_review_research, j_temporary_exception, B21, B33, B36",
+    "One published plan with an appointment, due review, weekly outputs, unknown share, verified assessment, temporary allocation and period change",
+    "—"
   ],
   "DASH-03": [
     "COMPLETE_VERIFIED",
@@ -444,10 +444,10 @@
     "Verify all changed effective dates and versioned review policies across restored snapshots"
   ],
   "ENG-02": [
-    "PARTIAL",
-    "persisted_constraints_reassess, j_temporary_exception, independent_reservations_and_release",
-    "Consumed capacity, accepted window, overlapping pause and exception, independent date reservations",
-    "Exercise mixed-zone midnight changes, daylight-saving shifts and overrides together"
+    "COMPLETE_VERIFIED",
+    "persisted_constraints_reassess, j_temporary_exception, independent_reservations_and_release, midnight_offsets_dst_and_capacity_overrides, dst_fold_gap_and_month_end",
+    "Prior-date event, overlapping exam and rest, DST gap and fold, capped exception, reserve and restart across zones",
+    "—"
   ],
   "ENG-08": [
     "COMPLETE_VERIFIED",
@@ -504,10 +504,10 @@
     "—"
   ],
   "MAP-03": [
-    "PARTIAL",
-    "B29",
-    "Dated item opens its own details and leads to the goals workspace",
-    "Direct selection of the associated goal is still missing"
+    "COMPLETE_VERIFIED",
+    "B29, B36",
+    "A dated item opens full details. Linked goal focus survives reload. Unlinked visions open the general goal list",
+    "—"
   ],
   "STUDY-06": [
     "ENVIRONMENT_BLOCKED",
@@ -522,10 +522,10 @@
     "Repeat in native Windows 10 and 11 WebView2 with system fonts and scale changes"
   ],
   "DAY-01": [
-    "PARTIAL",
-    "filtered_pages_are_global_and_read_only, task_transitions_and_relative_dates, B20",
-    "206 tasks, normalized Persian and Arabic search, area and status filters, offset past 200 and read revision preserved",
-    "Verify parent, recurrence and linked-record editing together through the task form"
+    "COMPLETE_VERIFIED",
+    "filtered_pages_are_global_and_read_only, task_transitions_and_relative_dates, B20, B39",
+    "Parent, resource, priority, estimate, first step, separate prerequisite, repeated occurrence generation and reload without a strategic goal",
+    "—"
   ],
   "IDEA-03": [
     "COMPLETE_VERIFIED",
