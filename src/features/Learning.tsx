@@ -3,9 +3,10 @@ import { useApp, type Row } from "../app/context";
 import { Records } from "../components/Records";
 import { Import, Tabs, Export } from "../components/Tools";
 import { download } from "../components/Files";
-import { catalog } from "../contracts/api";
+import { fields } from "../contracts/api";
 import { invoke } from "@tauri-apps/api/core";
 import Papa from "papaparse";
+const GraphExchange = lazy(() => import("./GraphExchange"));
 const Atlas = lazy(() => import("./Atlas"));
 import Markdown from "./Markdown";
 export { Markdown };
@@ -28,15 +29,8 @@ export function Reading({ t }: { t: string }) {
     </>
   );
 }
-function fields(t: string, r: Row) {
-  return Object.fromEntries(
-    Object.keys(catalog[t].fields)
-      .filter((k) => !catalog[t].fields[k].kind.startsWith("@"))
-      .map((k) => [k, r[k]]),
-  );
-}
 export function Knowledge() {
-  const { state, tr, run } = useApp();
+  const { state } = useApp();
   if (!state.atlas) return null;
   return (
     <Tabs
@@ -45,51 +39,8 @@ export function Knowledge() {
           <>
             <Suspense fallback="…">
               <Atlas />
+              <GraphExchange />
             </Suspense>
-            <section>
-              <button
-                onClick={async () => {
-                  const g = await run("graph_export", {}, true);
-                  if (g) download("graph.json", g);
-                }}
-              >
-                JSON ↓
-              </button>
-              <Import
-                accept=".json"
-                convert={(s) => {
-                  const g = JSON.parse(s);
-                  if (
-                    g.schema_version !== 1 ||
-                    g.kind !== "axiom.graph" ||
-                    new Set(g.nodes.map((x: Row) => x.key)).size !==
-                      g.nodes.length
-                  )
-                    throw Error("SCHEMA");
-                  return [
-                    ...g.nodes.map((x: Row) => ({
-                      table: "knowledge_nodes",
-                      key: "$" + x.key,
-                      data: fields("knowledge_nodes", x),
-                    })),
-                    ...g.edges.map((e: Row) => ({
-                      table: "knowledge_edges",
-                      data: {
-                        ...fields("knowledge_edges", e),
-                        from_node_id: "$" + e.from,
-                        to_node_id: "$" + e.to,
-                      },
-                    })),
-                  ];
-                }}
-              />
-              <small>
-                {tr(
-                  "تبادل ساختار نمودار بدون شواهد و پیوندهای بیرونی",
-                  "Structural graph only. Evidence and external links excluded.",
-                )}
-              </small>
-            </section>
           </>
         ),
         knowledge_nodes: null,

@@ -237,7 +237,7 @@ impl App {
  "audit"=>json!(a.query("SELECT entity_type,action,at_ms,revision_after FROM audit_log ORDER BY at_ms DESC,id LIMIT 100",&[])?),
  "trash_list"=>{let mut data=vec![];for(t,fields)in CATALOG.as_object().unwrap(){if fields["internal"]==false{let label=if !fields["fields"]["title"].is_null(){"title"}else{"id"};data.extend(a.query(&format!("SELECT '{t}' AS entity,id,{label} title FROM {t} WHERE deleted_at_ms IS NOT NULL LIMIT 100"),&[])?);}}json!(data)},
  "version_scores"=>json!(a.version_scores(&p["id"],if p["as_of"].is_null(){a.today}else{date(&p["as_of"])?})?),
- "graph_export"=>a.graph_export()?,
+ "graph_export"=>a.graph_export(p["include_references"]==true)?,
  "atlas_page"=>a.atlas(p)?,
  "navigate"=>a.navigation(p,&a.report(&V::Null)?)?,
  "path_for"=>a.path_for(&p["id"])?,"report"=>a.report(p)?,

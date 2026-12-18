@@ -828,3 +828,146 @@ test("a solved problem can be retried twice without overwriting the earlier atte
     (await requestService(page, "state", { route: "study" })).atlas.exercises,
   ).toEqual({ unique_count: 1, independent: 2, assisted: 1, unclassified: 0 });
 });
+
+test("Atlas template previews and cancels, edits and commits a new unassessed path", async ({
+  page,
+}) => {
+  await boot(page, "knowledge");
+  await page.getByText("قالب قابل ویرایش", { exact: true }).click();
+  await page.getByRole("button", { name: "نمونهٔ جبر خطی" }).click();
+  const concepts = page.getByLabel("مفاهیم قالب");
+  await expect(concepts).toHaveValue("بردارها\nفضای برداری\nپایه");
+  await concepts.fill("Alpha\nBeta\nGamma");
+  const rev = (await requestService(page, "health")).revision;
+  const preview = page.getByRole("button", { name: "پیش‌نمایش قالب" });
+  await preview.click();
+  const modal = page.getByRole("dialog");
+  await expect(modal).toContainText("Beta");
+  await page.keyboard.press("Escape");
+  expect((await requestService(page, "health")).revision).toBe(rev);
+  await preview.click();
+  await modal.getByText("تأیید ورود", { exact: true }).click();
+  await expect(modal).toHaveCount(0);
+  await page.reload();
+  const last = page.locator("article").filter({ hasText: "Gamma" });
+  await expect(last.getByText("Gamma · —", { exact: true })).toBeVisible();
+  await last.getByRole("button", { name: "مسیر کامل و شواهد" }).click();
+  await expect(last).toContainText("Alpha · — / 3");
+  await expect(last).toContainText("Beta · — / 3");
+  const exported = await requestService(page, "graph_export");
+  expect(exported.nodes).toHaveLength(3);
+  expect(exported.edges).toHaveLength(2);
+});
+
+test("Atlas downloads references and imports them into a distinct workspace only after mapping", async ({
+  page,
+  context,
+}) => {
+  await boot(page, "knowledge");
+  const save = (target: Page, table: string, data: object) =>
+    requestService(target, "save", { table, data });
+  const area_id = await save(page, "life_areas", { title: "Source area" });
+  const resource_id = await save(page, "resources", {
+    kind: "book",
+    title: "Source book",
+    notes_md: "sensitive notes",
+  });
+  await save(page, "knowledge_nodes", {
+    title: "Transfer",
+    area_id,
+    resource_id,
+  });
+  await page.reload();
+  await page.getByLabel("عنوان حوزه و منبع برای تطبیق").check();
+  const down = page.waitForEvent("download");
+  await page.getByText("JSON ↓", { exact: true }).click();
+  const stream = await (await down).createReadStream();
+  const parts: Buffer[] = [];
+  for await (const chunk of stream) parts.push(Buffer.from(chunk));
+  const buffer = Buffer.concat(parts);
+  for (const secret of [area_id, resource_id, "sensitive notes"])
+    expect(buffer.toString()).not.toContain(secret);
+  const other = await context.newPage();
+  try {
+    await boot(other, "knowledge");
+    const a = await save(other, "life_areas", { title: "Destination area" });
+    const b = await save(other, "resources", {
+      kind: "book",
+      title: "Destination book",
+    });
+    await other.reload();
+    await other.locator('input[type="file"]').setInputFiles({
+      name: "atlas.json",
+      mimeType: "application/json",
+      buffer,
+    });
+    const modal = other.getByRole("dialog");
+    const confirm = modal.getByText("تأیید ورود", { exact: true });
+    await expect(confirm).toBeDisabled();
+    await modal.getByRole("combobox", { name: /Source area/ }).selectOption(a);
+    await expect(confirm).toBeDisabled();
+    await modal.getByRole("combobox", { name: /Source book/ }).selectOption(b);
+    await confirm.click();
+    await expect(modal).toHaveCount(0);
+    await other.reload();
+    expect(
+      (await requestService(other, "list", { table: "knowledge_nodes" })).items,
+    ).toEqual([
+      expect.objectContaining({
+        title: "Transfer",
+        area_id: a,
+        resource_id: b,
+      }),
+    ]);
+    expect(network.get(other)).toEqual([]);
+  } finally {
+    await other.close();
+  }
+});
+
+test("keyboard virtual table reaches both ends of a dense page and opens real evidence", async ({
+  page,
+}) => {
+  await boot(page, "knowledge");
+  const entries: object[] = Array.from({ length: 500 }, (_, i) => ({
+    table: "knowledge_nodes",
+    key: "$k" + i,
+    data: { title: "Node-" + i, sort_order: i, x: 0, y: i * 110 },
+  }));
+  entries.push({
+    table: "knowledge_edges",
+    data: {
+      from_node_id: "$k0",
+      to_node_id: "$k499",
+      edge_type: "prerequisite",
+    },
+  });
+  await requestService(page, "bulk", { entries });
+  const rev = (await requestService(page, "health")).revision;
+  await page.reload();
+  await page.getByRole("button", { name: "نمای جدول", exact: true }).click();
+  const grid = page.getByRole("grid", { name: "جدول مفاهیم" });
+  await expect(grid).toHaveAttribute("aria-rowcount", "501");
+  await expect(grid.getByText("Node-0", { exact: true })).toBeVisible();
+  expect(await grid.getByRole("row").count()).toBeLessThan(20);
+  await grid.press("End");
+  await expect(grid.getByRole("row", { selected: true })).toContainText(
+    "Node-499",
+  );
+  await expect(grid.getByText("Node-0", { exact: true })).toHaveCount(0);
+  await grid.press("Enter");
+  await expect(page.getByText(/Node-0 · — \/ 3/)).toBeVisible();
+  await grid.press("Home");
+  await expect(grid.getByRole("row", { selected: true })).toContainText(
+    "Node-0",
+  );
+  await grid.press("ArrowDown");
+  await expect(grid.getByRole("row", { selected: true })).toContainText(
+    "Node-1",
+  );
+  await grid.press("PageDown");
+  await expect(grid.getByRole("row", { selected: true })).toContainText(
+    "Node-9",
+  );
+  expect((await requestService(page, "health")).revision).toBe(rev);
+});

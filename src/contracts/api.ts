@@ -47,3 +47,11 @@ export async function api(
   };
   return invoke<any>("dispatch", { request });
 }
+
+export function fields(t: string, r: RecordData) {
+  return Object.fromEntries(
+    Object.keys(catalog[t].fields)
+      .filter((k) => !catalog[t].fields[k].kind.startsWith("@"))
+      .map((k) => [k, r[k]]),
+  );
+}

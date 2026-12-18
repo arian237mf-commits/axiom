@@ -244,12 +244,38 @@ impl Service<'_> {
             .collect::<Vec<_>>();
         Ok(json!({"path":path,"ordered":ordered,"history":history,"edges":edges,"next":next}))
     }
-    pub(crate) fn graph_export(&self) -> R<V> {
+    pub(crate) fn graph_export(&self, include_references: bool) -> R<V> {
         let mut nodes = self.query(
             "SELECT * FROM knowledge_nodes WHERE deleted_at_ms IS NULL ORDER BY id",
             &[],
         )?;
         let mut edges=self.query("SELECT e.* FROM knowledge_edges e JOIN knowledge_nodes a ON a.id=e.from_node_id JOIN knowledge_nodes b ON b.id=e.to_node_id WHERE e.deleted_at_ms IS NULL AND a.deleted_at_ms IS NULL AND b.deleted_at_ms IS NULL ORDER BY e.id",&[])?;
+        let mut bindings = vec![];
+        if include_references {
+            // Never emit local resource IDs, paths, URIs, or attachment data.
+            // Distinct objects may have identical titles, so group by identity
+            // before assigning portable labels in the deterministic export order.
+            for (field, table) in [("area_id", "life_areas"), ("resource_id", "resources")] {
+                let titles = self.query(
+                    &format!(
+                        "SELECT id,title FROM {table} WHERE deleted_at_ms IS NULL ORDER BY id"
+                    ),
+                    &[],
+                )?;
+                let mut keys = std::collections::BTreeMap::<&str, Vec<&V>>::new();
+                for node in &nodes {
+                    if let Some(id) = node[field].as_str() {
+                        keys.entry(id).or_default().push(&node["id"]);
+                    }
+                }
+                for row in titles {
+                    if let Some(ids) = keys.get(s(&row["id"])) {
+                        bindings.push(json!({"field":field,"title":row["title"],"nodes":ids}));
+                    }
+                }
+            }
+        }
+
         for (table, items) in [
             ("knowledge_nodes", &mut nodes),
             ("knowledge_edges", &mut edges),
@@ -269,7 +295,12 @@ impl Service<'_> {
                 });
             }
         }
-        Ok(json!({"schema_version":1,"kind":"axiom.graph","nodes":nodes,"edges":edges}))
+        let mut graph =
+            json!({"schema_version":1,"kind":"axiom.graph","nodes":nodes,"edges":edges});
+        if include_references {
+            graph["bindings"] = json!(bindings);
+        }
+        Ok(graph)
     }
     pub(crate) fn atlas(&self, p: &V) -> R<V> {
         let offset = n(&p["offset"]).max(0);

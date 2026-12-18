@@ -8,6 +8,7 @@ import {
   useNodesState,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import ConceptGrid from "./ConceptGrid";
 import ELK from "elkjs/lib/elk-api";
 import workerUrl from "elkjs/lib/elk-worker.min.js?url";
 import { useState, useEffect, useMemo } from "react";
@@ -162,6 +163,21 @@ export default function Atlas() {
     [level, select] = useState("");
   const [nodes, setNodes, change] = useNodesState<Node>([]);
   const [force, layout] = useState(0);
+  const [table, showTable] = useState(false);
+  const toggleDetail = async (k: Row) => {
+    if (detail?.id === k.id && detail?.rev === state.revision)
+      inspect(undefined);
+    else {
+      const d = await run("path_for", { id: k.id }, true);
+      if (d) inspect({ ...d, id: k.id, rev: state.revision });
+    }
+  };
+  const jump = (title: string) => {
+    choose("");
+    select("");
+    due(false);
+    void loadPage(0, title);
+  };
   const data: Row[] = useMemo(() => {
     const hidden = new Set<string>();
     const visit = (id: string) => {
@@ -194,7 +210,7 @@ export default function Atlas() {
       }));
   }, [links, data]);
   useEffect(() => {
-    if (!data.length) {
+    if (table || !data.length) {
       setNodes([]);
       return;
     }
@@ -264,7 +280,7 @@ export default function Atlas() {
       alive = false;
       elk.terminateWorker();
     };
-  }, [data, edges, force]);
+  }, [data, edges, force, table]);
   const loadPage = async (n: number, q: string) => {
     const page = await run("atlas_page", { offset: n, q }, true);
     if (page) {
@@ -332,7 +348,18 @@ export default function Atlas() {
           />
           {tr("مرور موعددار", "Due for review")}
         </label>
-        <button onClick={() => layout(force + 1)}>
+        <button
+          aria-pressed={table}
+          onClick={() => {
+            inspect(undefined);
+            showTable(!table);
+          }}
+        >
+          {table
+            ? tr("نمای گراف", "Graph view")
+            : tr("نمای جدول", "Table view")}
+        </button>
+        <button disabled={table} onClick={() => layout(force + 1)}>
           {tr("چیدمان خودکار", "Auto layout")}
         </button>
         <button onClick={() => edit("knowledge_nodes")}>
@@ -346,7 +373,20 @@ export default function Atlas() {
           "Double click to collapse branch, drag to save position",
         )}
       </small>
-      {data.length > 0 && (
+      {table && (
+        <>
+          <ConceptGrid items={data} select={toggleDetail} />
+          {detail?.rev === state.revision &&
+            detail &&
+            data.some((r) => r.id === detail.id) && (
+              <article>
+                <h3>{data.find((r) => r.id === detail.id)?.title}</h3>
+                <Ancestry detail={detail} jump={jump} />
+              </article>
+            )}
+        </>
+      )}
+      {!table && data.length > 0 && (
         <div dir="ltr" style={{ height: 440 }}>
           <ReactFlow
             nodes={nodes}
@@ -361,6 +401,7 @@ export default function Atlas() {
               )
             }
             onNodeDragStop={(_, x) => {
+              layout(0);
               void run("save", {
                 table: "knowledge_nodes",
                 id: x.id,
@@ -376,68 +417,54 @@ export default function Atlas() {
           </ReactFlow>
         </div>
       )}
-      <Slice
-        items={data}
-        caption={tr("فهرست مفاهیم", "Concept list")}
-        render={(k) => {
-          const missing = links
-            .filter(
-              (e: Row) =>
-                e.to_node_id === k.id && e.edge_type === "prerequisite",
-            )
-            .map((e: Row) => {
-              const source = all.find((x: Row) => x.id === e.from_node_id);
-              return (source?.level ?? -1) < (e.required_level ?? 3)
-                ? source?.title || "?"
-                : "";
-            })
-            .filter(Boolean);
-          return (
-            <article key={k.id}>
-              <button onClick={() => edit("knowledge_nodes", k)}>
-                {k.title} · {k.level ?? "—"}
-              </button>
-              <small>
-                {k.effective_date}{" "}
-                {k.stale === 1 && tr("شاهد قدیمی", "Older evidence")} ·{" "}
-                {tr("جلسه", "Sessions")} {k.sessions} · {tr("مرور", "Review")}{" "}
-                {k.due || "—"} · {tr("آخرین مرور", "Last review")}{" "}
-                {k.last_review || "—"} ·{" "}
-                {missing.length
-                  ? tr("پیش‌نیازهای باز", "Open prerequisites") +
-                    " · " +
-                    missing.join("، ")
-                  : tr(
-                      "در نمای فعلی مانعی دیده نشد",
-                      "No blocker in this view",
-                    )}
-              </small>
-              <button
-                onClick={async () => {
-                  if (detail?.id === k.id) inspect(undefined);
-                  else {
-                    const d = await run("path_for", { id: k.id }, true);
-                    if (d) inspect({ ...d, id: k.id, rev: state.revision });
-                  }
-                }}
-              >
-                {tr("مسیر کامل و شواهد", "Full prerequisites and evidence")}
-              </button>
-              {detail?.id === k.id && detail?.rev === state.revision && (
-                <Ancestry
-                  detail={detail}
-                  jump={(title) => {
-                    choose("");
-                    select("");
-                    due(false);
-                    void loadPage(0, title);
-                  }}
-                />
-              )}
-            </article>
-          );
-        }}
-      />
+      {!table && (
+        <Slice
+          items={data}
+          caption={tr("فهرست مفاهیم", "Concept list")}
+          render={(k) => {
+            const missing = links
+              .filter(
+                (e: Row) =>
+                  e.to_node_id === k.id && e.edge_type === "prerequisite",
+              )
+              .map((e: Row) => {
+                const source = all.find((x: Row) => x.id === e.from_node_id);
+                return (source?.level ?? -1) < (e.required_level ?? 3)
+                  ? source?.title || "?"
+                  : "";
+              })
+              .filter(Boolean);
+            return (
+              <article key={k.id}>
+                <button onClick={() => edit("knowledge_nodes", k)}>
+                  {k.title} · {k.level ?? "—"}
+                </button>
+                <small>
+                  {k.effective_date}{" "}
+                  {k.stale === 1 && tr("شاهد قدیمی", "Older evidence")} ·{" "}
+                  {tr("جلسه", "Sessions")} {k.sessions} · {tr("مرور", "Review")}{" "}
+                  {k.due || "—"} · {tr("آخرین مرور", "Last review")}{" "}
+                  {k.last_review || "—"} ·{" "}
+                  {missing.length
+                    ? tr("پیش‌نیازهای باز", "Open prerequisites") +
+                      " · " +
+                      missing.join("، ")
+                    : tr(
+                        "در نمای فعلی مانعی دیده نشد",
+                        "No blocker in this view",
+                      )}
+                </small>
+                <button onClick={() => toggleDetail(k)}>
+                  {tr("مسیر کامل و شواهد", "Full prerequisites and evidence")}
+                </button>
+                {detail?.id === k.id && detail?.rev === state.revision && (
+                  <Ancestry detail={detail} jump={jump} />
+                )}
+              </article>
+            );
+          }}
+        />
+      )}
     </section>
   );
 }

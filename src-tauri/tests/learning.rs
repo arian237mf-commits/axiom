@@ -72,3 +72,42 @@ fn manual_session() {
         "OVERLAP"
     );
 }
+
+#[test]
+fn opt_in_graph_mapping_excludes_local_identifiers_and_paths() {
+    let mut c = Case::default();
+    let area = c.save("life_areas", json!({"title":"Algebra"}));
+    let source = c.save(
+        "resources",
+        json!({"title":"First textbook","kind":"book","notes_md":"private content"}),
+    );
+    let mut ids = vec![];
+    for i in 1..=2 {
+        ids.push(c.save(
+            "knowledge_nodes",
+            json!({"title":format!("Chapter {i}"),"area_id":area,"resource_id":source}),
+        ));
+    }
+    let rev = c.rev();
+    let ordinary = c.go("graph_export", json!({}));
+    assert!(ordinary.get("bindings").is_none());
+    assert!(!ordinary.to_string().contains("First textbook"));
+    let graph = c.go("graph_export", json!({"include_references":true}));
+    let bindings = graph["bindings"].as_array().unwrap();
+    assert_eq!(bindings.len(), 2);
+    assert_eq!(bindings[0]["title"], "Algebra");
+    assert_eq!(bindings[1]["title"], "First textbook");
+    for binding in bindings {
+        for id in &ids {
+            assert!(binding["nodes"].as_array().unwrap().contains(id));
+        }
+    }
+    for hidden in [
+        area.as_str().unwrap(),
+        source.as_str().unwrap(),
+        "private content",
+    ] {
+        assert!(!graph.to_string().contains(hidden));
+    }
+    assert_eq!(c.rev(), rev);
+}
