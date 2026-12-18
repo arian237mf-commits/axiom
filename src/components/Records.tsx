@@ -24,8 +24,8 @@ export function Editor({
             ? prefs.timezone || "UTC"
             : f.kind === "date" && f.required
               ? state.today
-              : f.kind === "bool"
-                ? +["active", "hard", "fixed", "independent"].includes(k)
+              : f.kind === "bool" && k !== "independent"
+                ? +["active", "hard", "fixed"].includes(k)
                 : f.required && f.kind.includes("|")
                   ? f.kind.split("|")[0]
                   : null),

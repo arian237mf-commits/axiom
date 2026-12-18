@@ -116,4 +116,9 @@ sql += ['CREATE TABLE receipt_digests(request_id TEXT PRIMARY KEY REFERENCES rec
  'CREATE INDEX session_calendar ON study_sessions(local_date,duration_seconds) WHERE deleted_at_ms IS NULL;',
  'CREATE INDEX task_node_state ON task_knowledge_links(task_id) WHERE deleted_at_ms IS NULL;']
 Path('src-tauri/migrations/004_integrity.sql').write_text('\n'.join(sql)+'\n')
+Path('src-tauri/migrations/005_problem_attempts.sql').write_text(
+    '-- Attempts have unique row IDs. The shared problem key groups their history.\n'
+    'DROP INDEX problem_records_key;\n'
+    'CREATE INDEX problem_attempts_by_key ON problem_records(unique_problem_key) WHERE deleted_at_ms IS NULL;\n'
+)
 Path('src/contracts/catalog.json').write_text(json.dumps(catalog,indent=2)+'\n')

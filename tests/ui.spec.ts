@@ -659,3 +659,172 @@ test("Atlas filters the full ordered path and renders a bounded history window",
     0,
   );
 });
+
+test("a persisted bilingual note renders safe offline math and exports its exact Markdown", async ({
+  page,
+}) => {
+  await boot(page, "study");
+  const body =
+    "**بررسی** عَرَبِيّ\n\n$$x^2+1$$\n\n<script>window.noteInjected=true</script><img src=x onerror='window.noteInjected=true'>";
+  const resource_id = await requestService(page, "save", {
+    table: "resources",
+    data: { title: "Textbook", kind: "book" },
+  });
+  const node_id = await requestService(page, "save", {
+    table: "knowledge_nodes",
+    data: { title: "Exercise" },
+  });
+  await requestService(page, "save", {
+    table: "notes",
+    data: { title: "توضیح", body_md: body, resource_id, node_id },
+  });
+  await page.reload();
+  await page
+    .getByRole("button", { name: "یادداشت‌ها", exact: true })
+    .first()
+    .click();
+  const preview = page.locator(".markdown").first();
+  await expect(preview).toHaveCSS("direction", "rtl");
+  await expect(preview.locator("strong")).toHaveText("بررسی");
+  await expect(preview).toContainText("عَرَبِيّ");
+  await expect(preview.locator('bdi[dir="ltr"] .katex')).toBeVisible();
+  await expect(preview.locator("img,script,[onerror]")).toHaveCount(0);
+  expect(
+    await page.evaluate(() => (window as any).noteInjected),
+  ).toBeUndefined();
+  const file = page.waitForEvent("download");
+  await page.getByText("Markdown ↓", { exact: true }).click();
+  const stream = await (await file).createReadStream();
+  const parts: Buffer[] = [];
+  for await (const chunk of stream) parts.push(Buffer.from(chunk));
+  expect(Buffer.concat(parts).toString()).toBe(body);
+});
+
+test("Atlas shows replacement mastery, self-report and dated review independently", async ({
+  page,
+}) => {
+  await boot(page, "knowledge");
+  const save = (table: string, data: object) =>
+    requestService(page, "save", { table, data });
+  const node_id = await save("knowledge_nodes", { title: "Reasoning" });
+  await save("mastery_evidence", {
+    node_id,
+    claimed_level: 5,
+    evidence_kind: "self",
+    effective_date: "2025-01-03",
+    notes: "own estimate",
+  });
+  await page.reload();
+  const node = page.locator("article").filter({ hasText: "Reasoning" });
+  await expect(node.getByText("Reasoning · —", { exact: true })).toBeVisible();
+  for (const level of [2, 3]) {
+    const day = "2025-01-0" + (level - 1);
+    const assessment_id = await save("assessments", {
+      node_id,
+      title: "exam-" + level,
+      type: "exam",
+      assessed_date: day,
+      rubric: "proof",
+      source: "paper",
+      result: "pass",
+    });
+    await save("mastery_evidence", {
+      node_id,
+      assessment_id,
+      verified: 1,
+      claimed_level: level,
+      effective_date: day,
+      evidence_kind: "assessment",
+      notes: "argument-" + level,
+    });
+  }
+  const id = await save("review_items", { node_id, due_date: "2025-01-03" });
+  await requestService(page, "grade", { id, outcome: "good" });
+  const today = (await requestService(page, "state", { route: "knowledge" }))
+    .today;
+  await page.reload();
+  await expect(node.getByText("Reasoning · 3", { exact: true })).toBeVisible();
+  await expect(node.locator("small").first()).toContainText("2025-01-02");
+  await expect(node.locator("small").first()).toContainText(
+    "آخرین مرور " + today,
+  );
+  await node.getByRole("button", { name: "مسیر کامل و شواهد" }).click();
+  await expect(node.getByText(/خوداظهاری · own estimate/)).toBeVisible();
+  for (const level of [2, 3])
+    await expect(
+      node.getByText(
+        new RegExp("exam-" + level + " · " + level + " · argument-" + level),
+      ),
+    ).toBeVisible();
+});
+
+test("a solved problem can be retried twice without overwriting the earlier attempt", async ({
+  page,
+}) => {
+  await boot(page, "study");
+  const original = await requestService(page, "save", {
+    table: "problem_records",
+    data: {
+      title: "Lemma",
+      reference_text: "p.14",
+      status: "solved",
+      solution_md: "first proof",
+      independent: 0,
+    },
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "دفتر مسئله", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  for (const step of [1, 2]) {
+    await page.getByRole("button", { name: "تلاش تازه" }).first().click();
+    await expect(dialog.getByLabel("ارجاع")).toHaveValue("p.14");
+    await expect(dialog.getByLabel("وضعیت")).toHaveValue("retry");
+    await expect(dialog.getByLabel("شناسه یکتای مسئله")).toHaveValue(original);
+    await dialog.getByLabel("تلاش", { exact: true }).fill("attempt " + step);
+    await dialog.getByLabel("نوع اشتباه").fill(step === 1 ? "sign" : "algebra");
+    const independent = dialog.getByRole("combobox", {
+      name: "مستقل",
+      exact: true,
+    });
+    await expect(independent).toHaveValue("");
+    await independent.selectOption("1");
+    if (step === 2) {
+      await dialog.getByLabel("راه‌حل").fill("revised proof");
+      await dialog.getByLabel("وضعیت").selectOption("solved");
+    }
+    await dialog.getByRole("button", { name: "ذخیره", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "تلاش تازه" })).toHaveCount(
+      step + 1,
+    );
+  }
+  await page.reload();
+  const rows = (
+    await requestService(page, "list", { table: "problem_records" })
+  ).items;
+  expect(rows).toHaveLength(3);
+  expect(rows).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: original,
+        solution_md: "first proof",
+        status: "solved",
+      }),
+      expect.objectContaining({
+        unique_problem_key: original,
+        attempt_md: "attempt 1",
+        error_type: "sign",
+        status: "retry",
+      }),
+      expect.objectContaining({
+        unique_problem_key: original,
+        solution_md: "revised proof",
+        error_type: "algebra",
+        status: "solved",
+      }),
+    ]),
+  );
+  expect(
+    (await requestService(page, "state", { route: "study" })).atlas.exercises,
+  ).toEqual({ unique_count: 1, independent: 2, assisted: 1, unclassified: 0 });
+});

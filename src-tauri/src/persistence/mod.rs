@@ -2,11 +2,12 @@ use super::*;
 pub(crate) static CATALOG: LazyLock<V> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../src/contracts/catalog.json")).unwrap()
 });
-pub(crate) const MIGRATIONS: [&str; 4] = [
+pub(crate) const MIGRATIONS: [&str; 5] = [
     include_str!("../../migrations/001_base.sql"),
     include_str!("../../migrations/002_indexes.sql"),
     include_str!("../../migrations/003_coverage.sql"),
     include_str!("../../migrations/004_integrity.sql"),
+    include_str!("../../migrations/005_problem_attempts.sql"),
 ];
 pub(crate) fn scalar(db: &Db, sql: &str) -> R<i64> {
     Ok(db.query_row(sql, [], |r| r.get(0))?)

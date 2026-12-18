@@ -4,7 +4,7 @@
 
 The Windows x64 MSVC package includes the Microsoft Evergreen offline WebView2 installer, the Persian guide and third-party notices. It is unsigned. Verify the installer against the accompanying SHA256SUMS.txt before use. Do not bypass Windows protections. This build shares an application identifier with earlier packages. Back up existing data before upgrades. A program uninstall leaves the local data profile intact.
 
-QA3 adds a shared decision service, a bounded scheduling comparison, prerequisite-aware reservations, overdue triage, historical goal scoring and follow-up tasks. Weekly allocations remain conditional on completion. Review the conflicts before committing. Shared assessment references are explicit. This build preserves the QA2 schema and install path.
+QA3 adds a shared decision service, a bounded scheduling comparison, prerequisite-aware reservations, overdue triage, historical goal scoring and follow-up tasks. Weekly allocations remain conditional on completion. Review the conflicts before committing. Shared assessment references are explicit. Schema 5 keeps the install path and previous records. It replaces the unique problem key index so several attempts can share one exercise. Make a pre-upgrade backup for older builds. They cannot open a schema 5 workspace.
 
 QA2 introduced schema 4, staged upgrades of earlier backups, seven-day planning, goal rollups, evidence history, review limits, language practice, research links, allocation exceptions, longer-gap recovery, attachment relinking and expanded reports. See the source archive for the precise test matrix and open issues.
 

@@ -112,6 +112,17 @@ export function Field({
       {required ? " *" : ""}
       {kind === "date" && state.settings.calendar !== "gregory" ? (
         <LocalDate {...{ value, onChange, required }} />
+      ) : kind === "bool" && name === "independent" ? (
+        <select
+          value={value ?? ""}
+          onChange={(e) =>
+            onChange(e.target.value === "" ? null : Number(e.target.value))
+          }
+        >
+          <option value="">{tr("نامشخص", "Unclassified")}</option>
+          <option value="1">{tr("مستقل", "Independent")}</option>
+          <option value="0">{tr("با کمک", "Assisted")}</option>
+        </select>
       ) : kind == "bool" ? (
         <input
           type="checkbox"

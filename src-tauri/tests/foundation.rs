@@ -5,7 +5,7 @@ use serde_json::json;
 #[test]
 fn empty_isolated_restart() {
     let mut a = Case::default();
-    assert_eq!(a.go("health", json!({}))["schema"], 4);
+    assert_eq!(a.go("health", json!({}))["schema"], 5);
     assert_eq!(a.list("tasks"), json!([]));
     let mut demo = App::open(a.root.path(), true).unwrap();
     assert_eq!(
@@ -69,6 +69,11 @@ fn upgrade_then_corrupt_checksum() {
     for i in 0..12 {
         db.execute_batch(&format!("DROP INDEX idx_{i}")).unwrap();
     }
+    // Reverse only the index change from migration 005 for the original v1 fixture.
+    db.execute_batch(
+        "DROP INDEX problem_attempts_by_key;
+         CREATE UNIQUE INDEX problem_records_key ON problem_records(unique_problem_key) WHERE deleted_at_ms IS NULL;"
+    ).unwrap();
     // Reconstruct the same v1 fixture after adding migration 004.
     for statement in include_str!("../migrations/004_integrity.sql")
         .split(';')
@@ -88,7 +93,7 @@ fn upgrade_then_corrupt_checksum() {
     db.execute_batch("delete from migrations where version>=2;pragma user_version=1")
         .unwrap();
     a.restart();
-    assert_eq!(a.go("health", json!({}))["schema"], 4);
+    assert_eq!(a.go("health", json!({}))["schema"], 5);
     assert!(
         a.root
             .path()

@@ -21,6 +21,7 @@ fn historical(root: &Path, version: usize) {
         include_str!("../migrations/001_base.sql"),
         include_str!("../migrations/002_indexes.sql"),
         include_str!("../migrations/003_coverage.sql"),
+        include_str!("../migrations/004_integrity.sql"),
     ]
     .iter()
     .take(version)
@@ -39,7 +40,7 @@ fn historical(root: &Path, version: usize) {
 }
 #[test]
 fn previous_releases_and_archives() {
-    for version in 1..=3 {
+    for version in 1..=4 {
         let root = tempfile::tempdir().unwrap();
         historical(root.path(), version);
         let data = fs::read(root.path().join("production/database/main.sqlite")).unwrap();
@@ -55,7 +56,7 @@ fn previous_releases_and_archives() {
         let mut target = Case::default();
         let archive = target.app.import_archive(&path).unwrap();
         assert_eq!(archive["source_schema"], version);
-        assert_eq!(archive["schema"], 4);
+        assert_eq!(archive["schema"], 5);
         target
             .app
             .replace(archive["name"].as_str(), "RESTORE", target.rev())
@@ -67,7 +68,7 @@ fn previous_releases_and_archives() {
         assert_eq!(
             db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            4
+            5
         );
         assert_eq!(
             db.query_row("SELECT title FROM tasks", [], |r| r.get::<_, String>(0))
@@ -126,4 +127,64 @@ fn interrupted_sqlite_writer() {
     c.restart();
     assert_eq!(c.list("tasks")[0]["title"], "committed");
     assert_eq!(c.go("health", json!({}))["integrity"], "ok");
+}
+
+#[test]
+fn qa2_problem_attempts_survive_schema_five() {
+    let mut c = Case::default();
+    let root = tempfile::tempdir().unwrap();
+    historical(root.path(), 4);
+    let file = root.path().join("production/database/main.sqlite");
+    let db = Connection::open(&file).unwrap();
+    let first = "INSERT INTO problem_records(id,created_at_ms,updated_at_ms,title,unique_problem_key,independent,attempt_md)
+                 VALUES(?1,0,0,'Exercise A','paper-A',?2,?3)";
+    db.execute(first, params!["legacy", 0, "original"]).unwrap();
+    // The same grouping key used to prevent another attempt.
+    assert!(db.execute(first, params!["two", 1, "solution"]).is_err());
+    drop(db);
+    c.app = App::open(root.path(), false).unwrap();
+    c.root = root;
+    assert_eq!(c.go("health", json!({}))["schema"], 5);
+    let rev = c.rev();
+    for step in 1..=3 {
+        c.save("problem_records",json!({"title":"Exercise A","status":"retry","unique_problem_key":"paper-A","attempt_md":format!("retry {step}"),"independent":1}));
+    }
+    c.restart();
+    assert_eq!(c.rev(), rev + 3);
+    let items = c.list("problem_records");
+    assert_eq!(items.as_array().unwrap().len(), 4);
+    assert!(
+        items
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["id"] == "legacy" && r["attempt_md"] == "original" && r["revision"] == 1)
+    );
+    assert_eq!(
+        c.go("state", json!({"route":"study"}))["atlas"]["exercises"],
+        json!({"unique_count":1,"independent":3,"assisted":1,"unclassified":0})
+    );
+    assert_eq!(c.go("health", json!({}))["integrity"], "ok");
+}
+
+#[test]
+fn fifth_migration_rolls_back_its_index_swap() {
+    let root = tempfile::tempdir().unwrap();
+    historical(root.path(), 4);
+    let db = Connection::open(root.path().join("production/database/main.sqlite")).unwrap();
+    db.execute_batch("CREATE INDEX problem_attempts_by_key ON problem_records(title);")
+        .unwrap();
+    assert!(App::open(root.path(), false).is_err());
+    assert_eq!(
+        db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        4
+    );
+    assert_eq!(db.query_row("SELECT count(*) FROM pragma_index_list('problem_records') WHERE name='problem_records_key' AND \"unique\"=1",[],|r|r.get::<_,i64>(0)).unwrap(),1);
+    assert_eq!(
+        db.query_row("SELECT max(version) FROM migrations", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        4
+    );
 }
