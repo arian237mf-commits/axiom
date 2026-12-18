@@ -19,6 +19,18 @@ function Invoke-AxiomPackage([string]$Path) {
     $p = Start-Process -FilePath $Path -ArgumentList '/S' -PassThru -Wait
     if ($p.ExitCode -ne 0) { throw "NSIS exited $($p.ExitCode)" }
 }
+function Test-AxiomInstalledResources {
+    foreach ($source in @('docs/USER_GUIDE_FA.md', 'docs/RELEASE_NOTES.md', 'LICENSES.txt', 'THIRD_PARTY_NOTICES.md')) {
+        $name = Split-Path -Leaf $source
+        $dest = Join-Path $root $name
+        if (!(Test-Path -LiteralPath $dest -PathType Leaf)) { throw "Missing installed resource $name" }
+        $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $dest).Hash
+        if ($digest -ne (Get-FileHash -Algorithm SHA256 -LiteralPath $source).Hash) {
+            throw "Installed resource differs from checkout $name"
+        }
+        Write-AxiomEvidence "Installed resource $name SHA256 $digest"
+    }
+}
 function Open-AxiomTestWindow {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $app = Start-Process -FilePath $exe -PassThru
@@ -171,6 +183,7 @@ Write-AxiomEvidence "Qualification QA3 client bundle, hosted Server scope"
 Write-AxiomEvidence "Windows $((Get-CimInstance Win32_OperatingSystem).Caption), processor $((Get-CimInstance Win32_Processor | Select-Object -First 1).Name), cores $env:NUMBER_OF_PROCESSORS"
 Write-AxiomEvidence "Installer bytes $($installer[0].Length) SHA256 $((Get-FileHash $installer[0].FullName).Hash)"
 Invoke-AxiomPackage $installer[0].FullName
+Test-AxiomInstalledResources
 if (!(Test-Path $exe)) { throw 'Missing executable' }
 Write-AxiomEvidence "Executable bytes $((Get-Item $exe).Length) SHA256 $((Get-FileHash $exe).Hash)"
 Write-AxiomEvidence "Installed file bytes $((Get-ChildItem $root -File -Recurse | Measure-Object Length -Sum).Sum)"
@@ -200,6 +213,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Initial database validation failed' }
 Write-AxiomEvidence 'Database after first launch passed schema, index, integrity and empty workspace checks'
 $digest = (Get-FileHash $db).Hash
 Invoke-AxiomPackage $installer[0].FullName
+Test-AxiomInstalledResources
 if ((Get-FileHash $db).Hash -ne $digest) { throw 'Reinstall changed DB' }
 Open-AxiomTestWindow
 Measure-AxiomTree 'DashboardOnly'

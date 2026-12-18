@@ -6,6 +6,8 @@ The Windows x64 MSVC package includes the Microsoft Evergreen offline WebView2 i
 
 QA3 adds a shared decision service, a bounded scheduling comparison, prerequisite-aware reservations, overdue triage, historical goal scoring and follow-up tasks. Weekly allocations remain conditional on completion. Review the conflicts before committing. Shared assessment references are explicit. Schema 5 keeps the install path and previous records. It replaces the unique problem key index so several attempts can share one exercise. Make a pre-upgrade backup for older builds. They cannot open a schema 5 workspace.
 
+The dashboard shows recorded, baseline and temporary shares for the selected period. Roadmap links highlight the active goal. In Projects, compare up to four results across pages. Numeric graphs require the same project, dataset, metric and unit. Missing numbers remain blank. Selecting results never changes the research records.
+
 QA2 introduced schema 4, staged upgrades of earlier backups, seven-day planning, goal rollups, evidence history, review limits, language practice, research links, allocation exceptions, longer-gap recovery, attachment relinking and expanded reports. See the source archive for the precise test matrix and open issues.
 
 AXIOM uses local SQLite and local fonts. External links require user action. No account or external AI service is needed. WebView2 and Windows networking require separate native checks. The database and full archives are unencrypted and can include personal journal entries, change history and external file paths. Keep them private.

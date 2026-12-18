@@ -1379,3 +1379,312 @@ test("weekly preview identifies the original commitment after its fixed cutoff m
   await expect(conflict).toContainText("موعد زودتر از پایان کار");
   expect((await requestService(page, "health")).revision).toBe(rev);
 });
+
+test("dashboard keeps the weekly comparison, assessment, outputs and roadmap on the same version", async ({
+  page,
+}) => {
+  await boot(page, "dashboard");
+  await requestService(page, "settings", { timezone: "UTC", locale: "fa" });
+  const today = (await requestService(page, "state", { route: "dashboard" }))
+    .today;
+  const date = (n: number) =>
+    new Date(Date.parse(today + "T00:00:00Z") + n * 86400000)
+      .toISOString()
+      .slice(0, 10);
+  const start = today.slice(0, 4) + "-01-01";
+  const doc = {
+    schema_version: 1,
+    kind: "axiom.plan",
+    plan: {
+      title: "Annual scope",
+      start_date: start,
+      end_date: today.slice(0, 4) + "-12-31",
+      status: "draft",
+    },
+    areas: [
+      { key: "a", title: "Area A", allocation_bp: 6000 },
+      { key: "b", title: "Area B", allocation_bp: 4000 },
+    ],
+    goals: [
+      { key: "one", area_key: "a", title: "Other goal" },
+      { key: "two", area_key: "b", title: "Selected goal" },
+    ],
+    seasons: [],
+    milestones: [],
+    knowledge_nodes: [],
+    knowledge_edges: [],
+    resources: [],
+    capacity_profiles: [],
+    calendar_events: [],
+    task_templates: [],
+  };
+  await requestService(page, "draft", { doc });
+  const version = await requestService(page, "publish");
+  const save = (table: string, data: object) =>
+    requestService(page, "save", { table, data });
+  const data = await requestService(page, "dashboard");
+  const [a, b] = ["Area A", "Area B"].map(
+    (title) => data.areas.find((x: any) => x.title === title).id,
+  );
+  const area = page.locator(".widgets article").filter({ hasText: "Area A" });
+  await page.reload();
+  await expect(area).toContainText("سهم هدف 60%");
+  await expect(area).toContainText("سهم ثبت‌شده —");
+  const node_id = await save("knowledge_nodes", {
+    title: "Concept A",
+    area_id: a,
+  });
+  await save("knowledge_nodes", { title: "Unmeasured", area_id: a });
+  const assessment_id = await save("assessments", {
+    title: "Exam",
+    node_id,
+    type: "exam",
+    assessed_date: date(-1),
+    source: "paper",
+    rubric: "proof",
+    result: "pass",
+  });
+  await save("mastery_evidence", {
+    node_id,
+    assessment_id,
+    verified: 1,
+    claimed_level: 3,
+    effective_date: date(-1),
+    evidence_kind: "assessment",
+    notes: "proof",
+  });
+  for (const [i, area_id] of [a, b, b].entries())
+    await save("study_sessions", {
+      title: "Practice",
+      area_id,
+      node_id: i === 0 ? node_id : null,
+      local_date: date([-1, -2, -10][i]),
+      start: "10:00",
+      duration_seconds: i === 0 ? 1800 : 600,
+      outcome: "Exercise",
+    });
+  await save("review_items", { node_id, due_date: today });
+  await save("calendar_events", {
+    title: "Upcoming appointment",
+    kind: "exam",
+    timezone: "UTC",
+    start_date: date(1),
+    all_day: 1,
+  });
+  await save("allocation_exceptions", {
+    title: "Temporary",
+    reason: "Exam",
+    start_date: date(-6),
+    end_date: today,
+    shares_json: JSON.stringify({ [a]: 8000, [b]: 2000 }),
+  });
+  const goal_id = (
+    await requestService(page, "state", { route: "goals" })
+  ).strategy.scores.find((x: any) => x.goal.title === "Selected goal").goal.id;
+  await save("visions", {
+    title: "Linked milestone",
+    goal_id,
+    horizon_start: today,
+    status: "confirmed",
+  });
+  const revision = (await requestService(page, "health")).revision;
+  await page.reload();
+  for (const text of [
+    "پوشش 1/2",
+    "دارای شاهد 1/2",
+    "30′",
+    "سهم هدف 60%",
+    "موقت 80%",
+    "سهم ثبت‌شده 75.0%",
+  ])
+    await expect(area).toContainText(text);
+  for (const text of ["Upcoming appointment", "1 مرور موعددار", "2 خروجی"])
+    await expect(page.locator(".widgets")).toContainText(text);
+  await page.getByRole("button", { name: "۳۰ روز", exact: true }).click();
+  await expect(area).toContainText("سهم ثبت‌شده 60.0%");
+  await expect(page.locator(".widgets")).toContainText("3 خروجی");
+  await page.locator('a[href="#/roadmap"]').click();
+  await page.getByRole("button", { name: /Linked milestone ·/ }).click();
+  await page.getByRole("button", { name: "نمایش هدف مرتبط" }).click();
+  const linked = page.locator('article[aria-current="true"]');
+  await expect(linked).toContainText("Selected goal");
+  await expect(linked).toBeFocused();
+  await page.reload();
+  await expect(linked).toBeFocused();
+  await expect(linked).toHaveAttribute("id", "score-" + goal_id);
+  expect((await requestService(page, "dashboard")).navigation.version).toBe(
+    version,
+  );
+  expect((await requestService(page, "health")).revision).toBe(revision);
+});
+
+test("experiment comparison separates project and dataset, preserves zero, missing results and linked artifacts", async ({
+  page,
+}) => {
+  await boot(page, "projects");
+  const save = (table: string, data: object) =>
+    requestService(page, "save", { table, data });
+  const project = await save("projects", {
+    title: "Study A",
+    status: "draft",
+    project_type: "research",
+  });
+  const other = await save("projects", {
+    title: "Study B",
+    status: "draft",
+    project_type: "research",
+  });
+  const resource_id = await save("resources", {
+    title: "Trace notebook",
+    kind: "file",
+  });
+  for (const [i, title] of [
+    "Zero run",
+    "Negative run",
+    "External",
+    "Control",
+    "Qualitative",
+  ].entries()) {
+    const experiment_id = await save("experiments", {
+      title,
+      project_id: i === 2 ? other : project,
+      dataset_ref: i === 3 ? "Data B" : "Data A",
+      model_version: "algorithm-" + i,
+      baseline_ref: "comparison-" + i,
+      hardware: "test device",
+      parameters_json: JSON.stringify({ step: i }),
+      seed: i,
+      notes: "replication-" + i,
+    });
+    await save("experiment_results", {
+      experiment_id,
+      observed_date: "2025-01-02",
+      outcome: "negative",
+      metric_name: "error",
+      value: i === 4 ? null : -i,
+      unit: "m",
+      notes: "lesson-" + i,
+      next_action: "retry-" + i,
+      evidence_ref: "log-" + i,
+      resource_id,
+    });
+  }
+  const rev = (await requestService(page, "health")).revision;
+  await page.reload();
+  await page.getByRole("button", { name: "نتایج", exact: true }).click();
+  const chart = page.locator("main section").filter({
+    has: page.locator("h3").filter({ hasText: "Study A · Data A · error" }),
+  });
+  await expect(chart.getByRole("progressbar")).toHaveCount(2);
+  await expect(chart).not.toContainText("Control");
+  await expect(chart).not.toContainText("External");
+  const choose = (name: string) =>
+    page
+      .locator("main article")
+      .filter({ hasText: name })
+      .getByRole("button", { name: "مقایسه", exact: true })
+      .click();
+  await choose("Zero run");
+  await choose("Negative run");
+  const table = page.locator(".experiment-comparison");
+  for (const text of [
+    "algorithm-0",
+    "comparison-1",
+    "test device",
+    '"step":1',
+    "replication-0",
+    "lesson-1",
+    "retry-0",
+    "log-1",
+    "Trace notebook",
+    resource_id,
+  ])
+    await expect(table).toContainText(text);
+  await expect(chart.getByRole("progressbar")).toHaveCount(2);
+  await expect(
+    chart
+      .locator("h3 + table tbody tr")
+      .filter({ hasText: "Zero run" })
+      .locator("td")
+      .first(),
+  ).toHaveText("0");
+  await expect(
+    chart
+      .locator("h3 + table tbody tr")
+      .filter({ hasText: "Negative run" })
+      .locator("td")
+      .first(),
+  ).toHaveText("-1");
+  await choose("External");
+  await expect(page.locator("main progress")).toHaveCount(0);
+  await expect(table).toContainText("Study B");
+  await choose("External");
+  await choose("Control");
+  await expect(page.locator("main progress")).toHaveCount(0);
+  await choose("Control");
+  await choose("Qualitative");
+  await expect(table).toContainText("log-4");
+  await expect(table).toContainText("—");
+  await expect(page.locator("main progress")).toHaveCount(0);
+  await page.getByRole("button", { name: "پاک کردن انتخاب" }).click();
+  await expect(table).toHaveCount(0);
+  expect((await requestService(page, "health")).revision).toBe(rev);
+});
+
+test("two linked results can be compared across pages without copying experiment metadata", async ({
+  page,
+}) => {
+  await boot(page, "projects");
+  const project_id = await requestService(page, "save", {
+    table: "projects",
+    data: { title: "Series", status: "draft", project_type: "research" },
+  });
+  for (let i = 0; i < 101; i++) {
+    const experiment_id = await requestService(page, "save", {
+      table: "experiments",
+      data: {
+        project_id,
+        title: "Session " + i,
+        dataset_ref: "A",
+        baseline_ref: "model-" + i,
+      },
+    });
+    await requestService(page, "save", {
+      table: "experiment_results",
+      data: {
+        experiment_id,
+        observed_date: "2026-01-01",
+        metric_name: "distance",
+        value: i,
+        unit: "m",
+        outcome: "inconclusive",
+      },
+    });
+  }
+  const first = (
+    await requestService(page, "list", { table: "experiment_results" })
+  ).items[0];
+  const last = (
+    await requestService(page, "list", {
+      table: "experiment_results",
+      offset: 100,
+    })
+  ).items[0];
+  const rev = (await requestService(page, "health")).revision;
+  await page.reload();
+  await page.getByRole("button", { name: "نتایج", exact: true }).click();
+  const compare = page.getByRole("button", { name: "مقایسه", exact: true });
+  await expect(compare).toHaveCount(100);
+  await compare.first().click();
+  await page.getByRole("button", { name: "بعدی", exact: true }).click();
+  await expect(compare).toHaveCount(1);
+  await compare.click();
+  const table = page.locator(".experiment-comparison");
+  for (const r of [first, last]) {
+    await expect(table).toContainText(r.id);
+    await expect(table).toContainText(r.experiment_id);
+    await expect(table).toContainText("model-" + r.value);
+  }
+  await expect(page.locator("main progress")).toHaveCount(2);
+  expect((await requestService(page, "health")).revision).toBe(rev);
+});
