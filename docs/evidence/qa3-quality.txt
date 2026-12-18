@@ -7,8 +7,8 @@ $ vitest run
 
  Test Files  2 passed (2)
       Tests  8 passed (8)
-   Start at  21:21:18
-   Duration  3.77s (transform 234ms, setup 0ms, import 723ms, tests 598ms, environment 2.09s)
+   Start at  21:29:36
+   Duration  4.27s (transform 473ms, setup 0ms, import 1.06s, tests 444ms, environment 2.41s)
 
 $ tsc --noEmit && vite build
 vite v8.4.4 building client environment for production...
@@ -83,14 +83,14 @@ dist/assets/elk-worker.min-C9JGDOE-.js                      1,593.71 kB
 dist/assets/index-0QvirL0n.css                                  7.31 kB │ gzip:   2.77 kB
 dist/assets/Atlas-DLioOiRN.css                                 15.41 kB │ gzip:   2.56 kB
 dist/assets/Learning-Bv5fr4tV.css                              29.80 kB │ gzip:   7.97 kB
-dist/assets/Research-Cr1Jfoz2.js                                3.69 kB │ gzip:   1.55 kB
-dist/assets/Atlas-CzNMBUyZ.js                                 193.04 kB │ gzip:  63.20 kB
-dist/assets/Learning-CCrtSFm9.js                              360.54 kB │ gzip: 111.58 kB
-dist/assets/index-Bd_IB1fe.js                                 539.23 kB │ gzip: 163.49 kB
+dist/assets/Research-Cc2qquxQ.js                                3.69 kB │ gzip:   1.55 kB
+dist/assets/Atlas-CNmL-dPd.js                                 193.04 kB │ gzip:  63.20 kB
+dist/assets/Learning-BmVQt2sb.js                              360.54 kB │ gzip: 111.58 kB
+dist/assets/index-DcwhmQqf.js                                 539.30 kB │ gzip: 163.50 kB
 
 [plugin builtin:vite-reporter]
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 465ms
+✓ built in 836ms

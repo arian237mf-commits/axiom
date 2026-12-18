@@ -1,0 +1,71 @@
+Compiling axiom v1.0.0 (<source>/src-tauri)
+    Finished `release` profile [optimized] target(s) in 31.11s
+     Running tests/optimizer.rs (<target>/release/build/axiom/a796103766b274cc/out/optimizer-a796103766b274cc)
+
+running 3 tests
+test academic_week ... academic greedy total=210 strategy="greedy" trials=[{"result":[0,0,7,210],"strategy":"greedy"}] median=7500us max=9062us
+academic auto total=210 strategy="unlock" trials=[{"result":[0,0,7,210],"strategy":"greedy"},{"result":[0,0,7,210],"strategy":"beam"},{"result":[1,1,7,210],"strategy":"unlock"}] median=24443us max=54494us
+ok
+test fragmented_day ... fragmented greedy total=30 strategy="first-fit" trials=null median=1427us max=2102us
+fragmented auto total=70 strategy="beam" trials=null median=1452us max=1855us
+ok
+test split_preserves_dependencies ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+
+     Running tests/stress.rs (<target>/release/build/axiom/5b21a430be62ad09/out/stress-5b21a430be62ad09)
+
+running 1 test
+test specified_volume ... Rust fixture · reopen 1.307577ms · dashboard n=40 p50=25421us p95=173005us · knowledge DTO 140.201835ms · search 15.164311ms
+annual report 40.479062ms · proposal 80.851955ms · verified backup 535.133194ms · restore with safety copy 2.31696475s · integrity 348.45753ms
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.74s
+
+
+    Finished `release` profile [optimized] target(s) in 0.20s
+     Running tests/optimizer.rs (<target>/release/build/axiom/a796103766b274cc/out/optimizer-a796103766b274cc)
+
+running 3 tests
+test academic_week ... academic greedy total=210 strategy="greedy" trials=[{"result":[0,0,7,210],"strategy":"greedy"}] median=9168us max=11070us
+academic auto total=210 strategy="unlock" trials=[{"result":[0,0,7,210],"strategy":"greedy"},{"result":[0,0,7,210],"strategy":"beam"},{"result":[1,1,7,210],"strategy":"unlock"}] median=26888us max=94934us
+ok
+test fragmented_day ... fragmented greedy total=30 strategy="first-fit" trials=null median=1800us max=2147us
+fragmented auto total=70 strategy="beam" trials=null median=1925us max=2706us
+ok
+test split_preserves_dependencies ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
+
+     Running tests/stress.rs (<target>/release/build/axiom/5b21a430be62ad09/out/stress-5b21a430be62ad09)
+
+running 1 test
+test specified_volume ... Rust fixture · reopen 1.294027ms · dashboard n=40 p50=25400us p95=36154us · knowledge DTO 209.162682ms · search 253.670693ms
+annual report 124.522822ms · proposal 104.44567ms · verified backup 602.832269ms · restore with safety copy 2.045790696s · integrity 348.617097ms
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.34s
+
+
+    Finished `release` profile [optimized] target(s) in 0.22s
+     Running tests/optimizer.rs (<target>/release/build/axiom/a796103766b274cc/out/optimizer-a796103766b274cc)
+
+running 3 tests
+test academic_week ... academic greedy total=210 strategy="greedy" trials=[{"result":[0,0,7,210],"strategy":"greedy"}] median=7605us max=15100us
+academic auto total=210 strategy="unlock" trials=[{"result":[0,0,7,210],"strategy":"greedy"},{"result":[0,0,7,210],"strategy":"beam"},{"result":[1,1,7,210],"strategy":"unlock"}] median=22684us max=32802us
+ok
+test fragmented_day ... fragmented greedy total=30 strategy="first-fit" trials=null median=1760us max=6088us
+fragmented auto total=70 strategy="beam" trials=null median=1719us max=2724us
+ok
+test split_preserves_dependencies ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
+
+     Running tests/stress.rs (<target>/release/build/axiom/5b21a430be62ad09/out/stress-5b21a430be62ad09)
+
+running 1 test
+test specified_volume ... Rust fixture · reopen 2.079288ms · dashboard n=40 p50=29836us p95=41958us · knowledge DTO 140.816974ms · search 29.709112ms
+annual report 57.632048ms · proposal 123.221941ms · verified backup 1.076458332s · restore with safety copy 3.573849884s · integrity 684.343502ms
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.06s

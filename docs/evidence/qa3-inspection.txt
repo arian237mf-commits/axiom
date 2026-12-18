@@ -1,0 +1,10 @@
+AXIOM_1.0.0_x64_QA3-setup.exe: PE32 executable for MS Windows 4.00 (GUI), Intel i386, Nullsoft Installer self-extracting archive, 5 sections
+Verified installer AXIOM_1.0.0_x64_QA3-setup.exe 305661208 DC6546A0B4A58593B49C6D49D202905FD3EEB3DEDA63356A3D20EFC2F5EDA9EE
+NSIS archive check passed
+Names ['$PLUGINSDIR/System.dll', '$PLUGINSDIR/modern-wizard.bmp', '$PLUGINSDIR/nsDialogs.dll', '$PLUGINSDIR/nsis_tauri_utils.dll', '$PLUGINSDIR/StartMenu.dll', '$TEMP/MicrosoftEdgeWebView2RuntimeInstaller.exe', 'axiom.exe', 'LICENSES.txt', 'THIRD_PARTY_NOTICES.md', 'RELEASE_NOTES.md', 'USER_GUIDE_FA.md']
+Verified axiom.exe 48f3b5003c28979e9f2292881e67eb774836bd6119030299db0e27d19db9ab0a
+Verified USER_GUIDE_FA.md 6a3d1eaae529372dec78ee409904dfbbf6053744aafac34253376644850c50fb
+Verified RELEASE_NOTES.md 0012cff3a20f4e1f81b1f448acabcc8a3703c27375d56ffe3442ac2e2c76da60
+Verified THIRD_PARTY_NOTICES.md ace3ecd575422a092a4be64df3b69bcf8291e487d4f8cfe7d937e480bb3ef501
+Verified LICENSES.txt 7ed37612c777b065fc265db4d3440ad4d1aa3d2007b1e41673fcf5e688390d42
+Runtime SHA256 00e9d4b9a1fc262393234092f4aa5ec565479caed2801d2df01634a7429674eb

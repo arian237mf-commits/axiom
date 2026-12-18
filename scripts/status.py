@@ -37,9 +37,22 @@ A verified case applies to the named layer and inputs. A route sweep proves navi
 """+render(matrix))
 counts=Counter(r[1] for r in matrix)
 unresolved=[r for r in matrix if r[1]!='COMPLETE_VERIFIED']
-write('RELEASE_READINESS.md',"""# QA only · release blocked
+write('RELEASE_READINESS.md',"""# QA3 · release blocked
 
-This build has open functional and environmental gates. No waiver has been applied. The Server runner exercises a subset of installation and lifecycle behavior. Windows 10 and 11 interactive use, offline runtime installation, accessibility, interrupted upgrades and outbound traffic remain open. Completing these checks alone cannot resolve the functional gaps below. See WINDOWS_QA.md. An owner-approved plan is independent of software qualification.
+NFR-03 exceeds the startup and memory targets. NFR-09 failed the packaged traffic check. WebView2 held external TCP connections during ordinary idle use. These defects and the remaining functional and environmental gates block production. No waiver has been applied. The Server runner exercises a subset of installation and lifecycle behavior. Windows 10 and 11 interactive use, offline runtime installation, accessibility, interrupted upgrades and outbound traffic remain open. Completing these checks alone cannot resolve the functional gaps below. See WINDOWS_QA.md, FUNCTIONAL_BLOCKERS.md and ENVIRONMENT_BLOCKERS.md. TEST_REPORT.md records exact revisions. An owner-approved plan is independent of software qualification.
 
-"""+'\n'.join('- '+k+' · '+str(counts[k]) for k in ['COMPLETE_VERIFIED','COMPLETE_UNVERIFIED','PARTIAL','MISSING','ENVIRONMENT_BLOCKED','DEFECTIVE'])+'\n\n## Every open requirement and acceptance case\n\n'+render(unresolved))
-print(dict(counts))
+"""+'\n'.join('- '+k+' · '+str(counts[k]) for k in ['COMPLETE_VERIFIED','COMPLETE_UNVERIFIED','PARTIAL','MISSING','ENVIRONMENT_BLOCKED','DEFECTIVE'])+'\n\nVerified original acceptance scenarios · '+str(sum(r[0].startswith('AT-') and r[1]=='COMPLETE_VERIFIED' for r in matrix))+' of 40. The ten additional persisted cases are recorded separately in SYSTEM_SCENARIOS.md.\n\n## Every open requirement and acceptance case\n\n'+render(unresolved))
+native=[r for r in unresolved if r[1]=='ENVIRONMENT_BLOCKED']
+other=[r for r in unresolved if r[1]!='ENVIRONMENT_BLOCKED']
+passed=[r for r in matrix if r[0].startswith('AT-') and r[1]=='COMPLETE_VERIFIED']
+write('FUNCTIONAL_BLOCKERS.md',"""# QA3 · functional and verification gaps
+
+Rows that require implementation, regression work, defect resolution or additional product-level evidence. A mixed functional and platform gap stays here. COMPLETE_UNVERIFIED means verification remains. A verification gap is not in itself a demonstrated failure. The separate environment list contains only rows assigned ENVIRONMENT_BLOCKED.
+
+"""+render(other))
+write('ENVIRONMENT_BLOCKERS.md',"""# QA3 · environment-only qualification gaps
+
+These rows require an interactive Windows environment, controlled network, hardware or a native client test matrix beyond the hosted Server smoke test. The classification indicates the next blocking check. It cannot establish that the behavior will pass. See WINDOWS_QA.md for the manual procedure.
+
+"""+render(native))
+print(dict(counts),len(passed),'of 40 acceptance cases verified')

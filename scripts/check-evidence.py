@@ -23,14 +23,25 @@ def check():
     status = table('IMPLEMENTATION_STATUS', 6)
     trace = table('REQUIREMENTS_TRACEABILITY', 7)
     gates = table('RELEASE_READINESS', 7)
+    native = table('ENVIRONMENT_BLOCKERS', 7)
+    functional = table('FUNCTIONAL_BLOCKERS', 7)
+    if native.keys() & functional.keys() or (native | functional) != gates:
+        raise ValueError('Blocker lists do not partition the release gates')
+    if {k for k, v in gates.items() if v[0]=='ENVIRONMENT_BLOCKED'} != native.keys():
+        raise ValueError('Environment-only classification mismatch')
     if not (identifiers == trace.keys() == status.keys() and len(trace) == 156):
         raise ValueError('Requirement sets disagree')
     if {f'AT-{i:02}' for i in range(1,41)} != {k for k in trace if k.startswith('AT-')}:
         raise ValueError('Acceptance case set differs from AT-01 through AT-40')
-    rust = (DOC / 'evidence/qa2-rust.txt').read_text(encoding='utf-8')
-    browser = (DOC / 'evidence/qa2-browser.txt').read_text(encoding='utf-8')
+    rust = (DOC / 'evidence/qa3-rust.txt').read_text(encoding='utf-8')
+    browser = (DOC / 'evidence/qa3-browser.txt').read_text(encoding='utf-8')
     cases = set(re.findall(r'^test ([^ ]+) \.\.\. ok$', rust, re.M))
     cases.update('B'+s for s in re.findall(r'✓\s+(\d+) tests/ui.spec.ts',browser))
+    system = (DOC / 'SYSTEM_SCENARIOS.md').read_text(encoding='utf-8')
+    scenarios = re.findall(r'^([A-J]) · ([a-z_]+) \|', system, re.M)
+    if ([s for s, _ in scenarios] != list('ABCDEFGHIJ') or
+            any(name not in cases or not name.startswith(s.lower()+'_') for s, name in scenarios)):
+        raise ValueError('A through J must reference captured tests')
     if 'FAILED' in rust or 'failed' in browser or not cases:
         raise ValueError('Unexpected regression log')
     for key,(result,dependencies,module,tests,seen,gap) in trace.items():

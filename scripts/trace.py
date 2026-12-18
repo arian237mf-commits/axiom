@@ -31,7 +31,7 @@ B6, V1|Keyboard capture, search and named modal|Undo coverage, screen readers an
 B3–5|Navigation groups and dedicated execution pages|Verify distraction-free flows on Windows
 B6, search_dashboard|Normalized search plus route links|Saved views, full breadcrumb and deep links
 """)
-section('DASH','Home, dashboard.rs',"""
+section('DASH','Home, dashboard.rs, navigation.rs',"""
 B5, annual_to_backup|Draft CTA and three-priority query with a real committed task|Verify every mission, phase and one-click state
 search_dashboard, annual_to_backup|Local report, calendar, area and queue summaries|Verify weekly output and deadline cases together
 B5|Visibility preferences, reversal and report API|Period control, precise drill-down and latest backup indicator
@@ -50,7 +50,7 @@ locked_versions|Direct edit rejected, override approved, applied and reissued|Im
 locked_versions, B2|Diff and version history, prior content republished|Verify full UI clone and reversion with resources
 locked_versions, annual_to_backup|Known progress and separate evaluated weight|Milestone and ancestor roll-ups
 """)
-section('KNOW','Atlas, Learning, learning.rs, engines/graph.rs',"""
+section('KNOW','Atlas, Learning, learning.rs, execution.rs, engines/graph.rs',"""
 B8, specified_volume|Real node rendered by worker, capped projection|Expanded graph, keyboard, filter and large graph interaction
 knowledge_and_dags|Prerequisite and containment cycle rejection with related cycles allowed|Verify every relation type through edit and import
 knowledge_and_dags|Graph validation, incomplete prerequisite view|Transitive paths, ordering and override coverage
@@ -114,12 +114,12 @@ B5|Cumulative SVG, heatmap, allocation bars and tables|Milestone, assessment and
 drift, complete_weeks_require_evidence|Two completed windows, thresholds, exception suppression|Separate adjusted allocation and explanation for each exception
 annual_to_backup, interrupted|Actual seconds match ledger after restart, first vs latest day revision|Verify changes to strategic baseline across historical periods
 """)
-section('REV','Behavior, reports.rs, contracts/review.ts',"""
+section('REV','Behavior, Execution, reports.rs, strategy.rs, contracts/review.ts',"""
 recovery, annual_to_backup|Weekly snapshot and five report kinds|Calendar periods, reminders and all cadences
 annual_to_backup|Saved weekly decision survives restore|Risk explanation, revisions and review lineage
 V5|Escaped offline printable HTML, Markdown and skip action|Next-week proposal and native print test
 """)
-section('REC','Behavior, reports.rs',"""
+section('REC','Behavior, Execution, reports.rs, navigation.rs',"""
 recovery|Three missed planned days trigger, pause suppresses|Long gaps, missing-data prompt and non-study activity
 recovery, explicit_deadline_and_all_day|Preview rolls back and fixed cancellation denied|Split and obsolete occurrence cases
 recovery|Confirmed snapshot and day version persisted|Return to last resource and pause/resume lifecycle
@@ -137,7 +137,7 @@ empty_isolated_restart, archive_roundtrip|Separate workspace directories, typed 
 B5|Offline Persian guide, notices, health and diagnostic download|Verify native export and resolve missing license files
 B1, B5|User settings and future sync label|Verify all optional toggles
 """)
-section('WIN','desktop/mod.rs, app/native.tsx, tauri.conf.json, windows-smoke.ps1',"""
+section('WIN','desktop/mod.rs, app/native.tsx, tauri.conf.json, cleanup.nsh, windows-smoke.ps1',"""
 PE|Single-instance plugin with foreground callback|Windows second-launch test
 PE|Open, Start/Resume, Capture, Quit and optional hide|Windows tray and timer continuity
 PE|Autolaunch status and controls|Windows registry and uninstall test
@@ -241,13 +241,13 @@ for key,(classification,checks,observed,open_work) in json.loads((doc/'audit.jso
     row[4]=open_work
 preamble="""# AXIOM V1 implementation status
 
-QA2 uses schema 4. REQUIREMENTS_TRACEABILITY.md maps these rows to the requested audit classes and dependencies. RELEASE_READINESS.md lists every open item. Run python3 scripts/trace.py and python3 scripts/status.py after updating docs/audit.json.
+QA3 preserves schema 4. REQUIREMENTS_TRACEABILITY.md maps these rows to the requested audit classes and dependencies. RELEASE_READINESS.md lists every open item. Run python3 scripts/trace.py and python3 scripts/status.py after updating docs/audit.json.
 
 **Release blocked.** No requirement has been waived. The specification in SPEC.md governs each row. A tested row means the named scenario passed at the stated layer. It does not certify packaged Windows behavior. Implemented means code exists and targeted verification is pending. In progress identifies partial implementation or partial evidence. Blocked identifies the next native check. Unlisted subcases remain unverified. No completion percentage is inferred.
 
 Feature names refer to src/features/*.tsx. App, styles, contracts and components are under src/. Rust services are in src-tauri/src/application/, with engines, persistence, desktop, sync and backup as siblings. For AT rows the code column identifies the owning feature. Shared forms and the IPC router also apply.
 
-Test names resolve to functions in src-tauri/tests. B1 to B13 refer to tests/ui.spec.ts in file order, V1 to V6 to tests/core.test.tsx. B5 is navigation and layout evidence only. PE and NSIS refer to the original cross-build. The hosted Windows check installs the MSVC package on Windows Server. It verifies process and database lifecycle. Its scope excludes desktop interaction on Windows 10 and 11. See TEST_REPORT.md and WINDOWS_QA.md for methods and pending checks.
+Test names resolve to functions in src-tauri/tests. B1 to B18 refer to tests/ui.spec.ts in file order, V1 to V6 to tests/core.test.tsx. B5 is navigation and layout evidence only. PE and NSIS refer to the original cross-build. The hosted Windows check installs the MSVC package on Windows Server. It verifies process and database lifecycle. Its scope excludes desktop interaction on Windows 10 and 11. See TEST_REPORT.md and WINDOWS_QA.md for methods and pending checks.
 
 Requirement | Status | Code | Test | Evidence | Blocker
 ---|---|---|---|---|---

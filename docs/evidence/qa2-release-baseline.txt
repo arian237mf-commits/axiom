@@ -1,0 +1,32 @@
+Compiling axiom v1.0.0 (<baseline>/src-tauri)
+    Finished `release` profile [optimized] target(s) in 14.91s
+     Running tests/stress.rs (<target>/release/build/axiom/5b21a430be62ad09/out/stress-5b21a430be62ad09)
+
+running 1 test
+test specified_volume ... Rust debug fixture · reopen 1.958859ms · dashboard n=40 p50=22137us p95=32801us · knowledge DTO 92.627412ms · search 15.309224ms
+annual report 38.137654ms · proposal 189.954427ms · verified backup 518.415461ms · restore with safety copy 1.422820826s · integrity 310.945585ms
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.23s
+
+
+    Finished `release` profile [optimized] target(s) in 0.22s
+     Running tests/stress.rs (<target>/release/build/axiom/5b21a430be62ad09/out/stress-5b21a430be62ad09)
+
+running 1 test
+test specified_volume ... Rust debug fixture · reopen 1.531636ms · dashboard n=40 p50=19044us p95=34397us · knowledge DTO 68.305031ms · search 16.541958ms
+annual report 36.8454ms · proposal 134.654272ms · verified backup 438.290361ms · restore with safety copy 1.319050363s · integrity 271.856561ms
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.68s
+
+
+    Finished `release` profile [optimized] target(s) in 0.17s
+     Running tests/stress.rs (<target>/release/build/axiom/5b21a430be62ad09/out/stress-5b21a430be62ad09)
+
+running 1 test
+test specified_volume ... Rust debug fixture · reopen 1.282572ms · dashboard n=40 p50=17381us p95=23075us · knowledge DTO 72.398845ms · search 15.492429ms
+annual report 39.836034ms · proposal 152.318065ms · verified backup 606.924403ms · restore with safety copy 1.275754634s · integrity 293.937227ms
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.75s

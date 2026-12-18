@@ -1,31 +1,32 @@
 $ playwright test
-[WebServer] (node:36911) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (node:43789) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 [WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
 [WebServer] $ vite --bypass-lock --host 127.0.0.1
-[WebServer] (node:36926) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (node:43804) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 [WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
 
-Running 18 tests using 1 worker
+Running 19 tests using 1 worker
 
-(node:36951) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:43829) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
-  ✓   1 tests/ui.spec.ts:50:1 › foundation (3.3s)
-  ✓   2 tests/ui.spec.ts:63:1 › annual draft (1.4s)
-  ✓   3 tests/ui.spec.ts:71:1 › task to persisted completion (2.0s)
-  ✓   4 tests/ui.spec.ts:81:1 › focus and quick capture (2.8s)
-  ✓   5 tests/ui.spec.ts:92:1 › empty dashboard and all routes (7.2s)
-  ✓   6 tests/ui.spec.ts:119:1 › keyboard Persian capture and search (1.9s)
-  ✓   7 tests/ui.spec.ts:132:1 › backup restore using typed confirmation (2.7s)
-  ✓   8 tests/ui.spec.ts:143:1 › graph renders with worker and a real node (3.3s)
-  ✓   9 tests/ui.spec.ts:151:1 › import, publish, accept and restart through JSON IPC (2.5s)
-  ✓  10 tests/ui.spec.ts:207:1 › dashboard confirms the local zone and persists it (2.1s)
-  ✓  11 tests/ui.spec.ts:220:1 › seven day proposal persists and retains accepted days (2.2s)
-  ✓  12 tests/ui.spec.ts:242:1 › annual JSON download can be reopened as an unpublished draft (3.0s)
-  ✓  13 tests/ui.spec.ts:321:1 › archived negative result exports its evidence reference (2.6s)
-  ✓  14 tests/ui.spec.ts:383:1 › navigation shortcuts and uncertainty on a clean workspace (1.9s)
-  ✓  15 tests/ui.spec.ts:400:1 › batch priority and undo through the task workspace (2.1s)
-  ✓  16 tests/ui.spec.ts:434:1 › Atlas follows a prerequisite across pages and preserves an unassessed root (3.7s)
-  ✓  17 tests/ui.spec.ts:466:1 › five review periods preview, save, reload and create exactly one follow-up (3.9s)
-  ✓  18 tests/ui.spec.ts:503:1 › recovery shows the entire overdue set without modifying the workspace (3.7s)
+  ✓   1 tests/ui.spec.ts:50:1 › foundation (3.1s)
+  ✓   2 tests/ui.spec.ts:63:1 › annual draft (1.8s)
+  ✓   3 tests/ui.spec.ts:71:1 › task to persisted completion (2.3s)
+  ✓   4 tests/ui.spec.ts:81:1 › focus and quick capture (2.7s)
+  ✓   5 tests/ui.spec.ts:92:1 › empty dashboard and all routes (7.7s)
+  ✓   6 tests/ui.spec.ts:119:1 › keyboard Persian capture and search (2.4s)
+  ✓   7 tests/ui.spec.ts:132:1 › backup restore using typed confirmation (3.7s)
+  ✓   8 tests/ui.spec.ts:144:1 › graph renders with worker and a real node (6.1s)
+  ✓   9 tests/ui.spec.ts:152:1 › import, publish, accept and restart through JSON IPC (4.7s)
+  ✓  10 tests/ui.spec.ts:209:1 › dashboard confirms the local zone and persists it (4.2s)
+  ✓  11 tests/ui.spec.ts:222:1 › seven day proposal persists and retains accepted days (5.2s)
+  ✓  12 tests/ui.spec.ts:244:1 › annual JSON download can be reopened as an unpublished draft (5.9s)
+  ✓  13 tests/ui.spec.ts:323:1 › archived negative result exports its evidence reference (2.9s)
+  ✓  14 tests/ui.spec.ts:385:1 › navigation shortcuts and uncertainty on a clean workspace (2.8s)
+  ✓  15 tests/ui.spec.ts:402:1 › batch priority and undo through the task workspace (2.2s)
+  ✓  16 tests/ui.spec.ts:436:1 › Atlas follows a prerequisite across pages and preserves an unassessed root (6.1s)
+  ✓  17 tests/ui.spec.ts:468:1 › five review periods preview, save, reload and create exactly one follow-up (7.6s)
+  ✓  18 tests/ui.spec.ts:505:1 › recovery shows the entire overdue set without modifying the workspace (6.1s)
+  ✓  19 tests/ui.spec.ts:530:1 › publication validation waits for a pending draft transaction (2.7s)
 
-  18 passed (57.1s)
+  19 passed (1.4m)
