@@ -18,7 +18,14 @@ Invoke-AxiomCheck { cargo clippy --locked --manifest-path src-tauri/Cargo.toml -
 Invoke-AxiomCheck { cargo test --manifest-path src-tauri/Cargo.toml --locked }
 Invoke-AxiomCheck { cargo build --manifest-path src-tauri/Cargo.toml --locked --features harness --bin harness }
 if (!$env:CHROMIUM) { Invoke-AxiomCheck { pnpm exec playwright install chromium } }
-Invoke-AxiomCheck { pnpm test:e2e }
+# Qualify the distribution just built. Never reuse a server with stale assets.
+$oldBundle = $env:AXIOM_E2E_BUNDLE
+try {
+    $env:AXIOM_E2E_BUNDLE = '1'
+    Invoke-AxiomCheck { pnpm test:e2e }
+} finally {
+    $env:AXIOM_E2E_BUNDLE = $oldBundle
+}
 if ($BuildInstaller) {
     Invoke-AxiomCheck { pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis }
     $packages = Get-ChildItem 'src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe'

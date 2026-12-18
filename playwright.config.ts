@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+const built = process.env.AXIOM_E2E_BUNDLE === "1";
 export default defineConfig({
   testDir: "tests",
   testMatch: /.*\.spec\.ts/,
@@ -12,8 +13,10 @@ export default defineConfig({
     viewport: { width: 1366, height: 768 },
   },
   webServer: {
-    reuseExistingServer: true,
-    command: "pnpm dev --bypass-lock --host 127.0.0.1",
+    reuseExistingServer: !built,
+    command: built
+      ? "pnpm exec vite preview --host 127.0.0.1 --port 5173 --strictPort"
+      : "pnpm dev --bypass-lock --host 127.0.0.1",
     url: "http://127.0.0.1:5173",
   },
 });

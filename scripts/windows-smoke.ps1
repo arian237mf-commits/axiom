@@ -215,4 +215,7 @@ $digest = (Get-FileHash $db).Hash
 Invoke-AxiomPackage (Join-Path $root 'uninstall.exe')
 if ((Test-Path $exe) -or (Get-FileHash $db).Hash -ne $digest) { throw 'Uninstall preservation failed' }
 Write-AxiomEvidence 'Reinstall, second open, uninstall and database preservation passed'
+python scripts/check-profile.py $db
+if ($LASTEXITCODE -ne 0) { throw 'Preserved database validation failed' }
+Write-AxiomEvidence 'Database schema 5, integrity, references, attempt index and empty plan, task, study and evidence tables passed'
 
