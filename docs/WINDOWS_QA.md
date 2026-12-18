@@ -1,6 +1,6 @@
 # Windows release checklist
 
-**Production release blocked.** A fresh hosted Windows Server x64 runner exercised installation, opening, attempted second instance, reinstall, uninstall and persistence with MSVC build 8dba2c8. See TEST_REPORT.md for the candidate run and PERFORMANCE_REPORT.md for the measurements. Client Windows 10 and 11, hardware sleep and disconnected use require the matrix below. Preserve OS protections. The earlier GNU cross-build uses a different NSIS script and is outside the MSVC evidence.
+**Production release blocked.** Use MSVC build 49bf60b30303fadfc0bb7c56a1145a0cdb59de8c for this matrix. Its [hosted Windows Server job](https://github.com/arian237mf-commits/axiom/actions/runs/50172309224) has a separate scope from Windows 10 and 11. TEST_REPORT.md records observed results. The previous QA2 package came from 9b2d58aba94b48eef0f9ad60e01ef471305c91e8. Earlier references to 8dba2c8 did not identify the package tested by that job.
 
 ## Prepare
 
@@ -19,8 +19,8 @@ pnpm tauri info
 Before installing the delivered QA file, compare its digest with SHA256SUMS.txt obtained from the trusted source. Confirm the Microsoft payload's publisher using the redistributable on the build machine. Keep a log of prompts or runtime errors.
 
 ```powershell
-Get-FileHash .\AXIOM_1.0.0_x64_QA2-setup.exe -Algorithm SHA256
-Get-AuthenticodeSignature .\AXIOM_1.0.0_x64_QA2-setup.exe
+Get-FileHash .\AXIOM_1.0.0_x64_QA3-setup.exe -Algorithm SHA256
+Get-AuthenticodeSignature .\AXIOM_1.0.0_x64_QA3-setup.exe
 Get-AuthenticodeSignature .\MicrosoftEdgeWebView2RuntimeInstallerX64.exe
 ```
 
@@ -53,3 +53,12 @@ For every check record case ID, package SHA-256, environment, preconditions, obs
 6. On an isolated test network with monitoring, observe traffic attributable to AXIOM, its WebView2 children and the OS runtime separately. Exercise normal routes, imports, backups, local documents and an idle period without opening external URLs. Investigate any traffic before accepting the privacy gate. Preserve only sanitized captures. Test explicit link opening separately.
 7. Create a plan version, task, linked file, managed document and study record. Export a backup and verify it on a fresh profile. Record database counts and file digests. Upgrade from the previous installed version using a disposable profile copy. Recheck plan and managed file hashes, then uninstall and verify the data folder still exists. Repeat interrupted install, low space and locked-file cases on restored VM snapshots. Verify an unsuccessful restore leaves the previous profile readable.
 8. Record each AT case as pass, fail or blocked with the exact build SHA-256, the test input, observed result and a redacted log or capture. Keep unresolved failures in RELEASE_READINESS.md. A successful lifecycle script alone does not qualify this matrix.
+
+## QA3 additions for each client
+
+1. Use the QA3 executable hash from TEST_REPORT.md. Record cold start, dashboard paint and the first successful response to Ctrl+Shift+3, then Ctrl+Shift+2 and Ctrl+Shift+1. Count a response only if a distinct route loads and displays its real controls. Run the sequence with 30 warm transitions per route. Compare p95 and report slow cases. Repeat after creating the §13 dataset in a disposable profile. Keep the dashboard alone for 60 seconds, then the graph and analytics in turn. Record process tree working sets and private counters separately.
+2. On an isolated monitored network, collect process-attributed DNS, IPv4, IPv6, UDP and TCP events from before first launch through two idle minutes, timer, notifications, search, reports, restore, tray and quit. Record WebView2 and OS processes separately. Avoid following external links. Repeat on a clean image with the network disconnected before installation. A connection snapshot alone cannot clear NFR-09. Keep raw traffic logs private.
+3. Confirm opt-in creates the correct HKCU Run value. Test startup on sign-in and verify disabling removes only AXIOM. Re-enable and upgrade over a backed-up QA2 test profile. Verify a current app registration survives upgrade. Test ordinary uninstall with the matching value, then separately a deliberately different synthetic AXIOM value in an isolated VM. The uninstaller should remove only the matching installed path, and both profiles should retain data. Do not edit a real account's registry for testing.
+4. Start a timer, enable and disable the widget repeatedly and inspect process membership. Verify one shortcut registration and clean release under simulated conflicts. Reopen by tray while a different display is disconnected. Exercise hardware sleep, clock shifts and manual time correction, ensuring uncertain gaps are excluded.
+5. With a recurring exam, a due task and a review, check nearest wake, quiet hours across midnight, snooze and category disable. A deferred task must not emit today's undated-time prompt. Verify no journal or private activity details are visible on the lock screen.
+6. Run the input sequences in SYSTEM_SCENARIOS.md through the installed interface and compare record IDs through an export. Keep the reference service test results separate from client outcomes. Capture unexpected differences and rerun after each fix.

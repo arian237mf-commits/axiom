@@ -1,22 +1,23 @@
-# Functional audit
+# QA3 functional audit
 
-The public milestone baseline is 0aa2d9c. It contains the same source, tests, locks, migrations and packaging as the earlier QA build. Its specification removes personal background and generalizes two roadmap examples. All identifiers and technical sections were reconciled with the private original. The public repository contains no owner database, personal annual plan, access keys or installer binary.
+Baseline 7b0e7b20940e683faf2a546ecea3a5ede330bfd2 had 29 verified rows including 28 acceptance cases. The current release ledger covers all 156 identifiers. The source snapshot, installer inputs and verification revisions are documented in TEST_REPORT.md. The six classifications describe evidence at the named layer. An open gate can mean missing behavior, a defect, or a specific test still needed. Absence of a MISSING classification does not establish feature completeness.
 
-The baseline reproduced 33 Rust integration tests, six frontend cases and ten browser workflows. Six new negative cases failed on that same code. See evidence/baseline-defects.txt and tests/regression.rs. The pre-existing suite exercised happy paths and some invalid operations, while leaving cross-entity references, duration correction limits, request collisions, calendar cutoffs, knowledge pagination and numeric bounds uncovered. The report classifies each case in REQUIREMENTS_TRACEABILITY.md. The detailed checks remaining for release are generated in RELEASE_READINESS.md.
+## Reconciliation
 
-## Review by dependency
+Concern | QA2 risk | QA3 change and direct evidence | Residual risk
+---|---|---|---
+Operational coherence | Independent suggestions and missing inputs | Dashboard and recovery consume the navigation service. Cases A, B, E, H and J assert admissible decisions with real input IDs. | Client screens and the full effect of every manual conflict require verification.
+Planning | First-fit stranded time and dependent deadlines | Fragmented fixture fits 70 versus 30 minutes. Academic fixture meets the fixed deadline. Source reservations outside the window are respected. | Bounded search may miss a better combination. See SCHEDULER_COMPARISON.md.
+History | Current projections could misstate superseded outcomes | Cases F and G verify reference rebinding, three versions and shared evidence. | Verify all resource, project and calendar relationships after multiple restores.
+Learning | Off-page prerequisites, incomparable scores and uneven chapter depth | B16, the 521-node import, compatible_measurement_series and case C verify the key data paths. | Large detailed ancestry, portable external references and complex targets remain open.
+Interruption | 100-row truncation and expired repeat debt | Case D processes 133 records. B18 reaches row 126. Tampered and stale recovery edits fail. | Whole-set memory scales with backlog. Client pause and attachment opening need testing.
+Periodic review | Unconfirmed effects on workload | B17 saves five periods with one requested follow-up. Case I restores a confirmed recovery and its prior review. | Check print layout, timing and proposed strategic changes on client systems.
+Native shell | Readiness proxy, aggregate memory, unknown outbound behavior | Server diagnostics distinguish render and interaction, browser descendants and network snapshots. | The packaged tree exceeded 200 MB and had WebView2 sockets open on port 443. Client qualification is pending.
 
-1. Persistence and integrity. The first three migrations had checksums and FK enforcement. The previous upgrade test reconstructed v1 by removing indexes. Exercise actual historical schemas, malicious imports, transaction interruption and request binding. Correction and late writes must not alter locked snapshots.
-2. Strategy. Direct metric scoring ignored descendants. Projection reused keys without type-safe references. Nested milestone metrics and archival state needed a separate representation. Resolve without rewriting old versions.
-3. Execution. Single-day review and task scoring worked. Week caps, repeated commitments, generated time cutoffs, long breaks and deterministic redistribution required separate checks.
-4. Learning. Evidence and self reports differed, but global coverage inherited the viewport cap. Review stages were fixed and recent evidence age absent. An active card and its review were separate objects.
-5. Research, languages and analytics. Records and notes were present. Cross-project links, track summaries, exception-adjusted allocation, historical comparisons and long inactivity remained open. Report totals were partly global despite filters.
-6. Native and data management. ZIP validation was tied to the exact current schema. Install and tray behavior were known only from inspection and linking. The original 309,498,170 byte QA package is the installer cost baseline. No production qualification follows from it.
+## Regression findings
 
-The chapter list records findings at intake. See CHANGELOG.md for repairs and the per-ID matrix for current disposition.
+The initial generated planner run failed chronological output, independent requests duplicated 18 minutes of reservations, the Atlas suggested two next nodes despite a missing ancestor and an undated-time alert ignored deferral. See evidence/qa3-reproductions.txt. The corrections preserve the legacy path field and add a topological projection. The recovery trigger keeps an explicitly accepted continuation separate from booked time. The final regression run checks both new and existing assertions.
 
-## Reconciliation after QA2
+## How to review open work
 
-There are 116 functional, architectural and nonfunctional IDs plus 40 acceptance cases. Each appears once in REQUIREMENTS_TRACEABILITY.md. Of the acceptance cases, 28 have a verified test at the stated layer, three remain partial and nine await target environment checks. The additional export test B13 and five tests in qualification.rs ran locally after the Windows build inputs were fixed. See TEST_REPORT.md. No package behavior is inferred from the 17-route sweep.
-
-The six negative baseline cases now pass. Windows fixture repair, demo isolation, fixed deadline preservation, archived evidence retention, failed rollback steps and the performance regression each have a reproducible check. NFR-03 remains defective because the measured working set and first-window proxy exceed the targets. The original status vocabulary is retained in IMPLEMENTATION_STATUS.md. Remaining gaps are itemized in RELEASE_READINESS.md. MISSING and DEFECTIVE are reserved for a wholly absent requirement or a recorded failure against a specified target or acceptance behavior. A partly built feature, a scope narrower than specified or incomplete interaction evidence stays partial. A complete-unverified classification means source is present but targeted evidence is missing.
+Use FUNCTIONAL_BLOCKERS.md for implementation and evidence gaps, ENVIRONMENT_BLOCKERS.md for environment-only checks, and REQUIREMENTS_TRACEABILITY.md for component ownership, dependencies and evidence. Each of the 40 original acceptance rows remains separately addressable. The audit at the QA2 revision preserves the earlier findings.

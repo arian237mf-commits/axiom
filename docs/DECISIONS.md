@@ -54,3 +54,31 @@ Compare equally weighted calendar days. Prefer the first accepted daily plan ver
 ## 016 • Windows QA
 
 Supersedes the Linux-only delivery assumption in ADR 010. Use the official Tauri MSVC offline NSIS bundle for the candidate. Validate through a public repository workflow with read-only contents permission, pinned actions, disposable runner and synthetic test profiles. Keep installer artifacts separate from Git history. The build job does not sign the binary or certify client OS, shell accessibility, offline use or interactive readiness.
+
+## 017 • Decisions at a read revision
+
+Use the existing Rust application service as the coordinator. A single read can return the strategy, readiness, ranked feasible blocks, risk reasons, uncertainty and source IDs. Reuse calendar, assessment, allocation and planning queries. Keep forecasts out of execution history until accepted. A route can refresh after the next mutation without maintaining duplicate state.
+
+## 018 • Search budget and reservations
+
+Keep first-fit as the daily incumbent. Bound the frontier and compare weekly trajectories over an isolated savepoint. See SCHEDULER_COMPARISON.md for bounds and observed trade-offs. Stable ordering and an operation limit make acceptance reproducible. A wall clock timeout could choose a different candidate under load. Recheck hard gates at execution time. Preserve existing work outside edited dates. A positive-capacity continuation of an already reserved open task counts only toward inactivity detection and books no new minutes.
+
+## 019 • Identifying shared evidence
+
+Use a validated assessment reference in the existing source field. Merge the normalized weighted contributions associated with that reference once per ancestor, preserving the known fraction independently. Equal notes are insufficient proof of identity. Recover superseded scores from the snapshot and observation events before the next publication sequence. This reuses the device event log and does not change the SQLite schema. See METRICS.md for the rule.
+
+## 020 • Human approval and long absences
+
+Read the complete outstanding set, paginate the view and bind an explicit edit list to a preview. A saved recovery does not delete history. Missed fixed deadlines remain visible. Recurrences can be skipped together. Batch task editing uses the existing change events and base revisions for atomic undo. A changed row invalidates the undo.
+
+## 021 • Separating structure, mastery and comparisons
+
+Keep the original path response order for consumers. Add a stable topological projection and propagate missing ancestors even through previously assessed descendants. Transfer graph structure through versioned JSON and retain personal evidence in backups. Compare assessment series by recorded measurement context and experiments by project, dataset, metric and unit. A missing comparator stays unknown.
+
+## 022 • Windows diagnostics and private data
+
+Separate window presence, post-render title, input-driven title transition, CPU and resident memory. Never count an already active route as proof of interaction. Explicitly configure both WebView2 entry points to limit background activity and avoid inheriting a framework default that disables SmartScreen. Runtime support for browser flags is version dependent. Record owner category, state and port for network observations without recording destinations, command lines, titles supplied by the user or payloads. Keep the offline installer. A smaller entry chunk cannot by itself meet a process-tree budget.
+
+## 023 • Prevent premature acceptance and handle short directory locks
+
+After two browser timeouts on the preliminary Windows run, disable validation while a draft command is pending and require a ready confirmation control before a restore. A delayed-response test holds a real draft reply to exercise the guard. A Windows scanner may briefly prevent directory renaming, so retry only the affected move on specific system errors, preserving the original staging and rollback semantics. The original timeouts did not identify the operating-system cause. The repeated Windows run passed both workflows without removing any assertions.

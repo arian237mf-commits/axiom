@@ -1,4 +1,4 @@
-# Metrics and missing data · QA2
+# Metrics and missing data · QA3
 
 All durations derive from non-deleted study_sessions. An active, paused or discarded focus session contributes no separate time. Finishing inserts at most one row per focus_session_id. Corrections reconcile uncertain gaps. Report dates are inclusive local dates. The service accepts intervals up to 731 calendar days. Confirmed reviews preserve their report JSON.
 
@@ -17,3 +17,12 @@ All durations derive from non-deleted study_sessions. An active, paused or disca
 | Recovery | Count recovery_runs with accepted input dates in the range. The restart indicator separately counts earlier eligible missed days after the last study record, relevant task completion or accepted restart. | Active pause suppresses the trigger. The default threshold is three planned days. |
 
 The area and goal filters apply to time and session outputs. Task, reminder, assessment, research and recovery counts remain workspace-wide. The report and UI must be read together. Some interactive comparison, course depth and shared-output rules remain open in REQUIREMENTS_TRACEABILITY.md.
+
+## QA3 refinements
+
+- **Shared sources.** For an ancestor, propagate each known leaf's weighted contribution and normalized weight through the intervening child weights. Group by explicit assessment ID or independent observation identity. For each group divide both totals by its occurrence count, then divide total adjusted earned weight by adjusted evaluated weight. Zero evaluated weight yields null progress. Coverage continues to reflect how much of the configured goal structure has evidence. Two equally weighted successes on one assessment and one independent measured zero yield 0.5 with full coverage. See `g_shared_evidence`.
+- **Historical cut.** Use the version's configured targets and stable keys. Replay metric observation events strictly before the next publication's device sequence. Ignore deleted or later-dated observations. For the same observation date use device sequence to resolve ties. Device order is meaningful locally. Cross-device reconciliation remains future work.
+- **Comparable series.** A normalized score needs a valid total. Match prior graded points by assessment type, conditions, rubric, denominator, area, concept and language skill. For quantitative research use project, dataset, metric and unit. Carry previous record IDs. Unmatched observations do not supply a trend.
+- **Optional work.** Stretch minutes consume capacity. They are excluded from committed minutes, completion obligations and outstanding review tasks. An explicitly accepted continuation can count toward recovery while its earlier reservation is open, with no duplicate time or completion.
+- **Readiness and balance.** Assessment-linked verified levels determine readiness. Freshness is computed against the configured number of days. It never discounts an earlier result. The course imbalance signal needs a confirmed scope, earlier study activity or demonstrated depth and later untouched material. An unmeasured depth stays unknown.
+- **Recovery.** Classification distinguishes missed fixed work, essential commitments, expired generated occurrences, obsolete work and flexible items. A recorded recovery counts one accepted event. Preview counts and proposed skips contribute zero.

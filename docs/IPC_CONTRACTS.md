@@ -46,3 +46,18 @@ The payload layer includes dynamic JSON, shared field metadata and per-action Ru
 | state | Review-enabled routes include review_due and bounded queue. Languages adds tracks, recovery adds overdue, and reports include recall, research, assessments, recovery_count and adjusted allocation when applicable. |
 
 Changes in projects, assessments and resource links pass through service checks. Internal operation payloads remain JSON. See the Rust tests for invalid state, stale revision, cyclic, conflicting and duplicate requests.
+
+## QA3 operations
+
+Operation | Input and result | Write boundary
+---|---|---
+navigate | Optional input window, mode and limits. Returns active version, revision, current local date, missing data, reasons, proposed blocks, requirements and source IDs. | Read. Resolves existing calendar and evidence records at the time of the call.
+proposal, preview_week | Strategy, dates and optional limits. A day may have one manual or stretch selection. Weeks expose day status, conditional reservations, trial tuples and an acceptance fingerprint. | Preview. A week rolls back speculative records.
+accept, accept_week | Original input and returned proposal | Recompute on the server. A changed preview fails. Only explicit redistribution replaces accepted days.
+path_for, atlas_page, graph_export | Node ID or offset and query. Path includes original rows, topological order, edges, next prerequisites and history. Export returns version 1 graph JSON. | Reads. Import uses validated bulk entries with temporary reference keys in one transaction.
+version_scores | Version ID, with the historical target snapshot and source lineage in the result | Read. A later observation is excluded from a closed version.
+change_tasks, undo_tasks | Selected task IDs and batch edit, then returned change event IDs for undo | One transaction. Reject obsolete revisions and ineligible rows.
+review_summary, record_review | Period, optional dates, reflection, decisions, next action and explicit create_followup flag | Summary reads only. Saving a follow-up and the review snapshot is atomic.
+preview_recovery, recover | Day input and selected edits. Confirmation supplies the original payload and returned proposal. | Preview is reversible. Confirmation checks the change list, stores the recovery event and accepts the day.
+
+Native readiness events select from a small fixed set of public route names. The renderer cannot supply custom window titles or execute an arbitrary shell command through this interface.

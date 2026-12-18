@@ -7,9 +7,9 @@
   ],
   "STUDY-01": [
     "PARTIAL",
-    "coverage_includes_offscreen_topics, no_coverage_warning_without_confirmed_scope, tree_and_change_impact",
-    "All-topic counts, confirmed syllabus and upcoming exam check, weighted coverage",
-    "Uneven depth across early and late chapters, multiple rubrics and shared evidence"
+    "coverage_includes_offscreen_topics, no_coverage_warning_without_confirmed_scope, tree_and_change_impact, c_chapter_imbalance, compatible_measurement_series",
+    "Confirmed course only. Three early sessions expose the unvisited second chapter with null depth",
+    "Verify irregular chapter order, multiple concurrent courses and exam proximity in the same view"
   ],
   "DAY-05": [
     "PARTIAL",
@@ -19,9 +19,9 @@
   ],
   "ENG-07": [
     "PARTIAL",
-    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown",
-    "Separate adjusted comparison, historical targets, window and 16441 normalized pairs",
-    "Days with no dated target use labeled current shares. Verify mixed-zone plan transitions and multiple exceptions in UI"
+    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown, j_temporary_exception, c_chapter_imbalance, h_uncertainty",
+    "Adjusted allocations, unmeasured drift and course-specific depth imbalance",
+    "Verify allocation changes across multiple calendars and mixed temporary exceptions in one comparison"
   ],
   "ENG-09": [
     "PARTIAL",
@@ -36,10 +36,10 @@
     "—"
   ],
   "AT-29": [
-    "PARTIAL",
-    "previous_releases_and_archives, migration_fails_atomically",
-    "Versions 1 to 3 and ZIP staging upgraded to 4, failed DDL rolled back",
-    "Native recovery UI and package upgrade"
+    "COMPLETE_VERIFIED",
+    "previous_releases_and_archives, migration_fails_atomically, interrupted_sqlite_writer",
+    "Historical migration fixtures and failed migration remain recoverable with the original intact. Client installer gates remain under WIN-09",
+    "—"
   ],
   "DATA-03": [
     "PARTIAL",
@@ -49,63 +49,63 @@
   ],
   "GOAL-01": [
     "PARTIAL",
-    "tree_and_change_impact",
-    "Recursive parent, nested milestone, metric coverage and cycle checks",
-    "Keyboard ordering, shared evidence attribution and populated tree interaction"
+    "tree_and_change_impact, f_versioned_restoration, g_shared_evidence",
+    "Changing a template goal updates the open task reference. Two child metrics share one source",
+    "Complete direct tree reordering, keyboard alternatives and populated graph interactions"
   ],
   "GOAL-06": [
-    "PARTIAL",
-    "tree_and_change_impact",
-    "Recursive parent, nested milestone, metric coverage and cycle checks",
-    "Keyboard ordering, shared evidence attribution and populated tree interaction"
+    "COMPLETE_VERIFIED",
+    "tree_and_change_impact, g_shared_evidence, f_versioned_restoration, h_uncertainty",
+    "Shared source counted once at root, historical 0.5 and current 0.8 verified separately, missing progress retained",
+    "—"
   ],
   "GOAL-04": [
     "PARTIAL",
-    "tree_and_change_impact, B12",
-    "Change impact diff, superseded version archive and draft exchange",
-    "Full restoration of every operational reference from a prior version"
+    "tree_and_change_impact, B12, f_versioned_restoration, B19",
+    "Direct publication, premature decision and unapproved application rejected. Explicit override completes the change Pending draft save disables validation until the actual response.",
+    "Verify the complete impact and evidence display for linked resources, projects and changed periods"
   ],
   "GOAL-05": [
     "PARTIAL",
-    "tree_and_change_impact, B12",
-    "Change impact diff, superseded version archive and draft exchange",
-    "Full restoration of every operational reference from a prior version"
+    "tree_and_change_impact, B12, f_versioned_restoration",
+    "Three versions survive restart. Reverting a template rebinds its open task while preserving the older score",
+    "Verify restoration across removed or relinked resources, calendar records and closed projects"
   ],
   "KNOW-03": [
     "PARTIAL",
-    "prerequisite_closure_and_freshness",
-    "Recursive prerequisites independent of viewport, missing level and evidence history",
-    "Path ordering, recommendations and override interaction"
+    "prerequisite_closure_and_freshness, prerequisites_through_satisfied_intermediate, atlas_types_edit_import_and_override, B16, e_new_evidence_unlocks",
+    "Transitive blockers survive an assessed intermediate. UI jumps to the missing root. Explicit override and reassessment change task readiness",
+    "Add pagination and filters to detailed ancestry for very large paths. The graph page has a limit but all selected ancestors are presently listed together"
   ],
   "ENG-04": [
     "PARTIAL",
-    "prerequisite_closure_and_freshness",
-    "Recursive prerequisites independent of viewport, missing level and evidence history",
-    "Path ordering, recommendations and override interaction"
+    "prerequisite_closure_and_freshness, graph_paging_roundtrip_rollback, prerequisites_through_satisfied_intermediate, e_new_evidence_unlocks",
+    "Bulk DAG check, ordered ancestry, evidence-dependent readiness and recursive blockage",
+    "Finish alternative table virtualization and bound the detailed ancestry display on very wide graphs"
   ],
   "KNOW-04": [
-    "PARTIAL",
-    "prerequisite_closure_and_freshness",
-    "Staleness flag with unchanged level, reassignment rejected",
-    "Last review detail and historical reassessment UI"
+    "COMPLETE_UNVERIFIED",
+    "prerequisite_closure_and_freshness, B16, e_new_evidence_unlocks",
+    "Last review, evidence history, unknown levels and reassessed prerequisites are exposed separately",
+    "Exercise every history row and self-report label after a replacement assessment"
   ],
   "ENG-05": [
     "PARTIAL",
-    "coverage_includes_offscreen_topics, no_coverage_warning_without_confirmed_scope, tree_and_change_impact",
-    "All-topic counts, confirmed syllabus and upcoming exam check, weighted coverage",
-    "Uneven depth across early and late chapters, multiple rubrics and shared evidence"
+    "coverage_includes_offscreen_topics, no_coverage_warning_without_confirmed_scope, tree_and_change_impact, g_shared_evidence, f_versioned_restoration, c_chapter_imbalance, compatible_measurement_series",
+    "Deduplicated parent contribution, historical scores, confirmed curriculum imbalance and separated rubrics",
+    "Verify mixed nested shared weights and restoration of observations predating local event history"
   ],
   "DAY-02": [
     "PARTIAL",
-    "weekly_capacity_and_atomic_replan, rest_and_manual_slots, B11",
-    "Bounded week, manual start, protected rest, carry and stale rejection",
-    "Split and stretch interactions, changing deadlines, mixed time zones and exact manual conflict explanations"
+    "weekly_capacity_and_atomic_replan, rest_and_manual_slots, B11, fragmented_day, academic_week, optional_work_and_retained_conflicts, independent_reservations_and_release",
+    "Bounded search, cross-day gating, optional spare work and visible conflicts on retained days",
+    "Verify complex manual pins across timezone changes and edits to already accepted deadlines"
   ],
   "ENG-03": [
     "PARTIAL",
-    "weekly_capacity_and_atomic_replan, rest_and_manual_slots, B11",
-    "Bounded week, manual start, protected rest, carry and stale rejection",
-    "Split and stretch interactions, changing deadlines, mixed time zones and exact manual conflict explanations"
+    "weekly_capacity_and_atomic_replan, rest_and_manual_slots, B11, planner_invariants_over_generated_inputs, fragmented_day, academic_week, split_preserves_dependencies, independent_reservations_and_release",
+    "Bounded search improves fragmentation and deadline handling. Slots are unique and ordered. See SCHEDULER_COMPARISON.md",
+    "Verify long dependency chains, edited retained dates, conflicting manual assignments and end-to-end explanation quality"
   ],
   "FOCUS-03": [
     "PARTIAL",
@@ -127,21 +127,21 @@
   ],
   "PROJ-03": [
     "PARTIAL",
-    "outcome_trends_and_immutable_review",
-    "Negative result still reportable after archive",
-    "Separate comparison of compatible datasets and all artifact types"
+    "outcome_trends_and_immutable_review, compatible_measurement_series, negative_result_keeps_managed_evidence_after_transfer, B13",
+    "Numeric comparisons require matching project, dataset, metric and unit. Negative result retains managed evidence",
+    "Compare full experiment configurations, baselines and nonnumeric artifacts side by side"
   ],
   "LANG-01": [
     "PARTIAL",
-    "languages_projects_and_focus_context",
-    "Independent per-track activity, hidden deferred cards, language and skill guard",
-    "All track-specific UI, complex skill targets, sample and assessment filtering"
+    "languages_projects_and_focus_context, compatible_measurement_series",
+    "Distinct skill histories do not inherit a different skill comparator",
+    "Verify multi-track objectives, sample filters and skill category editing end to end"
   ],
   "LANG-04": [
     "PARTIAL",
-    "languages_projects_and_focus_context",
-    "Independent per-track activity, hidden deferred cards, language and skill guard",
-    "All track-specific UI, complex skill targets, sample and assessment filtering"
+    "languages_projects_and_focus_context, compatible_measurement_series",
+    "Per-skill measurements link to the previous compatible point only",
+    "Finish skill-level targets and integrated time, review and output trend drill-down"
   ],
   "IDEA-02": [
     "PARTIAL",
@@ -157,45 +157,45 @@
   ],
   "ANA-02": [
     "PARTIAL",
-    "outcome_trends_and_immutable_review",
-    "Dated assessment groups, recall, late attempts and research outcomes in stored snapshots",
-    "Risk explanation and full milestone, chapter and goal trends"
+    "outcome_trends_and_immutable_review, compatible_measurement_series, c_chapter_imbalance, f_versioned_restoration",
+    "Compatible score and experiment trends, chapter imbalance and historical goals",
+    "Complete milestone and chapter timelines with equivalent CSV and accessible tabular views"
   ],
   "REV-02": [
     "PARTIAL",
-    "outcome_trends_and_immutable_review",
-    "Dated assessment groups, recall, late attempts and research outcomes in stored snapshots",
-    "Risk explanation and full milestone, chapter and goal trends"
+    "outcome_trends_and_immutable_review, review_periods_and_atomic_followup, B17, f_versioned_restoration",
+    "Dated scores, risks, unresolved items and explicit follow-ups with review snapshots",
+    "Verify the full risk narrative and guided strategic change proposal from a corrected historical review"
   ],
   "ANA-03": [
     "PARTIAL",
-    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown",
-    "Separate adjusted comparison, historical targets, window and 16441 normalized pairs",
-    "Days with no dated target use labeled current shares. Verify mixed-zone plan transitions and multiple exceptions in UI"
+    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown, j_temporary_exception, h_uncertainty",
+    "Adjusted drift remains distinct and no activity has no deviation value",
+    "Verify mixed-zone plan changes, multiple exception boundaries and dismissal behavior"
   ],
   "ANA-04": [
     "PARTIAL",
-    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown",
-    "Separate adjusted comparison, historical targets, window and 16441 normalized pairs",
-    "Days with no dated target use labeled current shares. Verify mixed-zone plan transitions and multiple exceptions in UI"
+    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown, j_temporary_exception",
+    "Separate dated baseline and exception shares reconstructed from raw history",
+    "Days without a dated share still require a labeled fallback. Verify across timezone changes"
   ],
   "REV-01": [
-    "PARTIAL",
-    "period.test.ts, outcome_trends_and_immutable_review",
-    "Calendar periods in both calendars, immutable observations",
-    "All five end-to-end review interactions and Windows reminders"
+    "COMPLETE_UNVERIFIED",
+    "period.test.ts, outcome_trends_and_immutable_review, review_periods_and_atomic_followup, B17",
+    "Five periods preview and save through the UI and reload with only one selected follow-up. Skip tested in service",
+    "Verify review timing target, reminder continuity and field count in actual usage"
   ],
   "REC-01": [
-    "PARTIAL",
-    "seven_day_pause_and_fixed_deadline, long_gap_recovery",
-    "400-day gap, seven-day pause, protected deadline and controlled deferral",
-    "First 100 overdue items displayed, expired recurring instance triage and all restart prompts"
+    "COMPLETE_VERIFIED",
+    "seven_day_pause_and_fixed_deadline, long_gap_recovery, a_exam_after_gap, d_ninety_day_triage, planned_continuation_never_duplicates_time_or_outlives_release",
+    "Missed planned days, rest, explicit pause, 21 to 400 days away and revised commitments exercised without assuming poor performance",
+    "—"
   ],
   "REC-02": [
-    "PARTIAL",
-    "seven_day_pause_and_fixed_deadline, long_gap_recovery",
-    "400-day gap, seven-day pause, protected deadline and controlled deferral",
-    "First 100 overdue items displayed, expired recurring instance triage and all restart prompts"
+    "COMPLETE_VERIFIED",
+    "seven_day_pause_and_fixed_deadline, long_gap_recovery, d_ninety_day_triage, recovery_edit_authorization_and_replay, B18, a_exam_after_gap",
+    "133 records classified, 130 authorized skips, fixed conflict, essential restart and obsolete task. UI reaches row 126 without mutation",
+    "—"
   ],
   "ENG-06": [
     "PARTIAL",
@@ -205,45 +205,45 @@
   ],
   "DATA-02": [
     "PARTIAL",
-    "backup_while_writing, specified_volume",
-    "Consistent snapshot while SQLite transaction open and volume restore",
+    "backup_while_writing, specified_volume, transient_directory_locks_and_permanent_failure",
+    "Consistent snapshot while SQLite transaction open and volume restore Windows directory rename retries are bounded. Permanent errors propagate and rollback tests pass.",
     "External automatic target, progress and cancellation, full retention boundary tests"
   ],
   "WIN-01": [
-    "PARTIAL",
-    "windows-smoke.ps1",
-    "Second launch exits and first instance remains alive",
-    "Foreground activation, arguments, tray and session continuity on desktop"
+    "ENVIRONMENT_BLOCKED",
+    "qa3-windows.txt",
+    "Runner tests closing the second instance while keeping the first",
+    "Client foreground activation, argument forwarding, tray and active focus continuity"
   ],
   "WIN-09": [
-    "PARTIAL",
-    "windows-smoke.ps1",
-    "MSVC package 9b2d58a passed Server 2025 install, reinstall and uninstall with preserved database hash",
-    "Offline missing-runtime, previous-build upgrades, interruption and Windows 10 and 11 testing"
+    "ENVIRONMENT_BLOCKED",
+    "qa3-windows.txt",
+    "Per-user offline MSVC package and hosted lifecycle checks. See TEST_REPORT for exact build",
+    "Disconnected missing-runtime setup, interrupted upgrades and Windows 10 and 11 client tests"
   ],
   "NFR-03": [
     "DEFECTIVE",
-    "qa2-windows.txt, specified_volume",
-    "Server window and DB at 3099 ms, idle tree 364716032 bytes, CPU 0.234 percent",
-    "Initial window proxy and memory exceed targets. Profile WebView2 and verify interaction latency on client OS"
+    "qa3-windows.txt, qa3-ui-benchmark.txt, specified_volume",
+    "Server dashboard paint 8027 ms. Ordinary dashboard tree 371281920 bytes after 60 seconds. Chromium knowledge route p95 667.6 ms.",
+    "Exceeds cold launch and memory targets. Improve graph interaction latency and verify on desktop clients."
   ],
   "NFR-06": [
     "PARTIAL",
-    "windows-smoke.ps1, specified_volume",
-    "Seven processes, 60.048 seconds and 0.234 percent of one core in a fresh Server 2025 profile",
-    "Desktop readiness, interactive p95, active working set and prolonged tray idle"
+    "notification_wake_and_exclusions, qa3-windows.txt",
+    "Deadline wakeups, timer prioritization, companion destruction and steady dashboard sampling",
+    "Sustained tray CPU, memory and listener lifetimes over suspend, toggles and restart"
   ],
   "NFR-04": [
     "PARTIAL",
-    "specified_volume",
-    "500-node bounded data, full-size service reads and annual analytics, backup and restore",
-    "Measured desktop on populated profile, graph interaction and warm p95"
+    "specified_volume, graph_paging_roundtrip_rollback, B16",
+    "Three release runs with large fixture, plus page-spanning graph search in Chromium",
+    "Repeat populated profile interactions and dense graph timing on Windows clients"
   ],
   "AT-37": [
     "PARTIAL",
-    "specified_volume",
-    "500-node bounded data, full-size service reads and annual analytics, backup and restore",
-    "Measured desktop on populated profile, graph interaction and warm p95"
+    "specified_volume, B16",
+    "Large synthetic dataset measured and interactive cross-page lookup exercised separately",
+    "Verify populated Windows startup, graph p95 and aggregate memory use together"
   ],
   "NFR-05": [
     "PARTIAL",
@@ -271,8 +271,8 @@
   ],
   "AT-18": [
     "COMPLETE_VERIFIED",
-    "seven_day_pause_and_fixed_deadline, long_gap_recovery",
-    "Seven day pause, fixed deadline shown, preview preserved all data and accepted deferral survived restart",
+    "seven_day_pause_and_fixed_deadline, long_gap_recovery, a_exam_after_gap, d_ninety_day_triage, B18",
+    "Long interruption with 133 rows in service and 126 rows in recovery screen",
     "—"
   ],
   "AT-23": [
@@ -297,6 +297,198 @@
     "COMPLETE_VERIFIED",
     "closed_and_restored_goal_resource_history",
     "Restored goal kept stable ID across three versions and managed file stayed readable after resource restoration",
+    "—"
+  ],
+  "DASH-01": [
+    "COMPLETE_UNVERIFIED",
+    "a_exam_after_gap, b_deadline_review_research, h_uncertainty, B14",
+    "Current mission, reasons, missing signals and a first feasible block use the same decision as recovery",
+    "Exercise each phase, focus and review start action from a populated dashboard"
+  ],
+  "DASH-02": [
+    "COMPLETE_UNVERIFIED",
+    "b_deadline_review_research, j_temporary_exception",
+    "Fixed work, deferred review, research action and temporary capacity appear together",
+    "Verify deadline, weekly outputs and all area cards together on screen"
+  ],
+  "DASH-03": [
+    "PARTIAL",
+    "B14",
+    "Backup metadata and keyboard route switching are available",
+    "Complete week or month switching, arbitrary widget ordering and record-level drill-down"
+  ],
+  "DASH-04": [
+    "COMPLETE_VERIFIED",
+    "h_uncertainty, a_exam_after_gap, B14",
+    "Unknown data stays null on a fresh dashboard. Recovery prompts are computed in the same state request",
+    "—"
+  ],
+  "KNOW-01": [
+    "PARTIAL",
+    "B16, graph_paging_roundtrip_rollback",
+    "521 nodes searchable across the first 500. A linked prerequisite opens outside the current page",
+    "Virtualize the alternative table and verify keyboard zoom, layout saving and dense graph interaction"
+  ],
+  "KNOW-02": [
+    "COMPLETE_VERIFIED",
+    "atlas_types_edit_import_and_override, graph_paging_roundtrip_rollback",
+    "All five relation kinds edited or imported. Standalone and bulk cycle checks, node trash and restoration exercised",
+    "—"
+  ],
+  "KNOW-05": [
+    "PARTIAL",
+    "graph_paging_roundtrip_rollback, atlas_types_edit_import_and_override",
+    "Versioned structural export and fresh import of 521 nodes and 520 edges, cycle failure leaves revision unchanged",
+    "Finish template workflows and define portable mapping for external resource and area references"
+  ],
+  "STUDY-02": [
+    "COMPLETE_VERIFIED",
+    "focus_checkpoint_and_distinct_exercises, languages_projects_and_focus_context",
+    "Manual and timed sessions keep learning links. The timed bookmark and next step survive restart at the resource",
+    "—"
+  ],
+  "STUDY-03": [
+    "PARTIAL",
+    "focus_checkpoint_and_distinct_exercises",
+    "Optional checklist and short outcome survive restart",
+    "Verify editing details after a quick finish, all five checklist controls and ten-second usability"
+  ],
+  "STUDY-04": [
+    "COMPLETE_UNVERIFIED",
+    "focus_checkpoint_and_distinct_exercises",
+    "One assisted and one independent attempt count as one problem and two attempts",
+    "Exercise reopening a solved problem, error categories and retry editing in the UI"
+  ],
+  "STUDY-05": [
+    "PARTIAL",
+    "compatible_measurement_series, e_new_evidence_unlocks",
+    "Rubric and conditions isolate measurement history. Verified performance changes readiness",
+    "Verify external test attachments and corrective review generation together"
+  ],
+  "DAY-03": [
+    "COMPLETE_VERIFIED",
+    "task_transitions_and_relative_dates, deferred_task_is_not_an_unscheduled_deadline_alert",
+    "State changes, defer, overdue date boundaries, completion and suppressed deferral alerts exercised",
+    "—"
+  ],
+  "DAY-04": [
+    "PARTIAL",
+    "batch_undo_is_atomic_and_stale_safe, B15, split_preserves_dependencies",
+    "Guarded batch editing and undo, split links, repeated completion guard",
+    "Complete undo for all single-task lifecycle actions and verify manual ordering on a long list"
+  ],
+  "DAY-06": [
+    "COMPLETE_VERIFIED",
+    "optional_work_and_retained_conflicts, planner_invariants_over_generated_inputs, rest_and_manual_slots",
+    "Manual constraints, optional spare-time work, reserve and conflict reporting exercised over 320 additional planner inputs",
+    "—"
+  ],
+  "ANA-01": [
+    "PARTIAL",
+    "compatible_measurement_series, g_shared_evidence",
+    "Independent time, outcome and evidence series and shared-source rollups",
+    "Align all linked goal filters with workspace-level denominators and exports"
+  ],
+  "REV-03": [
+    "PARTIAL",
+    "review_periods_and_atomic_followup, B17, B11",
+    "Skip is explicit. A week proposal can be requested from a review",
+    "Verify next-week handoff from each review and Persian print layout in WebView2"
+  ],
+  "REC-03": [
+    "PARTIAL",
+    "i_closed_loop_restore, focus_checkpoint_and_distinct_exercises, recovery_edit_authorization_and_replay",
+    "Recovery day, event, progress and saved bookmark survive restart. A stale preview fails",
+    "Verify the full pause, resume and checkpoint opening workflow with relocated files"
+  ],
+  "WIN-03": [
+    "ENVIRONMENT_BLOCKED",
+    "cleanup.nsh",
+    "Per-user autostart hook checks the installed executable and skips updater uninstalls",
+    "Test an enabled registration, foreign value preservation and real upgrade handling in a Windows profile"
+  ],
+  "WIN-04": [
+    "ENVIRONMENT_BLOCKED",
+    "desktop/mod.rs",
+    "Companion is destroyed on disable and shares the main browser configuration",
+    "Interactive topmost, monitor removal, restored position and focus lifetime"
+  ],
+  "WIN-06": [
+    "PARTIAL",
+    "notification_wake_and_exclusions",
+    "Generic native digest and snooze scheduling with private text excluded",
+    "Finish native activation target handling and verify OS suppression and fallback"
+  ],
+  "NOT-01": [
+    "PARTIAL",
+    "notification_wake_and_exclusions, deferred_task_is_not_an_unscheduled_deadline_alert",
+    "Recurring exams, dated obligations, recovery and deviation triggers. Deferred tasks excluded",
+    "Verify reasons and exact original-record links for summarized reminders and every trigger"
+  ],
+  "NOT-02": [
+    "PARTIAL",
+    "notification_wake_and_exclusions",
+    "Disabled category suppresses snoozes, expired items preserve attempt counts and timers have priority",
+    "Verify cap rollover, edited or cancelled reminders and pending digest ordering after long sleep"
+  ],
+  "NOT-03": [
+    "ENVIRONMENT_BLOCKED",
+    "notification_wake_and_exclusions",
+    "Rust scheduler returns 20 seconds to the next exam with a 60-second fallback",
+    "Hardware sleep, delayed wake, DND and restart reconciliation on Windows"
+  ],
+  "ENG-01": [
+    "PARTIAL",
+    "f_versioned_restoration",
+    "Versioned restoration, impact and observation replay preserve prior scores",
+    "Verify all changed effective dates and versioned review policies across restored snapshots"
+  ],
+  "ENG-02": [
+    "PARTIAL",
+    "persisted_constraints_reassess, j_temporary_exception, independent_reservations_and_release",
+    "Consumed capacity, accepted window, overlapping pause and exception, independent date reservations",
+    "Exercise mixed-zone midnight changes, daylight-saving shifts and overrides together"
+  ],
+  "ENG-08": [
+    "COMPLETE_VERIFIED",
+    "d_ninety_day_triage, recovery_edit_authorization_and_replay, long_gap_recovery, a_exam_after_gap",
+    "All overdue records inspected, essential work preserved, preview rejects changed edits and records approved actions",
+    "—"
+  ],
+  "ENG-10": [
+    "PARTIAL",
+    "review_periods_and_atomic_followup, B17, B16",
+    "Five period types, historical context and full-atlas lookup beyond page one",
+    "Verify full-text indexing, record-level deep links and all filtered report fields"
+  ],
+  "NFR-08": [
+    "PARTIAL",
+    "planner_invariants_over_generated_inputs, qa3-cargo-audit.txt",
+    "Rust, TypeScript, property-style planner tests and locked dependency audits",
+    "Review five unmaintained Rust notices against a current advisory database and retest replacements"
+  ],
+  "NFR-09": [
+    "DEFECTIVE",
+    "qa3-windows.txt, qa3-ui-benchmark.txt",
+    "The packaged tree had three established non-loopback TCP connections on port 443 at idle and one on the steady dashboard. WebView2 owned each observed socket.",
+    "Eliminate external connections during packaged normal use. Repeat with full process-attributed TCP, UDP and DNS capture on clean clients. Connection snapshots do not establish payload contents."
+  ],
+  "AT-01": [
+    "COMPLETE_VERIFIED",
+    "B2, B14, h_uncertainty",
+    "Fresh isolated profile, draft wizard, no service signup or external HTTP needed, unknown activity and assessment shown",
+    "—"
+  ],
+  "AT-30": [
+    "PARTIAL",
+    "qa3-windows.txt, B14, B16, B19",
+    "No external renderer HTTP in local browser tests. The connected Server test found WebView2 TCP connections.",
+    "Exercise all mandatory workflows disconnected and verify no external attempts including runtime networking"
+  ],
+  "AT-40": [
+    "COMPLETE_VERIFIED",
+    "i_closed_loop_restore, f_versioned_restoration, g_shared_evidence",
+    "Full service cycle with linked evidence, review, recovery, verified restore, matching records and restart",
     "—"
   ]
 }

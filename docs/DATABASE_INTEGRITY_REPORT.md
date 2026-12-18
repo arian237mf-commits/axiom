@@ -22,6 +22,20 @@ Migration 004 adds project_dependencies, idea_links, language_records, plan_arch
 
 ZIP import validates the manifest and hashes, compares the schema and migration ledger to a clean database, checks SQLite integrity and FKs, validated plan hashes, managed references, graph acyclicity and selected semantic relationships. Existing data is protected by a pre-restore archive and the rollback directory. Detached managed content is retained, including in archives. This is not secure erasure.
 
+## QA3 application invariants
+
+Schema version 4 is unchanged from 7b0e7b2. The new fields in saved proposal JSON are optional on historical days. Older data falls back to total minutes when committed minutes are absent. Decisions are derived from existing task, graph, plan, observation, assessment and event records.
+
+- `independent_reservations_and_release` restarts after accepting a future day. Another day and a disjoint weekly redistribution cannot claim its task or card. A rest revision releases both. Continuation of a reservation creates no duplicate time.
+- `batch_undo_is_atomic_and_stale_safe` and `recovery_edit_authorization_and_replay` verify event-based undo and stale payload rejection. A recovery preview does not change the revision. Case D commits 130 skips while retaining the original records.
+- `graph_paging_roundtrip_rollback` imports 521 nodes and 520 edges. A cycle in a bulk payload fails with no revision change. Case F reopens historical scores using device event order rather than timestamp ties.
+- `review_periods_and_atomic_followup` exercises the follow-up write inside a review transaction. Case I verifies database integrity, version and row counts after staged restoration and restart. The earlier migration failure, interrupted writer, concurrent request and failed second swap tests remain active.
+- No new physical foreign keys are claimed for JSON snapshots, free-form source fields or graph interchange keys. These references require application validation. See the limitations on cross-version references in RELEASE_READINESS.md.
+
+## Bounded Windows rename retries
+
+The staged database and attachments use separate atomic renames with an existing rollback directory. On Windows a single failed move can be retried after 10, 25, 50, 100, 200 and 400 ms for access denied, sharing violation or lock violation. Other errors propagate immediately. The application never retries the entire mutation or bypasses permissions. The regression test transient_directory_locks_and_permanent_failure injects these return codes. It checks the seven-attempt upper bound, immediate handling of other errors and prompt success when the simulated lock clears. No real Windows handle contention was forced in the hosted test.
+
 ## Remaining risks
 
 The tests exercise synthetic databases. Independently created historical archives, full retention boundaries, low disk at each operation, reparse points, power loss during every individual rename, concurrent non-AXIOM changes to attachment files and restore over a locked Windows profile still need coverage. Keep offline copies before upgrading. A crafted, structurally valid database can contain untrusted text. Neither ZIP nor SQLite content is encrypted or signed.

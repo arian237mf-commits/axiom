@@ -1,3 +1,14 @@
+# AXIOM 1.0.0 QA3
+
+Compared with the QA2 source at 7b0e7b20940e683faf2a546ecea3a5ede330bfd2. Schema 4 and the application identifier are unchanged. No user plan or data migration is required.
+
+- Dashboard and recovery read the same decision service with source IDs, uncertainty, goal risks, prerequisites, previous checkpoint and capacity.
+- The weekly planner compares bounded alternatives, respects earlier reservations and guards against double booking across date ranges. The task workspace supports limited batch edits, guarded undo, split dependencies and optional stretch work.
+- Recovery processes the complete overdue set and previews auditable changes. Hard commitments and incomplete evidence cannot be silently discarded.
+- Historical goals use event cutoffs. Repeated assessment references are normalized. Atlas search spans pages and structure can round-trip. Trends use compatible comparison groups.
+- Review follow-up is opt-in. Timer outcomes can retain a checklist and a resource bookmark. Deferred alerts are suppressed. The companion is destroyed on disable. The installer has a guarded uninstall hook.
+- The engineering suite adds persisted scenarios A through J, browser workflows, release-profile comparisons and separate Server measurements. See TEST_REPORT.md for verification and RELEASE_READINESS.md for all open gates.
+
 # AXIOM 1.0.0 QA2
 
 Development baseline 0aa2d9c. Windows package source 9b2d58a. Additional qualification tests and documentation follow that build without changing application code.
