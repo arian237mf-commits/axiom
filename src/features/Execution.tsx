@@ -4,7 +4,8 @@ import { Field, useApp, type Row } from "../app/context";
 import { Tabs, Import, Export } from "../components/Tools";
 import { Records } from "../components/Records";
 import { download } from "../components/Files";
-import { parseIcs, writeIcs } from "../contracts/ics";
+import { SeriesTools, HabitDay } from "./SeriesTools";
+import { parseCalendar, parseIcs, writeIcs } from "../contracts/ics";
 export const shift = (d: string, n: number) =>
   new Date(Date.parse(d + "T12:00Z") + n * 86400000).toISOString().slice(0, 10);
 export function Blocks({ p }: { p: Row }) {
@@ -78,7 +79,24 @@ export function Blocks({ p }: { p: Row }) {
       )}
       {p.unscheduled.map(([title, k]: string[], i: number) => (
         <p key={i}>
-          {title} · {l(k)}
+          {title} ·{" "}
+          {(
+            {
+              future_occurrence: tr(
+                "موعد تکرار هنوز نرسیده",
+                "Occurrence is on a later date",
+              ),
+              deadline: tr(
+                "موعد یا بازهٔ قطعی قابل رعایت نیست",
+                "Cannot fit before the deadline",
+              ),
+              capacity: tr("ظرفیت آزاد نیست", "No capacity remains"),
+              split: tr(
+                "بازه کافی نیست؛ تقسیم یا تعویق را بررسی کنید",
+                "No fitting window. Consider splitting or deferring.",
+              ),
+            } as Row
+          )[k] || l(k)}
         </p>
       ))}
     </>
@@ -429,7 +447,7 @@ export function TaskList() {
   const [ids, pick] = useState<string[]>([]),
     [undo, remember] = useState<string[]>([]),
     [priority, rank] = useState("normal");
-  async function apply(action: string, selected = ids) {
+  async function apply(action: string, selected = ids, minutes?: number) {
     if (
       action === "cancel" &&
       !(await confirm(
@@ -439,6 +457,7 @@ export function TaskList() {
       return;
     const changes = await run("change_tasks", {
       ids: selected,
+      minutes,
       action,
       priority,
       confirm: action === "cancel" || action === "complete",
@@ -570,6 +589,25 @@ export function TaskList() {
               {r.next_action} {r.estimated_minutes && r.estimated_minutes + "′"}
             </p>
             <div className="line">
+              {["todo", "in_progress"].includes(r.status) &&
+                r.estimated_minutes > 1 && (
+                  <button
+                    onClick={() => {
+                      const n = Number(
+                        prompt(
+                          tr(
+                            "چند دقیقه از کار انجام شد؟ این مقدار فقط از زمان باقیمانده کم می‌شود.",
+                            "Completed minutes to subtract from remaining work. No study time will be logged.",
+                          ),
+                        ),
+                      );
+                      if (Number.isInteger(n) && n > 0)
+                        void apply("partial", [r.id], n);
+                    }}
+                  >
+                    {tr("انجام بخشی از کار", "Partial completion")}
+                  </button>
+                )}
               {!["done", "cancelled"].includes(r.status) && (
                 <button
                   className="primary"
@@ -649,35 +687,38 @@ export function Rules() {
     <>
       <Records
         t="recurrence_rules"
-        custom={(r) =>
-          r.task_id &&
-          !r.paused && (
-            <>
-              <button
-                onClick={async () => {
-                  if (
-                    await confirm(
-                      tr(
-                        "رخدادهای هفت روز آینده ساخته شوند؟",
-                        "Generate matching instances for the coming seven days?",
-                      ),
+        custom={(r) => (
+          <>
+            {" "}
+            <SeriesTools rule={r} />{" "}
+            {r.task_id && !r.paused && (
+              <>
+                <button
+                  onClick={async () => {
+                    if (
+                      await confirm(
+                        tr(
+                          "رخدادهای هفت روز آینده ساخته شوند؟",
+                          "Generate matching instances for the coming seven days?",
+                        ),
+                      )
                     )
-                  )
-                    await run("next_occurrences", { id: r.id });
-                }}
-              >
-                {tr("هفت روز آینده", "Next seven days")}
-              </button>
-              <button
-                onClick={() =>
-                  run("occurrence", { id: r.id, date: state.today })
-                }
-              >
-                {tr("ایجاد رخداد امروز", "Create today’s occurrence")}
-              </button>
-            </>
-          )
-        }
+                      await run("next_occurrences", { id: r.id });
+                  }}
+                >
+                  {tr("هفت روز آینده", "Next seven days")}
+                </button>
+                <button
+                  onClick={() =>
+                    run("occurrence", { id: r.id, date: state.today })
+                  }
+                >
+                  {tr("ایجاد رخداد امروز", "Create today’s occurrence")}
+                </button>
+              </>
+            )}
+          </>
+        )}
       />
       <Records t="recurrence_exceptions" />
     </>
@@ -704,6 +745,7 @@ export function Today() {
         task_knowledge_links: null,
         habits: (
           <>
+            <HabitDay />
             <Records t="habits" />
             <Records t="habit_logs" />
           </>
@@ -714,11 +756,79 @@ export function Today() {
   );
 }
 export function Calendar() {
-  const { state, tr, fmt, run, l, edit, prefs } = useApp();
+  const { state, tr, fmt, run, l, edit, prefs, notify } = useApp();
   const [from, set] = useState(state.today),
     [span, view] = useState(7),
     [events, show] = useState<Row[]>([]);
   const zone = prefs.timezone || "UTC";
+  const [resize, setResize] = useState<{
+    key: string;
+    y: number;
+    delta: number;
+  }>();
+  const [replan, setReplan] = useState<string>();
+  function modify(r: Row, target?: string, delta = 0) {
+    const localDate = (ms: number) =>
+      new Intl.DateTimeFormat("sv-SE", { timeZone: r.timezone }).format(ms);
+    const anchor = localDate(r.start_at_ms);
+    const moved = target
+      ? shift(
+          anchor,
+          (Date.parse(target) - Date.parse(formatDay.format(r.start_at_ms))) /
+            86400000,
+        )
+      : anchor;
+    const endMinute = r.all_day
+      ? 0
+      : Number(r.end.slice(0, 2)) * 60 + Number(r.end.slice(3)) + delta;
+    const extra = r.all_day ? delta / 15 : Math.floor(endMinute / 1440);
+    const minute = ((endMinute % 1440) + 1440) % 1440;
+    const end = r.all_day
+      ? null
+      : String(Math.floor(minute / 60)).padStart(2, "0") +
+        ":" +
+        String(minute % 60).padStart(2, "0");
+    if (r.rule_id) {
+      if (extra)
+        return notify(
+          tr(
+            "تغییر شمار روزها نیاز به ویرایش مجموعه دارد.",
+            "Change the series to resize across dates.",
+          ),
+        );
+      edit("recurrence_exceptions", {
+        id: r.exception_id,
+        rule_id: r.rule_id,
+        occurrence_date: r.anchor,
+        exception_type: "move",
+        replacement_date: moved,
+        start: r.start,
+        end,
+      });
+    } else
+      edit("calendar_events", {
+        ...r,
+        start_date: moved,
+        end_date: shift(
+          moved,
+          (Date.parse(localDate(r.end_at_ms)) - Date.parse(anchor)) / 86400000 +
+            extra,
+        ),
+        end,
+      });
+  }
+  async function exportCalendar(ics: boolean) {
+    const doc = await run("calendar_archive", {}, true);
+    if (!doc) return;
+    try {
+      download(
+        ics ? "calendar.ics" : "calendar.axiom.json",
+        ics ? writeIcs(doc.entries) : JSON.stringify(doc, null, 2),
+      );
+    } catch (e) {
+      notify(String(e));
+    }
+  }
   const first = span === 31 ? periodStart(from, "monthly", prefs) : from;
   const start =
     span === 7 || span === 31 ? periodStart(first, "weekly", prefs) : first;
@@ -802,29 +912,11 @@ export function Calendar() {
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={(e) => {
                       e.preventDefault();
-                      const r =
-                        events[Number(e.dataTransfer.getData("text/plain"))];
-                      if (!r) return;
-                      if (r.rule_id)
-                        edit("recurrence_exceptions", {
-                          rule_id: r.rule_id,
-                          occurrence_date: r.anchor,
-                          exception_type: "move",
-                          replacement_date: d,
-                        });
-                      else
-                        edit("calendar_events", {
-                          ...r,
-                          start_date: d,
-                          end_date: r.end_date
-                            ? shift(
-                                d,
-                                (Date.parse(r.end_date) -
-                                  Date.parse(r.start_date)) /
-                                  86400000,
-                              )
-                            : null,
-                        });
+                      const key = e.dataTransfer.getData("text/plain");
+                      const r = events.find(
+                        (v) => v.id + ":" + v.occurrence_key === key,
+                      );
+                      if (r) modify(r, d);
                     }}
                   >
                     <small aria-current={d === from ? "date" : undefined}>
@@ -835,47 +927,117 @@ export function Calendar() {
                       · {fmt(d)}
                     </small>
                     {entries.map((r) => (
-                      <button
-                        draggable
-                        key={r.id + r.occurrence_key}
-                        onDragStart={(e) =>
-                          e.dataTransfer.setData(
-                            "text/plain",
-                            String(events.indexOf(r)),
-                          )
-                        }
-                        onClick={() =>
-                          r.rule_id
-                            ? edit("recurrence_exceptions", {
-                                rule_id: r.rule_id,
-                                occurrence_date: r.anchor,
-                                exception_type: "move",
-                                replacement_date: d,
-                              })
-                            : edit("calendar_events", r)
-                        }
-                      >
-                        {r.title} ·{" "}
-                        {r.all_day
-                          ? l("all_day")
-                          : clock(r.start_at_ms) +
-                            " – " +
-                            clock(r.end_at_ms)}{" "}
-                        {r.kind === "exam" &&
-                          Math.round(
-                            (Date.parse(d) - Date.parse(state.today)) /
-                              86400000,
-                          ) + "d"}
-                      </button>
+                      <div key={r.id + r.occurrence_key}>
+                        <button
+                          draggable
+                          key={r.id + r.occurrence_key}
+                          onDragStart={(e) =>
+                            e.dataTransfer.setData(
+                              "text/plain",
+                              r.id + ":" + r.occurrence_key,
+                            )
+                          }
+                          onClick={() => modify(r)}
+                        >
+                          {r.overlap && (
+                            <strong>{tr("تداخل", "Overlap")} · </strong>
+                          )}
+                          {r.title} ·{" "}
+                          {r.all_day
+                            ? l("all_day")
+                            : clock(r.start_at_ms) +
+                              " – " +
+                              clock(r.end_at_ms)}{" "}
+                          {r.kind === "exam" &&
+                            Math.round(
+                              (Date.parse(d) - Date.parse(state.today)) /
+                                86400000,
+                            ) + "d"}
+                        </button>
+                        {(!r.rule_id || !r.all_day) && (
+                          <button
+                            style={{ touchAction: "none", cursor: "ns-resize" }}
+                            title={tr(
+                              "برای تغییر پایان بکشید",
+                              "Drag to resize end",
+                            )}
+                            onPointerDown={(e) => {
+                              e.currentTarget.setPointerCapture(e.pointerId);
+                              setResize({
+                                key: r.id + r.occurrence_key,
+                                y: e.clientY,
+                                delta: 0,
+                              });
+                            }}
+                            onPointerMove={(e) => {
+                              if (
+                                resize &&
+                                e.currentTarget.hasPointerCapture(e.pointerId)
+                              )
+                                setResize({
+                                  ...resize,
+                                  delta:
+                                    Math.round((e.clientY - resize.y) / 12) *
+                                    15,
+                                });
+                            }}
+                            onPointerCancel={() => setResize(undefined)}
+                            onPointerUp={(e) => {
+                              if (
+                                resize &&
+                                e.currentTarget.hasPointerCapture(e.pointerId)
+                              ) {
+                                const delta =
+                                  Math.round((e.clientY - resize.y) / 12) * 15;
+                                setResize(undefined);
+                                if (delta) modify(r, undefined, delta);
+                              }
+                            }}
+                            onClick={(e) => {
+                              if (e.detail === 0) modify(r);
+                            }}
+                          >
+                            ↕{" "}
+                            {resize && resize.key === r.id + r.occurrence_key
+                              ? r.all_day
+                                ? resize.delta / 15 + "d"
+                                : resize.delta + "′"
+                              : l("end")}
+                          </button>
+                        )}
+                        {r.conflicting_work?.length > 0 && (
+                          <button
+                            className="danger"
+                            onClick={() => setReplan(d)}
+                          >
+                            {tr("بازبرنامه‌ریزی", "Replan")} ·{" "}
+                            {r.conflicting_work.join(" · ")}
+                          </button>
+                        )}
+                      </div>
                     ))}
                   </article>
                 );
               })}
             </div>
+            {replan && (
+              <section>
+                <button onClick={() => setReplan(undefined)}>
+                  {tr("بستن", "Close")}
+                </button>
+                <Planner date={replan} key={replan} />
+              </section>
+            )}
+            <p>
+              {tr(
+                "روزانه، هفتگی، روزهای انتخابی و ماهانه. برای نگهداری تمام جزئیات از JSON استفاده کنید.",
+                "Daily, weekly, selected weekdays and monthly. Use JSON to retain all fields.",
+              )}
+            </p>
+            <Import accept=".json" convert={parseCalendar} />
+            <button onClick={() => exportCalendar(false)}>AXIOM JSON ↓</button>
             <Import accept=".ics" convert={(s) => parseIcs(s, zone)} />
-            <button onClick={() => download("calendar.ics", writeIcs(events))}>
-              ICS ↓
-            </button>
+            <button onClick={() => exportCalendar(true)}>ICS ↓</button>
             <Export t="calendar" data={events} />
           </section>
         ),

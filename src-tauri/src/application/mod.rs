@@ -10,6 +10,7 @@ mod notifications;
 pub(crate) mod plans;
 mod reports;
 mod research;
+mod series;
 mod strategy;
 const HIDDEN: &[&str] = &[
     "due_at_ms",
@@ -214,6 +215,13 @@ impl Service<'_> {
         self.research(t, p, &mut d, &old, &mut event)?;
 
         // domain validation
+        if t == "recurrence_exceptions" {
+            let mut merged = old.clone();
+            for (k, v) in d.as_object().unwrap() {
+                merged[k] = v.clone();
+            }
+            self.apply_exception(&merged, p["override"] == true)?;
+        }
         let active = d["active"] != 0;
         let saved = self.put(t, id, d, event)?;
         if id.is_null() && t == "flashcards" {
@@ -442,6 +450,7 @@ impl Service<'_> {
                     }
                 }
                 let mut ids = json!({});
+                let mut skipped = HashSet::new();
                 let mut count = 0;
                 for item in entries {
                     let mut data = item["data"].clone();
@@ -451,6 +460,7 @@ impl Service<'_> {
                             t,
                             "calendar_events"
                                 | "recurrence_rules"
+                                | "recurrence_exceptions"
                                 | "resources"
                                 | "flashcards"
                                 | "knowledge_nodes"
@@ -462,12 +472,18 @@ impl Service<'_> {
                         ),
                         "TABLE",
                     )?;
-                    if t=="calendar_events"&&!data["external_uid"].is_null()&&self.one("SELECT id FROM calendar_events WHERE external_uid=? AND deleted_at_ms IS NULL",&[data["external_uid"].clone()])?.is_object(){continue}
-                    if t == "recurrence_rules"
-                        && s(&data["event_id"]).starts_with('$')
-                        && ids[s(&data["event_id"])].is_null()
+                    let duplicate=t=="calendar_events" && data["external_uid"].is_string() && self.one("SELECT id FROM calendar_events WHERE (external_uid=?1 OR id=?1) AND deleted_at_ms IS NULL",std::slice::from_ref(&data["external_uid"]))?.is_object();
+                    if duplicate
+                        || (t == "recurrence_rules" && skipped.contains(s(&data["event_id"])))
+                        || (t == "recurrence_exceptions" && skipped.contains(s(&data["rule_id"])))
                     {
+                        if item["key"].is_string() {
+                            skipped.insert(s(&item["key"]).to_owned());
+                        }
                         continue;
+                    }
+                    if t == "recurrence_exceptions" {
+                        check(s(&data["rule_id"]).starts_with('$'), "REFERENCE")?;
                     }
                     for (f, v) in data.as_object_mut().ok_or(err("FIELDS"))? {
                         if s(&CATALOG[t]["fields"][f]["kind"]).starts_with('@')
@@ -491,12 +507,17 @@ impl Service<'_> {
                         self.save(&json!({"table":t,"data":data,"override":p["override"]}))?
                     };
                     if item["key"].is_string() {
+                        check(
+                            ids[s(&item["key"])].is_null() && !skipped.contains(s(&item["key"])),
+                            "DUPLICATE",
+                        )?;
                         ids[s(&item["key"])] = id;
                     }
                     count += 1;
                 }
                 Ok(json!({"count":count}))
             }
+            "series_change" => self.series_change(p),
             "change_tasks" => self.change_tasks(p),
             "undo_tasks" => self.undo_tasks(p),
             "complete" | "split" => self.task_action(op, p),

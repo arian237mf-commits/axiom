@@ -63,18 +63,27 @@ impl Service<'_> {
                 if r["due_time"].is_null() {
                     d["due_at_ms"] = V::Null
                 } else {
-                    d["due_at_ms"] = json!(stamp(
-                        self.tz,
-                        date(&r["due_date"])?,
-                        time(&r["due_time"])?
-                    )?);
+                    let mut tz = self.tz;
+                    if let Some((rid, _)) = s(&r["occurrence_key"]).split_once(':') {
+                        let rule = self.one(
+                            "SELECT timezone FROM recurrence_rules WHERE id=?",
+                            &[json!(rid)],
+                        )?;
+                        if rule["timezone"].is_string() {
+                            tz = zone(&rule["timezone"])?;
+                        }
+                    }
+                    d["due_at_ms"] =
+                        json!(stamp(tz, date(&r["due_date"])?, time(&r["due_time"])?)?);
                 }
             }
             "calendar_events" => {
                 let (a, b) = event_bounds(&r, None, None)?;
                 d["start_at_ms"] = json!(a);
                 d["end_at_ms"] = json!(b);
-                if r["fixed"]==1&&r["all_day"]!=1&&self.one("select id from calendar_events where fixed=1 and all_day IS NOT 1 and deleted_at_ms is null and id<>? and start_at_ms<? and end_at_ms>?",&[json!(s(id)),json!(b),json!(a)])?.is_object(){*event="CalendarConflictOverride";}
+                if self.calendar_conflict(&r, a, b, None)? {
+                    *event = "CalendarConflictOverride";
+                }
             }
             "recurrence_rules" => {
                 if !r["timezone"].is_null() {
@@ -90,7 +99,15 @@ impl Service<'_> {
                 }
             }
             "recurrence_exceptions" => {
-                let rule = self.get("recurrence_rules", &r["rule_id"])?;
+                let mut rule = self.get("recurrence_rules", &r["rule_id"])?;
+                rule["paused"] = json!(0);
+                if !old.is_null() {
+                    check(
+                        old["rule_id"] == r["rule_id"]
+                            && old["occurrence_date"] == r["occurrence_date"],
+                        "OCCURRENCE",
+                    )?;
+                }
                 check(occurs(&rule, date(&r["occurrence_date"])?)?, "OCCURRENCE")?;
                 if r["exception_type"] == "move" {
                     date(&r["replacement_date"])?;
@@ -126,6 +143,14 @@ impl Service<'_> {
                     v["end_at_ms"] = json!(b);
                     v["rule_id"] = r["id"].clone();
                     v["anchor"] = json!(day);
+                    if let Some(x) = x {
+                        v["exception_id"] = x["id"].clone();
+                        for k in ["start", "end"] {
+                            if !x[k].is_null() {
+                                v[k] = x[k].clone();
+                            }
+                        }
+                    }
                     v["occurrence_key"] = json!(format!(
                         "{}:{}",
                         s(&r["id"]),
@@ -170,7 +195,42 @@ impl Service<'_> {
                 }
             }
         }
-        out.sort_by_key(|x| n(&x["start_at_ms"]));
+        out.sort_by(|a, b| {
+            n(&a["start_at_ms"])
+                .cmp(&n(&b["start_at_ms"]))
+                .then_with(|| s(&a["id"]).cmp(s(&b["id"])))
+        });
+        let mut latest: Option<usize> = None;
+        for i in 0..out.len() {
+            if out[i]["all_day"] == 1 && out[i]["blocks_capacity"] != 1 {
+                continue;
+            }
+            if let Some(j) = latest
+                && n(&out[j]["end_at_ms"]) > n(&out[i]["start_at_ms"])
+            {
+                out[i]["overlap"] = json!(true);
+                out[j]["overlap"] = json!(true);
+            }
+            if latest.is_none_or(|j| n(&out[j]["end_at_ms"]) < n(&out[i]["end_at_ms"])) {
+                latest = Some(i);
+            }
+        }
+        if !out.is_empty() {
+            let scheduled=self.query("SELECT json_extract(b.value,'$.title') title,json_extract(b.value,'$.start') start,json_extract(b.value,'$.end') end FROM daily_plans d,json_each(d.proposal_json,'$.blocks') b LEFT JOIN tasks t ON t.id=json_extract(b.value,'$.id') WHERE d.local_date BETWEEN ? AND ? AND d.revision_no=(SELECT max(v.revision_no) FROM daily_plans v WHERE v.local_date=d.local_date) AND t.deleted_at_ms IS NULL AND coalesce(t.status,'todo') NOT IN ('done','cancelled')",&[json!(from),json!(to)])?;
+            for row in &mut out {
+                let overlaps: Vec<_> = scheduled
+                    .iter()
+                    .filter(|r| {
+                        n(&r["start"]) * 60000 < n(&row["end_at_ms"])
+                            && n(&r["end"]) * 60000 > n(&row["start_at_ms"])
+                    })
+                    .map(|r| &r["title"])
+                    .collect();
+                if !overlaps.is_empty() && (row["all_day"] != 1 || row["blocks_capacity"] == 1) {
+                    row["conflicting_work"] = json!(overlaps);
+                }
+            }
+        }
         Ok(out)
     }
     pub(crate) fn proposal(&self, p: &V) -> R<Proposal> {
@@ -218,7 +278,10 @@ impl Service<'_> {
  SELECT p.task_id,p.node_id,k.title,max(p.required) required,m.id evidence_id,m.assessment_id,m.effective_date,m.claimed_level level FROM needs p JOIN tasks t ON t.id=p.task_id AND t.status NOT IN ('cancelled','done') AND t.deleted_at_ms IS NULL LEFT JOIN knowledge_nodes k ON k.id=p.node_id AND k.deleted_at_ms IS NULL LEFT JOIN evidence m ON m.node_id=k.id AND m.rn=1 GROUP BY p.task_id,p.node_id ORDER BY p.task_id,p.node_id",&[json!(self.today)])
     }
     pub(super) fn dependencies(&self) -> R<Vec<V>> {
-        self.query("SELECT d.dependent_task_id task_id,d.prerequisite_task_id prerequisite,t.due_date,t.fixed FROM task_dependencies d JOIN tasks t ON t.id=d.dependent_task_id AND t.deleted_at_ms IS NULL AND t.status NOT IN ('done','cancelled') LEFT JOIN tasks pre ON pre.id=d.prerequisite_task_id AND pre.deleted_at_ms IS NULL WHERE d.deleted_at_ms IS NULL AND d.hard IS NOT 0 AND coalesce(pre.status,'')!='done' ORDER BY d.id",&[])
+        self.query("WITH RECURSIVE needs(task_id,prerequisite) AS (
+          SELECT dependent_task_id, prerequisite_task_id FROM task_dependencies WHERE deleted_at_ms IS NULL AND hard IS NOT 0
+          UNION SELECT n.task_id,d.prerequisite_task_id FROM needs n JOIN task_dependencies d ON d.dependent_task_id=n.prerequisite WHERE d.deleted_at_ms IS NULL AND d.hard IS NOT 0)
+          SELECT n.task_id,n.prerequisite,t.due_date,t.fixed FROM needs n JOIN tasks t ON t.id=n.task_id AND t.deleted_at_ms IS NULL AND t.status NOT IN ('done','cancelled') LEFT JOIN tasks pre ON pre.id=n.prerequisite AND pre.deleted_at_ms IS NULL WHERE coalesce(pre.status,'')!='done' ORDER BY n.task_id,EXISTS(SELECT 1 FROM task_dependencies direct WHERE direct.dependent_task_id=n.task_id AND direct.prerequisite_task_id=n.prerequisite AND direct.hard IS NOT 0 AND direct.deleted_at_ms IS NULL) DESC,n.prerequisite",&[])
     }
     pub(super) fn check_ready(&self, id: &V) -> R<()> {
         check(
@@ -264,7 +327,7 @@ impl Service<'_> {
             .iter()
             .filter(|e| {
                 (e["fixed"] == 1 || e["kind"] == "rest" || e["blocks_capacity"] == 1)
-                    && (e["kind"] == "rest" || e["all_day"] != 1 || e["blocks_capacity"] == 1)
+                    && (e["all_day"] != 1 || e["blocks_capacity"] == 1)
             })
             .map(|e| (n(&e["start_at_ms"]) / 60000, n(&e["end_at_ms"]) / 60000))
             .collect();
@@ -357,17 +420,6 @@ impl Service<'_> {
                 pressure.insert(parent);
             }
         }
-        for _ in 0..6 {
-            let before = pressure.len();
-            for d in &deps {
-                if pressure.contains(s(&d["task_id"])) {
-                    pressure.insert(s(&d["prerequisite"]));
-                }
-            }
-            if before == pressure.len() {
-                break;
-            }
-        }
         let needs = self.requirements()?;
         let missing: HashSet<_> = needs
             .iter()
@@ -386,14 +438,35 @@ impl Service<'_> {
         } else {
             V::Null
         };
+        let mut seasonal = V::Null;
         let budget = if series["active_version_id"].is_null() {
             None
         } else {
             let snapshot =
                 parse(&self.get("plan_versions", &series["active_version_id"])?["snapshot_json"])?;
-            snapshot["plan"]["weekly_minutes"].as_i64()
+            let iso = day.to_string();
+            if let Some(period) = list(&snapshot["seasons"])
+                .iter()
+                .find(|r| s(&r["start_date"]) <= iso.as_str() && iso.as_str() <= s(&r["end_date"]))
+            {
+                seasonal = period.clone();
+            }
+            seasonal["weekly_minutes"]
+                .as_i64()
+                .or(snapshot["plan"]["weekly_minutes"].as_i64())
         };
-        let weekly = budget.or(p["weekly_cap"].as_i64()).unwrap_or_default();
+        let cap = if seasonal["kind"] == "rest" {
+            0
+        } else {
+            seasonal["daily_cap_minutes"]
+                .as_i64()
+                .map_or(cap, |limit| cap.min((limit - used).max(0)))
+        };
+        let weekly = budget
+            .into_iter()
+            .chain(p["weekly_cap"].as_i64())
+            .min()
+            .unwrap_or_default();
         // Use the greater of logged and reserved minutes per area and date.
         // Prior speculative days are visible inside rolling_week.
         let projected=self.query("WITH entries AS (
@@ -455,7 +528,7 @@ impl Service<'_> {
             let target = weekly as f64 * share as f64 / 10000.;
             let mut factors = [
                 priority,
-                if days == 999 {
+                if due.is_none() {
                     0.2
                 } else {
                     (1. - days as f64 / 15.).clamp(0., 1.)
@@ -479,7 +552,9 @@ impl Service<'_> {
                 factors[0] = 1.;
                 factors[1] = 1.;
             }
-            let blocked = if t["fixed"] == 1 && days < 0 {
+            let blocked = if t["occurrence_key"].is_string() && days > 0 {
+                Some("future_occurrence".into())
+            } else if t["fixed"] == 1 && days < 0 {
                 Some("missed".into())
             } else if t["occurrence_key"].is_string()
                 && days < 0
@@ -892,6 +967,16 @@ impl Service<'_> {
                 "TASK",
             )?;
             let patch = match s(&p["action"]) {
+                "partial" => {
+                    let done = n(&p["minutes"]);
+                    let total = n(&t["estimated_minutes"]);
+                    check(
+                        done > 0 && done < total && t["status"] != "blocked",
+                        "ESTIMATE",
+                    )?;
+                    self.check_ready(id)?;
+                    json!({"estimated_minutes":total-done,"status":"in_progress"})
+                }
                 "complete" => {
                     check(p["confirm"] == true, "CONFIRM_DONE")?;
                     self.check_ready(id)?;
@@ -955,6 +1040,7 @@ impl Service<'_> {
                             | "sort_order"
                             | "priority"
                             | "completed_at_ms"
+                            | "estimated_minutes"
                     ),
                     "FIELD",
                 )?;
@@ -1088,7 +1174,7 @@ impl Service<'_> {
         Ok(id)
     }
 }
-fn event_bounds(e: &V, day: Option<Date>, x: Option<&V>) -> R<(i64, i64)> {
+pub(super) fn event_bounds(e: &V, day: Option<Date>, x: Option<&V>) -> R<(i64, i64)> {
     let tz = zone(&e["timezone"])?;
     let all = e["all_day"] == 1;
     let a = date(&e["start_date"])?;

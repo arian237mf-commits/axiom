@@ -187,6 +187,11 @@ impl Service<'_> {
         let previous = parse(&self.get("plan_versions", base)?["snapshot_json"])?;
         let mut changed = vec![];
         let mut affected = 0;
+        let mut projects = vec![];
+        let mut affected_dates = vec![];
+        if previous["plan"] != next["plan"] {
+            changed.push(json!({"section":"plan","change":"modified","before":previous["plan"],"after":next["plan"]}));
+        }
         for section in [
             "goals",
             "milestones",
@@ -211,7 +216,14 @@ impl Service<'_> {
                 old_keys.insert(key);
                 if lookup.get(key).copied() != Some(item) {
                     if section == "goals" {
+                        projects.extend(self.query("SELECT p.id,p.title,p.status FROM projects p JOIN goals g ON p.goal_id=g.id WHERE g.stable_id=? AND p.deleted_at_ms IS NULL ORDER BY p.id",&[json!(key)])?);
                         affected+=n(&self.one("SELECT count(*) c FROM tasks t JOIN goals g ON t.goal_id=g.id WHERE g.stable_id=? AND t.deleted_at_ms IS NULL AND t.status NOT IN ('done','cancelled')",&[json!(key)])?["c"]);
+                    }
+                    if matches!(
+                        section,
+                        "calendar_events" | "capacity_profiles" | "seasons" | "periods"
+                    ) {
+                        affected_dates.push(json!({"section":section,"key":key,"before":item,"after":lookup.get(key)}));
                     }
                     changed.push(json!({"section":section,"key":key,"change":if lookup.contains_key(key){"modified"}else{"removed"}}));
                 }
@@ -223,7 +235,7 @@ impl Service<'_> {
             }
         }
         Ok(
-            json!({"changes":changed,"open_tasks_on_changed_goals":affected,"previous_minutes":previous["plan"]["weekly_minutes"],"proposed_minutes":next["plan"]["weekly_minutes"]}),
+            json!({"changes":changed,"linked_projects":projects,"affected_dates":affected_dates,"open_tasks_on_changed_goals":affected,"previous_minutes":previous["plan"]["weekly_minutes"],"proposed_minutes":next["plan"]["weekly_minutes"]}),
         )
     }
 }

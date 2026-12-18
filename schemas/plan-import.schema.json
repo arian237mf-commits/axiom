@@ -711,6 +711,45 @@
             ],
             "minLength": 1,
             "maxLength": 16384
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "low",
+              "high",
+              "critical"
+            ]
+          },
+          "due_time": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "fixed": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "resource_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "milestone_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
           }
         },
         "required": [
@@ -761,6 +800,17 @@
             ],
             "minimum": 0,
             "maximum": 10000
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "end_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
           }
         },
         "required": [
@@ -813,6 +863,38 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 16384
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "event",
+              "exam",
+              "class",
+              "rest",
+              "study"
+            ]
+          },
+          "fixed": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "blocks_capacity": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "area_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 16384
           }
         },
         "required": [
@@ -849,6 +931,30 @@
           "end_date": {
             "type": "string",
             "format": "date"
+          },
+          "weekly_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10080
+          },
+          "daily_cap_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1440
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "exam",
+              "rest"
+            ]
           }
         },
         "required": [

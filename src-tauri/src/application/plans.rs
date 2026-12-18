@@ -63,7 +63,16 @@ pub(crate) fn validate(doc: &V, publish: bool) -> R<()> {
                     "CAPACITY",
                 )?;
             }
+            if k == "capacity_profiles" && r["start_date"].is_string() && r["end_date"].is_string()
+            {
+                check(date(&r["start_date"])? <= date(&r["end_date"])?, "RANGE")?;
+            }
+            if k == "task_templates" && r["due_time"].is_string() {
+                date(&r["due_date"])?;
+                time(&r["due_time"])?;
+            }
             if k == "calendar_events" {
+                super::execution::event_bounds(r, None, None)?;
                 zone(&r["timezone"])?;
                 time(&r["start"])?;
                 time(&r["end"])?;
@@ -81,6 +90,8 @@ pub(crate) fn validate(doc: &V, publish: bool) -> R<()> {
             for (f, target) in [
                 ("area_key", "areas"),
                 ("goal_key", "goals"),
+                ("resource_key", "resources"),
+                ("milestone_key", "milestones"),
                 ("parent_key", "goals"),
                 ("prerequisite_key", "goals"),
                 ("from_key", "knowledge_nodes"),
@@ -110,7 +121,12 @@ pub(crate) fn validate(doc: &V, publish: bool) -> R<()> {
     }
     dag(&dependencies)
         .map_err(|e| detail(&e.code, format!("$.goal_dependencies · {}", e.details)))?;
+    let mut intervals: HashMap<_, Vec<_>> = HashMap::new();
     for period in list(&doc["periods"]) {
+        intervals
+            .entry((s(&period["kind"]), s(&period["goal_key"])))
+            .or_default()
+            .push((date(&period["start_date"])?, date(&period["end_date"])?));
         let days = (date(&period["end_date"])? - date(&period["start_date"])?).num_days() + 1;
         check(
             (1..=match s(&period["kind"]) {
@@ -121,6 +137,10 @@ pub(crate) fn validate(doc: &V, publish: bool) -> R<()> {
                 .contains(&days),
             "RANGE",
         )?;
+    }
+    for ranges in intervals.values_mut() {
+        ranges.sort_unstable();
+        check(ranges.windows(2).all(|w| w[0].1 < w[1].0), "OVERLAP")?;
     }
     let mut seen = HashSet::new();
     for r in list(&doc["knowledge_edges"]) {
@@ -212,6 +232,12 @@ impl Service<'_> {
         )
     }
     fn project(&self, doc: &V, series: &V) -> R<()> {
+        let base = self.series()?["active_version_id"].clone();
+        let previous = if base.is_string() {
+            parse(&self.get("plan_versions", &base)?["snapshot_json"])?
+        } else {
+            V::Null
+        };
         let mut map = json!({});
         for (k, table) in TABLES {
             for r in list(&doc[k]) {
@@ -226,6 +252,14 @@ impl Service<'_> {
                     }
                 }
             }
+        }
+        // Supersede only plan-owned windows and future events. Preserve elapsed events and external records.
+        for table in ["capacity_profiles", "calendar_events"] {
+            for row in self.query(&format!("SELECT p.key,t.id FROM {table} t JOIN plan_keys p ON p.row_id=t.id WHERE p.kind=? AND t.deleted_at_ms IS NULL"),&[json!(table)])?{
+            if map[s(&row["key"])].is_null() && (table=="capacity_profiles" || n(&self.get(table,&row["id"])?["start_at_ms"])>self.now){
+             self.put(table,&row["id"],json!({"deleted_at_ms":self.now}),"ProjectionClosed")?;
+            }
+          }
         }
         for t in ["goal_metrics", "milestones", "goals", "allocation_rules"] {
             for r in self.query(
@@ -250,9 +284,44 @@ impl Service<'_> {
                     if !id.is_null()
                         && !matches!(
                             table,
-                            "goals" | "milestones" | "goal_metrics" | "life_areas"
+                            "goals"
+                                | "milestones"
+                                | "goal_metrics"
+                                | "life_areas"
+                                | "calendar_events"
+                                | "capacity_profiles"
                         )
                     {
+                        if table == "resources" {
+                            let old = self.one(
+                                "SELECT * FROM resources WHERE id=?",
+                                std::slice::from_ref(&id),
+                            )?;
+                            if old["deleted_at_ms"].is_number() {
+                                if !list(&previous[k]).iter().any(|r| r["key"] == item["key"]) {
+                                    self.put(
+                                        table,
+                                        &id,
+                                        json!({"deleted_at_ms":null}),
+                                        "PlanResourceRestored",
+                                    )?;
+                                } else {
+                                    map[key] = V::Null;
+                                }
+                            } else if let Some(prior) =
+                                list(&previous[k]).iter().find(|v| v["key"] == item["key"])
+                            {
+                                let mut patch = json!({});
+                                for field in ["title", "kind", "author", "uri", "doi", "bookmark"] {
+                                    if prior[field] != item[field] && prior[field] == old[field] {
+                                        patch[field] = item[field].clone();
+                                    }
+                                }
+                                if patch != json!({}) {
+                                    self.put(table, &id, patch, "ResourceProjectionUpdated")?;
+                                }
+                            }
+                        }
                         if table == "tasks" {
                             let task = self.one(
                                 "SELECT * FROM tasks WHERE id=? AND deleted_at_ms IS NULL",
@@ -263,24 +332,83 @@ impl Service<'_> {
                             }
                             if !matches!(s(&task["status"]), "done" | "cancelled") {
                                 let mut links = json!({});
-                                for (src, dst) in [("area_key", "area_id"), ("goal_key", "goal_id")]
-                                {
-                                    let removed= item[src].is_null() && task[dst].is_string() && !self.one("SELECT key FROM plan_keys WHERE row_id=? AND kind=?", &[task[dst].clone(),json!(if dst=="goal_id" {"goals"}else{"life_areas"})])?.is_null() && !map.as_object().unwrap().values().any(|v|v==&task[dst]);
-                                    if removed
-                                        || (item[src].is_string()
-                                            && map[s(&item[src])] != task[dst])
+                                for (src, dst) in [
+                                    ("area_key", "area_id"),
+                                    ("goal_key", "goal_id"),
+                                    ("resource_key", "resource_id"),
+                                    ("milestone_key", "milestone_id"),
+                                ] {
+                                    let prior =
+                                        list(&previous[k]).iter().find(|v| v["key"] == item["key"]);
+                                    let previous_key = prior.map(|v| s(&v[src])).unwrap_or("");
+                                    let previous_id = self.one(
+                                        "SELECT row_id FROM plan_keys WHERE key=?",
+                                        &[json!(previous_key)],
+                                    )?["row_id"]
+                                        .clone();
+                                    let next_id = map[s(&item[src])].clone();
+                                    if next_id != task[dst]
+                                        && (task[dst] == previous_id || task[dst].is_null())
+                                        && (item[src].is_string() || !previous_key.is_empty())
                                     {
-                                        links[dst] = map[s(&item[src])].clone();
+                                        links[dst] = next_id;
+                                    }
+                                }
+                                if let Some(prior) =
+                                    list(&previous[k]).iter().find(|v| v["key"] == item["key"])
+                                {
+                                    for field in [
+                                        "title",
+                                        "priority",
+                                        "estimated_minutes",
+                                        "next_action",
+                                        "fixed",
+                                        "due_date",
+                                        "due_time",
+                                    ] {
+                                        if item[field] != prior[field]
+                                            && task[field] == prior[field]
+                                        {
+                                            links[field] = item[field].clone();
+                                        }
                                     }
                                 }
                                 if links != json!({}) {
+                                    let mut event = "OperationalLinksUpdated";
+                                    self.validate_execution(
+                                        table, &id, &mut links, &task, &mut event,
+                                    )?;
                                     self.put(table, &id, links, "OperationalLinksUpdated")?;
                                 }
                             }
                         }
                         continue;
                     }
+                    if table == "calendar_events" && !id.is_null() {
+                        let old = self.one(
+                            "SELECT start_at_ms FROM calendar_events WHERE id=?",
+                            std::slice::from_ref(&id),
+                        )?;
+                        if n(&old["start_at_ms"]) <= self.now || list(&previous[k]).contains(item) {
+                            continue;
+                        }
+                    }
                     let mut d = json!({"deleted_at_ms":null});
+                    if table == "capacity_profiles" {
+                        for field in ["daily_cap_minutes", "reserve_bp", "start_date", "end_date"] {
+                            d[field] = item[field].clone();
+                        }
+                        for field in ["start_date", "end_date"] {
+                            if item[field].is_null() {
+                                d[field] = doc["plan"][field].clone();
+                            }
+                        }
+                    }
+                    if table == "calendar_events" {
+                        for field in ["end_date", "fixed", "blocks_capacity", "kind", "area_id"] {
+                            d[field] = V::Null;
+                        }
+                    }
                     for (f, v) in item.as_object().unwrap() {
                         if !CATALOG[table]["fields"][f].is_null() {
                             d[f] = v.clone();
@@ -289,6 +417,8 @@ impl Service<'_> {
                     for (src, dst) in [
                         ("area_key", "area_id"),
                         ("goal_key", "goal_id"),
+                        ("resource_key", "resource_id"),
+                        ("milestone_key", "milestone_id"),
                         ("from_key", "from_node_id"),
                         ("to_key", "to_node_id"),
                     ] {
@@ -323,7 +453,7 @@ impl Service<'_> {
                         "life_areas" => d["active"] = json!(1),
                         _ => {}
                     }
-                    if table == "calendar_events" || table == "knowledge_edges" {
+                    if matches!(table, "calendar_events" | "knowledge_edges" | "tasks") {
                         let mut evt = "Projected";
                         self.validate_execution(table, &id, &mut d, &V::Null, &mut evt)?;
                     }

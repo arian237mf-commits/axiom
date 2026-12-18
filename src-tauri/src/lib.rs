@@ -254,6 +254,8 @@ impl App {
 
  "preview_week"=>a.week(p,false)?,
  "preview_recovery"=>{tx.execute_batch("SAVEPOINT recovery_preview")?;a.recovery_changes(p)?;let proposal=a.recovery_proposal(p)?;tx.execute_batch("ROLLBACK TO recovery_preview; RELEASE recovery_preview")?;json!(proposal)},
+ "calendar_archive"=>a.calendar_archive()?,
+ "habit_day"=>a.habit_day(date(&p["date"])?)?,
  "proposal"=>json!(a.proposal(p)?),"calendar"=>json!(a.calendar(date(&p["from"])?,date(&p["to"])?)?),
  "validate_plan"=>{application::plans::validate(&p["doc"],p["publish"]==true)?;json!(true)},
  _=>{

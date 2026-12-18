@@ -132,6 +132,8 @@ function Wizard() {
               const links: Row = {
                 area_key: doc.areas,
                 goal_key: doc.goals,
+                resource_key: doc.resources || [],
+                milestone_key: doc.milestones || [],
                 parent_key: doc.goals,
                 prerequisite_key: doc.goals,
                 from_key: doc.knowledge_nodes,
@@ -140,10 +142,10 @@ function Wizard() {
               const type =
                 f.type[0] && Array.isArray(f.type) ? f.type[0] : f.type;
               const kind =
-                f.enum?.join("|") ||
+                (f.enum && type === "integer" ? "int" : f.enum?.join("|")) ||
                 f.format ||
                 ({ integer: "int", number: "number" } as Row)[type] ||
-                (["start", "end"].includes(k) ? "time" : "text");
+                (["start", "end", "due_time"].includes(k) ? "time" : "text");
               return links[k] ? (
                 <label key={k}>
                   {l(k)}
@@ -329,6 +331,22 @@ function Wizard() {
                 )}
               </label>
             )}
+            {page === "seasons" && (
+              <p>
+                {tr(
+                  "سقف روزانه و هفتگی فقط در تاریخ‌های این فصل اعمال می‌شود. استراحت ظرفیت را صفر می‌کند.",
+                  "Season caps apply on these dates. Rest sets capacity to zero.",
+                )}
+              </p>
+            )}
+            {page === "calendar_events" && (
+              <p>
+                {tr(
+                  "برای آزمون یا زمان غیرقابل استفاده، مقدار ثابت یا مسدود کردن ظرفیت را ۱ بگذارید.",
+                  "For exams and unavailable time, set fixed or blocks capacity to 1.",
+                )}
+              </p>
+            )}
             {edit(entries, specs[page].items || specs[page])}
             {page !== "plan" && (
               <button
@@ -467,11 +485,38 @@ function Wizard() {
             {c.evidence} · {c.impact_json} ·{" "}
             {new Date(c.effective_after_ms).toLocaleString()}
           </p>
+          {c.base_version_id !== active &&
+            ["pending", "approved"].includes(c.status) && (
+              <button
+                onClick={async () => {
+                  if (
+                    await confirm(
+                      tr(
+                        "محتوای درخواست برای مقایسه با نسخهٔ فعال در ویرایشگر باز شود؟",
+                        "Load requested contents for comparison with the active version? Unsaved edits will be replaced.",
+                      ),
+                    )
+                  ) {
+                    set(JSON.parse(c.patch_json));
+                    verify("");
+                    step("preview");
+                    setReason(c.reason);
+                    cost("");
+                    attach(c.evidence || "");
+                  }
+                }}
+              >
+                {tr("مقایسه پیش از درخواست تازه", "Compare for a new request")}
+              </button>
+            )}
           {c.status === "pending" && (
             <div className="line">
               {["approved", "rejected", "cancelled"].map((decision) => (
                 <button
                   key={decision}
+                  disabled={
+                    decision === "approved" && c.base_version_id !== active
+                  }
                   onClick={async () => {
                     const override =
                       decision === "approved" &&
@@ -493,7 +538,7 @@ function Wizard() {
               ))}
             </div>
           )}
-          {c.status === "approved" && (
+          {c.status === "approved" && c.base_version_id === active && (
             <button onClick={() => run("apply", { id: c.id })}>
               {tr("اعمال و انتشار", "Apply and publish")}
             </button>

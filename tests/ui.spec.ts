@@ -2091,3 +2091,76 @@ test("project stage skips and reversals require reasons and retain budget and mi
     ),
   ).toHaveLength(3);
 });
+
+test("QA5 calendar grids and recurring ICS exchange preserve moved and skipped dates", async ({
+  page,
+}) => {
+  await boot(page, "calendar");
+  const prefs = {
+    locale: "en",
+    calendar: "gregory",
+    week_start: 1,
+    timezone: "UTC",
+  };
+  await requestService(page, "settings", prefs);
+  await page.reload();
+  const date = page.locator('main input[type="date"]').first();
+  await date.fill("2027-01-04");
+  await page.getByRole("button", { name: "Month", exact: true }).click();
+  const grid = page.locator("main .month");
+  await expect(grid.locator("article")).toHaveCount(35);
+  const data = [
+    "BEGIN:VCALENDAR",
+    "BEGIN:VEVENT",
+    "UID:qa5",
+    "SUMMARY:Seminar",
+    "DTSTART:20270104T090000Z",
+    "DTEND:20270104T100000Z",
+    "RRULE:FREQ=WEEKLY",
+    "EXDATE:20270111T090000Z",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  const upload = async (buffer: Buffer) => {
+    await page.locator('input[accept=".ics"]').setInputFiles({
+      name: "calendar.ics",
+      mimeType: "text/calendar",
+      buffer,
+    });
+    await page.getByRole("button", { name: "Confirm import" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
+  await upload(Buffer.from(data));
+  await expect(grid.getByText(/Seminar/)).toHaveCount(3);
+  const range = { from: "2027-01-01", to: "2027-01-31" };
+  const initial = await requestService(page, "calendar", range);
+  await requestService(page, "series_change", {
+    action: "move",
+    id: initial[0].rule_id,
+    date: "2027-01-18",
+    replacement_date: "2027-01-19",
+    start: "12:00",
+    end: "13:00",
+  });
+  await page.reload();
+  await date.fill("2027-01-19");
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", { name: "ICS ↓", exact: true }).click();
+  const file = await saved;
+  const { readFile } = await import("node:fs/promises");
+  const output = await readFile(await file.path());
+  expect(output.toString()).toContain("RECURRENCE-ID:20270118T090000Z");
+  await upload(output);
+  const after = await requestService(page, "calendar", range);
+  expect(after).toHaveLength(3);
+  expect(after[1].start_at_ms).toBe(Date.parse("2027-01-19T12:00Z"));
+  await requestService(page, "settings", {
+    ...prefs,
+    calendar: "persian",
+    week_start: 6,
+  });
+  await page.reload();
+  await date.fill("2025-03-21");
+  await page.getByRole("button", { name: "Month", exact: true }).click();
+  await expect(grid.locator("article")).toHaveCount(42);
+});

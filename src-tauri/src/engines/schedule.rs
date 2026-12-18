@@ -138,7 +138,10 @@ pub fn propose(
             p.rejected.push((
                 t.id.clone(),
                 t.blocked.clone().unwrap_or_else(|| {
-                    if t.fixed {
+                    if t.fixed
+                        || t.cutoff.is_some()
+                            && windows.iter().all(|(a, b)| a + m > (*b).min(deadline))
+                    {
                         "deadline".into()
                     } else {
                         "capacity".into()
@@ -148,8 +151,18 @@ pub fn propose(
             if t.fixed || t.due.is_some_and(|x| x <= day) {
                 p.conflicts.push(t.title.clone())
             }
-            p.unscheduled
-                .push((t.title, t.blocked.unwrap_or("split".into())));
+            p.unscheduled.push((
+                t.title,
+                t.blocked.unwrap_or_else(|| {
+                    if t.fixed || t.cutoff.is_some() {
+                        "deadline".into()
+                    } else if cap == 0 {
+                        "capacity".into()
+                    } else {
+                        "split".into()
+                    }
+                }),
+            ));
             continue;
         }
         let w = slot.unwrap();
