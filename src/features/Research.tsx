@@ -1,3 +1,4 @@
+import { ExperimentComparison } from "./ExperimentComparison";
 import { useApp, type Row } from "../app/context";
 import { Export, Tabs } from "../components/Tools";
 import { Records } from "../components/Records";
@@ -83,11 +84,6 @@ export function Ideas() {
 }
 export function Projects() {
   const { rows, tr, edit } = useApp();
-  const groups = new Map<string, Row[]>();
-  for (const r of rows("experiment_results")) {
-    const k = r.metric_name + " · " + r.unit;
-    groups.set(k, [...(groups.get(k) || []), r]);
-  }
   return (
     <Tabs
       tabs={{
@@ -131,51 +127,7 @@ export function Projects() {
             <Export t="experiments" data={rows("experiments")} />
           </>
         ),
-        experiment_results: (
-          <>
-            <Records t="experiment_results" />
-            {[...groups].map(([k, data]) => (
-              <section key={k}>
-                <h2>{k}</h2>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{tr("آزمایش", "Experiment")}</th>
-                      <th>{tr("مقدار", "Value")}</th>
-                      <th>{tr("اندازه مطلق", "Magnitude")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.map((r) => (
-                      <tr key={r.id}>
-                        <td>
-                          {
-                            rows("experiments").find(
-                              (e) => e.id === r.experiment_id,
-                            )?.title
-                          }
-                        </td>
-                        <td>{r.value ?? "—"}</td>
-                        <td>
-                          {r.value != null && (
-                            <progress
-                              value={Math.abs(r.value)}
-                              max={Math.max(
-                                ...data.map((x) => Math.abs(x.value)),
-                                0.000001,
-                              )}
-                            />
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </section>
-            ))}
-            <Export t="results" data={rows("experiment_results")} />
-          </>
-        ),
+        experiment_results: <ExperimentComparison />,
       }}
     />
   );

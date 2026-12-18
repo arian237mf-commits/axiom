@@ -513,3 +513,16 @@ kbd {
   outline-offset: -2px;
   background: color-mix(in srgb, var(--accent) 10%, var(--card));
 }
+
+.linked-goal {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  scroll-margin-block: 5rem;
+}
+
+.experiment-comparison td {
+  min-width: 13rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  vertical-align: top;
+}
