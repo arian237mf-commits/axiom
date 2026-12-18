@@ -1,22 +1,44 @@
 {
-  "revision": "f8106e417dd4f3af555788c8e21a874b2ff2b73a",
-  "run": 50194482299,
-  "job": 154799859010,
-  "artifact": 17183210273,
-  "expires_at": "2026-12-25T00:57:05Z",
+  "revision": "69529e9d4463f13dddb995627a3bf8ee7827c0ce",
+  "run": 50289681814,
+  "job": 155116398208,
+  "artifact": 17224769259,
+  "expires_at": "2026-12-25T12:13:15Z",
   "zip": {
-    "bytes": 305493264,
-    "sha256": "458b452b07ea53cc117a0809bd82b02f3b5bb0d4b13071cb8d25c4fb2f802b0f"
-  },
-  "installer": {
-    "bytes": 305493100,
-    "sha256": "bb17d38d2ba7f2edd71e8f76e5fa90bc3d43ba0a3b0a27b948899fe8db6afedb"
-  },
-  "executable": {
-    "bytes": 21661184,
-    "sha256": "a4e39c1167041d20338b3e581540b4c28daeca145a80d46fa3a9b85e752ccd66"
+    "bytes": 305491209,
+    "sha256": "1a6b19aa84bf8eab688f5fcf2c32ef90db8bef653b958cbc63afbb342a3c4160"
   },
   "rust_tests": 98,
-  "browser_tests": 35,
-  "frontend_tests": 8
+  "browser_tests": 38,
+  "frontend_tests": 8,
+  "installer": {
+    "bytes": 305491045,
+    "sha256": "3d3db4bfedfe60950d7396caa0414386c29d07e2f3638754f931aa2fe708f9c7"
+  },
+  "executable": {
+    "bytes": 21663232,
+    "sha256": "f8411735d2ec51ae9e339e3048e6fa61bbf605236bfa7798c098ec270c214293"
+  },
+  "resources": {
+    "USER_GUIDE_FA.md": {
+      "bytes": 31541,
+      "sha256": "afff910b86d842e4184f0d68f45627918026f49ef89e282113f087b130163d74"
+    },
+    "RELEASE_NOTES.md": {
+      "bytes": 2173,
+      "sha256": "a3938d188f4930c8cbbf00a4d191af3e6a4314078a2e2a908cbaddf8ca92af93"
+    },
+    "LICENSES.txt": {
+      "bytes": 596766,
+      "sha256": "7ed37612c777b065fc265db4d3440ad4d1aa3d2007b1e41673fcf5e688390d42"
+    },
+    "THIRD_PARTY_NOTICES.md": {
+      "bytes": 20445,
+      "sha256": "ace3ecd575422a092a4be64df3b69bcf8291e487d4f8cfe7d937e480bb3ef501"
+    }
+  },
+  "runtime": {
+    "bytes": 295219424,
+    "sha256": "4fe15948ee6fc75d71cc12c45cb2ec22bc3e61c48ed524c0d2657aa36823e094"
+  }
 }

@@ -1,7 +1,7 @@
+src/features/ExperimentComparison.tsx 153ms
 $ eslint src tests
 Checking formatting...
 All matched files use Prettier code style!
-$ tsc --noEmit
 $ vitest run
 
  RUN  v4.1.12 <source>
@@ -9,13 +9,13 @@ $ vitest run
 
  Test Files  2 passed (2)
       Tests  8 passed (8)
-   Start at  04:10:23
-   Duration  3.50s (transform 280ms, setup 0ms, import 753ms, tests 343ms, environment 2.09s)
+   Start at  15:22:14
+   Duration  3.40s (transform 191ms, setup 0ms, import 687ms, tests 273ms, environment 2.15s)
 
 $ tsc --noEmit && vite build
 vite v8.4.4 building client environment for production...
 transforming...
-✓ 2387 modules transformed.
+✓ 2388 modules transformed.
 rendering chunks...
 computing gzip size...
 dist/index.html                                                 0.37 kB │ gzip:   0.27 kB
@@ -82,18 +82,18 @@ dist/assets/KaTeX_Main-Bold-waoOVXN0.ttf                       51.33 kB
 dist/assets/KaTeX_Main-Regular-ypZvNtVU.ttf                    53.58 kB
 dist/assets/KaTeX_AMS-Regular-DRggAlZN.ttf                     63.63 kB
 dist/assets/elk-worker.min-C9JGDOE-.js                      1,593.71 kB
-dist/assets/index-Bl_NLUJq.css                                  7.90 kB │ gzip:   2.93 kB
+dist/assets/index-BIR6gLgy.css                                  8.09 kB │ gzip:   2.99 kB
 dist/assets/Atlas-DLioOiRN.css                                 15.41 kB │ gzip:   2.56 kB
 dist/assets/Learning-Bv5fr4tV.css                              29.80 kB │ gzip:   7.97 kB
-dist/assets/Research-D1qi8yC4.js                                3.69 kB │ gzip:   1.53 kB
-dist/assets/GraphExchange-DZEkkJ8G.js                           5.97 kB │ gzip:   2.68 kB
-dist/assets/Atlas-ChjIZeKg.js                                 197.99 kB │ gzip:  64.81 kB
-dist/assets/Learning-CcrDHnMv.js                              359.79 kB │ gzip: 111.32 kB
-dist/assets/index-BITC5Djv.js                                 547.60 kB │ gzip: 165.72 kB
+dist/assets/GraphExchange-CCzlupwI.js                           5.97 kB │ gzip:   2.68 kB
+dist/assets/Research-DJHBYmGx.js                                8.06 kB │ gzip:   3.07 kB
+dist/assets/Atlas-CCI4xK29.js                                 197.99 kB │ gzip:  64.81 kB
+dist/assets/Learning-BPFCfKCG.js                              359.79 kB │ gzip: 111.32 kB
+dist/assets/index-B83oV0yG.js                                 551.71 kB │ gzip: 166.94 kB
 
 [plugin builtin:vite-reporter]
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 538ms
+✓ built in 686ms

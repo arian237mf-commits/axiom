@@ -1,70 +1,78 @@
 Tests  8 passed (8)
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.21s
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.00s
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.22s
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.32s
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.22s
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.99s
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.93s
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.90s
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.16s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.09s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.19s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.56s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.58s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.55s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.16s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.93s
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.90s
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 32.16s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.28s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.26s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.04s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-35 passed (46.3s)
+38 passed (54.8s)
 Status                 : NotSigned
-Revision f8106e417dd4f3af555788c8e21a874b2ff2b73a
-Windows Microsoft Windows Server 2025 Datacenter, processor AMD EPYC 9V45 96-Core Processor                , cores 4
-Installer bytes 305493100 SHA256 BB17D38D2BA7F2EDD71E8F76E5FA90BC3D43BA0A3B0A27B948899FE8DB6AFEDB
-Executable bytes 21661184 SHA256 A4E39C1167041D20338B3E581540B4C28DAECA145A80D46FA3A9B85E752CCD66
-Installed file bytes 22390573
-Window and database present after 7675 ms.
-Dashboard painted after 7885 ms
-Interaction Analytics UIA invoke to paint 95 ms launch to response 8667 ms
-Memory Analytics main 36294656 WebView2 350179328 tree 386473984 bytes
-Resident Analytics private 89399296 shareable 296865792 bytes
+Revision 69529e9d4463f13dddb995627a3bf8ee7827c0ce
+Windows Microsoft Windows Server 2025 Datacenter, processor Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz, cores 4
+Installer bytes 305491045 SHA256 3D3DB4BFEDFE60950D7396CAA0414386C29D07E2F3638754F931AA2FE708F9C7
+Installed resource USER_GUIDE_FA.md SHA256 AFFF910B86D842E4184F0D68F45627918026F49EF89E282113F087B130163D74
+Installed resource RELEASE_NOTES.md SHA256 A3938D188F4930C8CBBF00A4D191AF3E6A4314078A2E2A908CBADDF8CA92AF93
+Installed resource LICENSES.txt SHA256 7ED37612C777B065FC265DB4D3440AD4D1AA3D2007B1E41673FCF5E688390D42
+Installed resource THIRD_PARTY_NOTICES.md SHA256 ACE3ECD575422A092A4BE64DF3B69BCF8291E487D4F8CFE7D937E480BB3EF501
+Executable bytes 21663232 SHA256 F8411735D2EC51AE9E339E3048E6FA61BBF605236BFA7798C098EC270C214293
+Installed file bytes 22395233
+Window and database present after 5550 ms.
+Dashboard painted after 5972 ms
+Interaction Analytics UIA invoke to paint 94 ms launch to response 6625 ms
+Memory Analytics main 43679744 WebView2 340471808 tree 384151552 bytes
+Resident Analytics private 86335488 shareable 299892736 bytes
 Network Analytics non-loopback TCP snapshot 0
-Interaction Knowledge UIA invoke to paint 385 ms launch to response 12104 ms
-Memory Knowledge main 36585472 WebView2 360099840 tree 396685312 bytes
-Resident Knowledge private 95985664 shareable 300699648 bytes
+Interaction Knowledge UIA invoke to paint 394 ms launch to response 11405 ms
+Memory Knowledge main 43925504 WebView2 351449088 tree 395374592 bytes
+Resident Knowledge private 93278208 shareable 302096384 bytes
 Network Knowledge non-loopback TCP snapshot 0
-Interaction Dashboard UIA invoke to paint 59 ms launch to response 13557 ms
-Memory Dashboard main 37031936 WebView2 362299392 tree 399331328 bytes
-Resident Dashboard private 100810752 shareable 296689664 bytes
+Interaction Dashboard UIA invoke to paint 80 ms launch to response 12920 ms
+Memory Dashboard main 44220416 WebView2 356876288 tree 401096704 bytes
+Resident Dashboard private 97026048 shareable 304140288 bytes
 Network Dashboard non-loopback TCP snapshot 0
-Main process working set 37031936 bytes, first five seconds CPU 0 percent of one core, WebView children excluded.
+Main process working set 44220416 bytes, first five seconds CPU 0 percent of one core, WebView children excluded.
 Second launch closed while first remained running
-Relaunch process tree bytes 393515008
-Idle tree bytes 393678848 then 389652480, members 1744,5156,6656,7052,7508,7828,9984
-Idle CPU percent of one logical processor 0.182183509782414 over 60.0356202 s
-Memory Idle main 36556800 WebView2 353079296 tree 389636096 bytes
-Resident Idle private 91848704 shareable 297787392 bytes
+Relaunch process tree bytes 397078528
+Idle tree bytes 396664832 then 395378688, members 2892,3376,4980,7548,8188,8276,8468
+Idle CPU percent of one logical processor 0.104090826957569 over 60.0437155 s
+Memory Idle main 44158976 WebView2 351219712 tree 395378688 bytes
+Resident Idle private 90132480 shareable 305246208 bytes
 Network Idle non-loopback TCP snapshot 0
 Database after first launch passed schema, index, integrity and empty workspace checks
-Window and database present after 114 ms.
-Dashboard painted after 491 ms
-Main process working set 36204544 bytes, first five seconds CPU 0 percent of one core, WebView children excluded.
-Memory DashboardOnly main 36204544 WebView2 326778880 tree 362983424 bytes
-Resident DashboardOnly private 81219584 shareable 281763840 bytes
+Installed resource USER_GUIDE_FA.md SHA256 AFFF910B86D842E4184F0D68F45627918026F49EF89E282113F087B130163D74
+Installed resource RELEASE_NOTES.md SHA256 A3938D188F4930C8CBBF00A4D191AF3E6A4314078A2E2A908CBADDF8CA92AF93
+Installed resource LICENSES.txt SHA256 7ED37612C777B065FC265DB4D3440AD4D1AA3D2007B1E41673FCF5E688390D42
+Installed resource THIRD_PARTY_NOTICES.md SHA256 ACE3ECD575422A092A4BE64DF3B69BCF8291E487D4F8CFE7D937E480BB3EF501
+Window and database present after 112 ms.
+Dashboard painted after 723 ms
+Main process working set 36085760 bytes, first five seconds CPU 0 percent of one core, WebView children excluded.
+Memory DashboardOnly main 36085760 WebView2 326569984 tree 362655744 bytes
+Resident DashboardOnly private 81072128 shareable 281583616 bytes
 Network DashboardOnly non-loopback TCP snapshot 0
-Dashboard CPU percent of one logical processor 0.0780809996649338 over 60.0338113 s
-Memory DashboardSteady main 35995648 WebView2 327221248 tree 363216896 bytes
-Resident DashboardSteady private 77279232 shareable 285937664 bytes
+Dashboard CPU percent of one logical processor 0.182167325626051 over 60.0409539 s
+Memory DashboardSteady main 35905536 WebView2 327602176 tree 363507712 bytes
+Resident DashboardSteady private 77697024 shareable 285810688 bytes
 Network DashboardSteady non-loopback TCP snapshot 0
 Reinstall, second open, uninstall and database preservation passed
 Database schema 5, integrity, references, attempt index and empty plan, task, study and evidence tables passed

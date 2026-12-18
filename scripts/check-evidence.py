@@ -33,10 +33,17 @@ def check():
         raise ValueError('Requirement sets disagree')
     if {f'AT-{i:02}' for i in range(1,41)} != {k for k in trace if k.startswith('AT-')}:
         raise ValueError('Acceptance case set differs from AT-01 through AT-40')
-    rust = (DOC / 'evidence/qa3-rust.txt').read_text(encoding='utf-8')
-    browser = (DOC / 'evidence/qa3-browser.txt').read_text(encoding='utf-8')
+    rust = (DOC / 'evidence/qa3-expanded-rust.txt').read_text(encoding='utf-8')
+    browser = (DOC / 'evidence/qa3-expanded-browser.txt').read_text(encoding='utf-8')
     cases = set(re.findall(r'^test ([^ ]+) \.\.\. ok$', rust, re.M))
     cases.update('B'+s for s in re.findall(r'✓\s+(\d+) tests/ui.spec.ts',browser))
+    browser_rows = re.findall(r'✓\s+(\d+) tests/ui.spec.ts:(\d+):\d+ › (.*?) \(', browser)
+    source = (DOC.parent / "tests/ui.spec.ts").read_text(encoding="utf-8").splitlines()
+    if not browser_rows or f"{len(browser_rows)} passed (" not in browser:
+        raise ValueError("Browser count missing")
+    for expected, (ordinal, line, title) in enumerate(browser_rows, 1):
+        if int(ordinal) != expected or title not in source[int(line)-1]:
+            raise ValueError(f'Browser evidence differs at B{ordinal}')
     system = (DOC / 'SYSTEM_SCENARIOS.md').read_text(encoding='utf-8')
     scenarios = re.findall(r'^([A-J]) · ([a-z_]+) \|', system, re.M)
     if ([s for s, _ in scenarios] != list('ABCDEFGHIJ') or
