@@ -5,7 +5,7 @@ use serde_json::json;
 #[test]
 fn empty_isolated_restart() {
     let mut a = Case::default();
-    assert_eq!(a.go("health", json!({}))["schema"], 5);
+    assert_eq!(a.go("health", json!({}))["schema"], 6);
     assert_eq!(a.list("tasks"), json!([]));
     let mut demo = App::open(a.root.path(), true).unwrap();
     assert_eq!(
@@ -54,6 +54,12 @@ fn upgrade_then_corrupt_checksum() {
     a.save("life_areas", json!({"title":"safe"}));
     let db = a.db();
     for name in [
+        "history_entity",
+        "latest_observations",
+        "live_recurring_tasks",
+        "live_experiment_dates",
+        "live_evidence",
+        "live_cards",
         "study_outputs_by_node",
         "topic_window",
         "topic_by_area",
@@ -93,7 +99,7 @@ fn upgrade_then_corrupt_checksum() {
     db.execute_batch("delete from migrations where version>=2;pragma user_version=1")
         .unwrap();
     a.restart();
-    assert_eq!(a.go("health", json!({}))["schema"], 5);
+    assert_eq!(a.go("health", json!({}))["schema"], 6);
     assert!(
         a.root
             .path()

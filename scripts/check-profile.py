@@ -10,7 +10,7 @@ def verify(path: Path):
     try:
         db.execute("PRAGMA trusted_schema=OFF")
         db.execute("PRAGMA query_only=ON")
-        if db.execute("PRAGMA user_version").fetchone() != (5,):
+        if db.execute("PRAGMA user_version").fetchone() != (6,):
             raise ValueError("Unexpected schema")
         if db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
             raise ValueError("Database integrity failed")

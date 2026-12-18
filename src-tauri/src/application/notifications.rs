@@ -18,7 +18,11 @@ impl Service<'_> {
         {
             return Ok(());
         }
-        let key = json!(format!("{kind}/{target}/{}", self.today));
+        let key = if kind == "task" && target != "tasks" {
+            json!(format!("{kind}/{target}/{due}"))
+        } else {
+            json!(format!("{kind}/{target}/{}", self.today))
+        };
         if !self
             .one(
                 "SELECT id FROM reminders WHERE dedupe_key=?",
@@ -111,7 +115,11 @@ impl Service<'_> {
         wake = wake.min((next - self.now + 999) / 1000).max(1);
         let sent=n(&self.one("SELECT count(distinct dispatched_at_ms) c FROM reminders WHERE dispatched_at_ms>=? AND kind!='timer' AND status!='expired'",&[json!(start)])?["c"]);
         let mut digest = vec![];
-        for row in self.query("SELECT * FROM reminders WHERE status IN ('pending','snoozed') AND coalesce(snooze_until_ms,due_at_ms)<=? ORDER BY kind='timer' DESC,due_at_ms,id LIMIT 200",&[json!(self.now)])?{
+        for row in self.query("SELECT * FROM reminders WHERE status IN ('pending','snoozed') AND coalesce(snooze_until_ms,due_at_ms)<=? ORDER BY kind='timer' DESC,coalesce(snooze_until_ms,due_at_ms),id LIMIT 200",&[json!(self.now)])?{
+ if row["kind"]=="task" && row["target_ref"]!="tasks" && self.one("SELECT id FROM tasks WHERE id=? AND due_at_ms=? AND deleted_at_ms IS NULL AND status NOT IN ('done','cancelled') AND coalesce(snoozed_until,'')<=?", &[row["target_ref"].clone(),row["due_at_ms"].clone(),json!(self.today)])?.is_null(){
+ self.put("reminders",&row["id"],json!({"status":"cancelled"}),"TaskReminderCancelled")?;
+ continue;
+ }
  let disabled=s(&self.settings["disabled"]).split(',').any(|k|k.trim()==s(&row["kind"]));
  if disabled {self.put("reminders",&row["id"],json!({"status":"cancelled"}),"CategoryDisabled")?;continue}
  let stale=row["snooze_until_ms"].as_i64().unwrap_or(n(&row["due_at_ms"]))<self.now-86400000;

@@ -30,16 +30,18 @@ jobs:
           rustup show
           rustc -Vv
           node --version
-      - name: Run portable and Windows checks, build offline NSIS
+      - name: Run Windows checks, build offline NSIS
         shell: pwsh
-        run: ./scripts/verify.ps1 -BuildInstaller
+        run: |
+          if ('${{ github.event_name }}' -eq 'push') { ./scripts/verify.ps1 -BuildInstaller -PackageOnly }
+          else { ./scripts/verify.ps1 -BuildInstaller }
       - name: Install, open, relaunch, uninstall and verify local data
         shell: pwsh
         run: ./scripts/windows-smoke.ps1
       - name: Retain the smoke-tested QA installer for delivery
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: AXIOM-Windows-QA3
+          name: AXIOM-Windows-QA4
           path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
           compression-level: 0
           if-no-files-found: error

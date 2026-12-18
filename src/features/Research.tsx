@@ -99,6 +99,20 @@ export function Projects() {
                       tr("نیاز به تعیین اقدام بعدی", "Needs decomposition")}
                   </p>
                   <button
+                    onClick={() =>
+                      edit("tasks", {
+                        project_id: r.id,
+                        title: r.next_action || "",
+                        next_action: r.next_action,
+                        goal_id: r.goal_id,
+                        area_id: r.area_id,
+                        status: "todo",
+                      })
+                    }
+                  >
+                    {tr("افزودن کار به پروژه", "Add project task")}
+                  </button>
+                  <button
                     onClick={() => edit("experiments", { project_id: r.id })}
                   >
                     + {tr("آزمایش", "Experiment")}

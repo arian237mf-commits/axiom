@@ -1,3 +1,7 @@
+# AXIOM 1.0.0 · QA4
+
+QA build for Windows x64. Back up before upgrading. Schema 6 adds indexes and requires this build or newer. Older clients need a pre-upgrade backup. Changes include draft calibration, projected weekly allocation, reversible task edits, calendar grids, corrective study, reciprocal cards, drift dismissal and an optional second local backup destination. Managed attachment repair requires the original bytes and extension. Secondary copies are unencrypted and require manual retention. Client Windows qualification remains open.
+
 # AXIOM 1.0.0 · QA3
 
 **For disposable test data on an isolated Windows account. Production release remains blocked.**

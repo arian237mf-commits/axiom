@@ -140,7 +140,11 @@ impl Service<'_> {
             result["overdue"] = json!(self.backlog()?);
             result["recoveries"]=json!(self.query("SELECT r.id,r.accepted_at_ms,json_extract(r.proposal_json,'$.input.date') day,json_array_length(r.input_snapshot_json) changes,count(i.id) committed,sum(t.status='done') completed FROM recovery_runs r LEFT JOIN daily_plan_items i ON i.daily_plan_id=json_extract(r.outcome_json,'$.day') AND i.task_id IS NOT NULL LEFT JOIN tasks t ON t.id=i.task_id GROUP BY r.id ORDER BY r.accepted_at_ms DESC,r.rowid DESC",&[])?);
         }
+        if p["route"] == "resources" {
+            result["duplicates"]=json!(self.query("WITH entries AS (SELECT id,title,CASE WHEN trim(coalesce(doi,''))!='' THEN lower(trim(doi)) WHEN trim(coalesce(uri,''))!='' THEN trim(uri) ELSE normalize(trim(title)||'/'||trim(coalesce(author,''))) END signature FROM resources WHERE deleted_at_ms IS NULL) SELECT signature,group_concat(title,' · ') titles,count(*) copies FROM entries GROUP BY signature HAVING count(*)>1 ORDER BY copies DESC,signature LIMIT 100",&[])?);
+        }
         if p["route"] == "languages" {
+            result["skills"]=json!(self.query("SELECT s.id,s.title,l.title language,s.target,count(a.id) assessments,max(a.assessed_date) latest,(SELECT count(*) FROM language_records r WHERE r.skill_id=s.id AND r.deleted_at_ms IS NULL) practice FROM language_skills s JOIN languages l ON l.id=s.language_id LEFT JOIN assessments a ON a.language_skill_id=s.id AND a.deleted_at_ms IS NULL WHERE s.deleted_at_ms IS NULL AND l.deleted_at_ms IS NULL GROUP BY s.id ORDER BY l.title,s.title,s.id",&[])?);
             result["tracks"]=json!(self.query("SELECT l.id,l.title,l.active,
           (SELECT sum(s.duration_seconds) FROM study_sessions s WHERE s.language_id=l.id AND s.deleted_at_ms IS NULL) seconds,
           (SELECT count(*) FROM language_records r WHERE r.language_id=l.id AND r.deleted_at_ms IS NULL) practice,
@@ -289,6 +293,45 @@ impl Service<'_> {
                     "SettingsChanged",
                 )
             }
+            "dismiss_drift" => {
+                let current = self.report(&json!({"summary_only":true}))?;
+                check(
+                    current["comparison"]["period"] == p["period"]
+                        && (current["comparison"]["recommend"] == true
+                            || current["comparison"]["dismissed"] == true),
+                    "STALE",
+                )?;
+                let mut settings = self.settings.clone();
+                if settings.is_null() {
+                    settings = json!({});
+                }
+                settings["dismissed_drift"] = if p["restore"] == true {
+                    V::Null
+                } else {
+                    p["period"].clone()
+                };
+                let old = self.one("SELECT id FROM settings WHERE key='user'", &[])?;
+                self.put(
+                    "settings",
+                    &old["id"],
+                    json!({"key":"user","value_json":settings.to_string(),"schema_version":1}),
+                    "AlignmentDecision",
+                )
+            }
+            "corrective_review" => {
+                let exam = self.get("assessments", &p["id"])?;
+                check(
+                    exam["node_id"].is_string() && !s(&p["title"]).trim().is_empty(),
+                    "ASSESSMENT",
+                )?;
+                let existing=self.one("SELECT id FROM review_items WHERE node_id=? AND deleted_at_ms IS NULL AND active IS NOT 0 ORDER BY due_date,id LIMIT 1",&[exam["node_id"].clone()])?;
+                if existing.is_null() {
+                    self.save(&json!({"table":"review_items","data":{"node_id":exam["node_id"],"due_date":self.today,"active":1}}))?;
+                }
+                let task=self.save(&json!({"table":"tasks","data":{"title":p["title"],"status":"todo","next_action":p["title"],"description":format!("{} · {}",s(&exam["title"]),s(&exam["id"])),"area_id":exam["area_id"],"estimated_minutes":p["minutes"]}}))?;
+                self.save(&json!({"table":"task_knowledge_links","data":{"task_id":task,"node_id":exam["node_id"],"hard":0}}))?;
+                Ok(task)
+            }
             "detach" => {
                 check(p["confirm"] == true, "CONFIRM")?;
                 self.get("attachments", &p["id"])?;
@@ -434,6 +477,7 @@ impl Service<'_> {
                             check(!v.is_null(), "REFERENCE")?;
                         }
                     }
+                    if t=="flashcards" && self.one("SELECT id FROM flashcards WHERE front=? AND back=? AND language_id IS ? AND deleted_at_ms IS NULL LIMIT 1",&[data["front"].clone(),data["back"].clone(),data["language_id"].clone()])?.is_object(){continue;}
                     let id = if graph && t == "knowledge_edges" {
                         check(
                             data.as_object()

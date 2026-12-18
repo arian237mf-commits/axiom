@@ -254,12 +254,22 @@ impl Service<'_> {
                         )
                     {
                         if table == "tasks" {
-                            let task = self.get(table, &id)?;
+                            let task = self.one(
+                                "SELECT * FROM tasks WHERE id=? AND deleted_at_ms IS NULL",
+                                std::slice::from_ref(&id),
+                            )?;
+                            if task.is_null() {
+                                continue;
+                            }
                             if !matches!(s(&task["status"]), "done" | "cancelled") {
                                 let mut links = json!({});
                                 for (src, dst) in [("area_key", "area_id"), ("goal_key", "goal_id")]
                                 {
-                                    if item[src].is_string() && map[s(&item[src])] != task[dst] {
+                                    let removed= item[src].is_null() && task[dst].is_string() && !self.one("SELECT key FROM plan_keys WHERE row_id=? AND kind=?", &[task[dst].clone(),json!(if dst=="goal_id" {"goals"}else{"life_areas"})])?.is_null() && !map.as_object().unwrap().values().any(|v|v==&task[dst]);
+                                    if removed
+                                        || (item[src].is_string()
+                                            && map[s(&item[src])] != task[dst])
+                                    {
                                         links[dst] = map[s(&item[src])].clone();
                                     }
                                 }

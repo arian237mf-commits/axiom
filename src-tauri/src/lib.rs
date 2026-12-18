@@ -230,6 +230,15 @@ impl App {
         check(p.to_string().len() <= 8_388_608, "LIMIT")?;
         let v=match r.op.as_str(){
  "state"=>{let mut state=a.state(p,self.demo)?;if let Some(file)=latest_backup{state["last_backup"]=file;}state},
+ "calibration"=>{
+ let report=a.report(&json!({"from":a.today-Duration::days(14),"to":a.today-Duration::days(1),"summary_only":true,"compare":false}))?;
+ let days=n(&report["distribution"]["days"]);
+ let seconds=n(&report["distribution"]["seconds"]);
+ let mut result=a.one("SELECT count(*) topics,count(DISTINCT CASE WHEN EXISTS(SELECT 1 FROM mastery_evidence e JOIN assessments x ON x.id=e.assessment_id WHERE e.node_id=k.id AND e.verified=1 AND e.deleted_at_ms IS NULL AND x.deleted_at_ms IS NULL) THEN k.id END) verified FROM knowledge_nodes k WHERE k.deleted_at_ms IS NULL",&[])?;
+ result["days"]=json!(days);
+ result["series"]=report["series"].clone();
+ if days>0 {result["mean"]=json!((seconds+30*days)/(60*days));result["weekly"]=json!((seconds*7+30*days)/(60*days));} result
+ },
  "review_summary"=>a.review_summary(p)?,
  "list"=>a.page(p)?,"search"=>a.search(p)?,"record"=>{let t=s(&p["table"]);check(CATALOG[t]["internal"]==false,"TABLE")?;a.get(t,&p["id"])?},"dashboard"=>a.dashboard(p)?,
  "health"=>health(&tx)?,

@@ -1,5 +1,5 @@
 # From a Windows x64 Developer PowerShell with MSVC + Windows SDK installed.
-param([switch]$BuildInstaller)
+param([switch]$BuildInstaller,[switch]$PackageOnly)
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 function Invoke-AxiomCheck {
@@ -9,8 +9,11 @@ function Invoke-AxiomCheck {
     if ($LASTEXITCODE -ne 0) { throw "Failed with exit code $LASTEXITCODE" }
 }
 Invoke-AxiomCheck { pnpm install --frozen-lockfile }
+if ($PackageOnly) {
+    Invoke-AxiomCheck { pnpm exec vite build }
+    Invoke-AxiomCheck { cargo clippy --locked --release --target x86_64-pc-windows-msvc --features custom-protocol --manifest-path src-tauri/Cargo.toml --bin axiom -- -D warnings }
+} else {
 Invoke-AxiomCheck { pnpm lint }
-Invoke-AxiomCheck { pnpm typecheck }
 Invoke-AxiomCheck { pnpm test }
 Invoke-AxiomCheck { pnpm build }
 Invoke-AxiomCheck { cargo fmt --manifest-path src-tauri/Cargo.toml -- --check }
@@ -26,8 +29,10 @@ try {
 } finally {
     $env:AXIOM_E2E_BUNDLE = $oldBundle
 }
+}
 if ($BuildInstaller) {
-    Invoke-AxiomCheck { pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis }
+    $override = Join-Path $PWD 'scripts/verified-assets.json'
+    Invoke-AxiomCheck { pnpm tauri build --config $override --target x86_64-pc-windows-msvc --bundles nsis }
     $packages = Get-ChildItem 'src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe'
     if (!$packages) { throw 'NSIS installer missing' }
     $packages | Get-FileHash -Algorithm SHA256

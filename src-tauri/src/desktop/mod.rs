@@ -200,7 +200,7 @@ async fn resource(window: WebviewWindow, id: String, action: String, revision: i
     main_only(&window)?;
     let store = window.state::<Store>().inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        if matches!(action.as_str(), "copy" | "link" | "relink") {
+        if matches!(action.as_str(), "copy" | "link" | "relink" | "repair") {
             let chosen = window
                 .dialog()
                 .file()
@@ -214,7 +214,9 @@ async fn resource(window: WebviewWindow, id: String, action: String, revision: i
             };
             let path = file.into_path().map_err(|_| err())?;
             let mut app = store.lock().map_err(|_| err())?;
-            return if action == "relink" {
+            return if action == "repair" {
+                app.repair_copy(&id, &path, revision)
+            } else if action == "relink" {
                 app.relink(&id, &path, revision)
             } else {
                 app.attach(&id, &path, action == "copy", revision)
@@ -242,6 +244,24 @@ async fn archive_file(window: WebviewWindow, action: String, name: String) -> Re
     main_only(&window)?;
     let store = window.state::<Store>().inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
+        if matches!(action.as_str(), "mirror" | "unmirror" | "destination") {
+            let directory = if action == "mirror" {
+                let Some(f) = window.dialog().file().blocking_pick_folder() else {
+                    return Ok(Value::Null);
+                };
+                Some(f.into_path().map_err(|_| err())?)
+            } else {
+                None
+            };
+            let app = store.lock().map_err(|_| err())?;
+            if action != "destination" {
+                app.set_mirror(directory.as_deref()).map_err(|e| json!(e))?;
+            }
+            return app
+                .mirror()
+                .map(|path| json!({"path":path}))
+                .map_err(|e| json!(e));
+        }
         let dialog = window.dialog().file().add_filter("AXIOM ZIP", &["zip"]);
         if action == "import" {
             if let Some(f) = dialog.blocking_pick_file() {

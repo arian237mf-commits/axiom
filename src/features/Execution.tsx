@@ -1,3 +1,4 @@
+import { periodStart } from "../contracts/period";
 import { useState, useEffect } from "react";
 import { Field, useApp, type Row } from "../app/context";
 import { Tabs, Import, Export } from "../components/Tools";
@@ -428,7 +429,7 @@ export function TaskList() {
   const [ids, pick] = useState<string[]>([]),
     [undo, remember] = useState<string[]>([]),
     [priority, rank] = useState("normal");
-  async function apply(action: string) {
+  async function apply(action: string, selected = ids) {
     if (
       action === "cancel" &&
       !(await confirm(
@@ -437,10 +438,10 @@ export function TaskList() {
     )
       return;
     const changes = await run("change_tasks", {
-      ids,
+      ids: selected,
       action,
       priority,
-      confirm: action === "cancel",
+      confirm: action === "cancel" || action === "complete",
       date: shift(state.today, 1),
     });
     if (changes) {
@@ -587,22 +588,12 @@ export function TaskList() {
                 </button>
               )}
               {!["cancelled", "done"].includes(r.status) && (
-                <button
-                  onClick={() => run("complete", { id: r.id, confirm: true })}
-                >
+                <button onClick={() => apply("complete", [r.id])}>
                   ✓ {tr("انجام شد", "Complete")}
                 </button>
               )}
-              {r.status === "done" && (
-                <button
-                  onClick={() =>
-                    run("save", {
-                      table: "tasks",
-                      id: r.id,
-                      data: { status: "todo" },
-                    })
-                  }
-                >
+              {["done", "cancelled"].includes(r.status) && (
+                <button onClick={() => apply("reopen", [r.id])}>
                   {tr("بازگشایی", "Reopen")}
                 </button>
               )}
@@ -632,17 +623,18 @@ export function TaskList() {
                     {l("split")}
                   </button>
                 )}
-              <button
-                onClick={() =>
-                  run("save", {
-                    table: "tasks",
-                    id: r.id,
-                    data: { snoozed_until: shift(state.today, 1) },
-                  })
-                }
-              >
-                {tr("تا فردا", "Until tomorrow")}
-              </button>
+              {!r.fixed && !["cancelled", "done"].includes(r.status) && (
+                <>
+                  <button onClick={() => apply("defer", [r.id])}>
+                    {tr("تا فردا", "Until tomorrow")}
+                  </button>
+                  {r.priority !== "critical" && (
+                    <button onClick={() => apply("cancel", [r.id])}>
+                      {tr("لغو کار", "Cancel task")}
+                    </button>
+                  )}
+                </>
+              )}
             </div>
           </>
         )}
@@ -727,14 +719,36 @@ export function Calendar() {
     [span, view] = useState(7),
     [events, show] = useState<Row[]>([]);
   const zone = prefs.timezone || "UTC";
+  const first = span === 31 ? periodStart(from, "monthly", prefs) : from;
+  const start =
+    span === 7 || span === 31 ? periodStart(first, "weekly", prefs) : first;
+  const next =
+    span === 31
+      ? periodStart(shift(first, 32), "monthly", prefs)
+      : shift(start, span);
+  const length =
+    span === 31
+      ? 7 * Math.ceil((Date.parse(next) - Date.parse(start)) / 604800000)
+      : span;
   useEffect(() => {
-    if (from)
-      void run("calendar", { from, to: shift(from, span - 1) }, true).then(
-        (x) => show(x || []),
-      );
-  }, [from, span, state.revision]);
-  const local = (x: number) =>
-    new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(x);
+    let live = true;
+    void run(
+      "calendar",
+      { from: start, to: shift(start, length - 1) },
+      true,
+    ).then((x) => {
+      if (live) show(x || []);
+    });
+    return () => {
+      live = false;
+    };
+  }, [start, length, zone, state.revision]);
+  const formatDay = new Intl.DateTimeFormat("sv-SE", { timeZone: zone });
+  const ranges = events.map((e) => ({
+    e,
+    first: formatDay.format(e.start_at_ms),
+    last: formatDay.format(e.end_at_ms - 1),
+  }));
   const clock = (x: number) =>
     new Date(x).toLocaleTimeString([], {
       timeZone: zone,
@@ -776,84 +790,87 @@ export function Calendar() {
                 + {l("calendar_events")}
               </button>
             </div>
-            <div className={span === 31 ? "month" : ""}>
-              {Array.from({ length: span }, (_, i) => shift(from, i)).map(
-                (d) => {
-                  const entries = events.filter(
-                    (e) =>
-                      local(e.start_at_ms) <= d && local(e.end_at_ms - 1) >= d,
-                  );
-                  if (span === 90 && !entries.length) return null;
-                  return (
-                    <article
-                      key={d}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        const r =
-                          events[Number(e.dataTransfer.getData("text/plain"))];
-                        if (!r) return;
-                        if (r.rule_id)
-                          edit("recurrence_exceptions", {
-                            rule_id: r.rule_id,
-                            occurrence_date: r.anchor,
-                            exception_type: "move",
-                            replacement_date: d,
-                          });
-                        else
-                          edit("calendar_events", {
-                            ...r,
-                            start_date: d,
-                            end_date: r.end_date
-                              ? shift(
-                                  d,
-                                  (Date.parse(r.end_date) -
-                                    Date.parse(r.start_date)) /
-                                    86400000,
-                                )
-                              : null,
-                          });
-                      }}
-                    >
-                      <small>{fmt(d)}</small>
-                      {entries.map((r) => (
-                        <button
-                          draggable
-                          key={r.id + r.occurrence_key}
-                          onDragStart={(e) =>
-                            e.dataTransfer.setData(
-                              "text/plain",
-                              String(events.indexOf(r)),
-                            )
-                          }
-                          onClick={() =>
-                            r.rule_id
-                              ? edit("recurrence_exceptions", {
-                                  rule_id: r.rule_id,
-                                  occurrence_date: r.anchor,
-                                  exception_type: "move",
-                                  replacement_date: d,
-                                })
-                              : edit("calendar_events", r)
-                          }
-                        >
-                          {r.title} ·{" "}
-                          {r.all_day
-                            ? l("all_day")
-                            : clock(r.start_at_ms) +
-                              " – " +
-                              clock(r.end_at_ms)}{" "}
-                          {r.kind === "exam" &&
-                            Math.round(
-                              (Date.parse(d) - Date.parse(state.today)) /
-                                86400000,
-                            ) + "d"}
-                        </button>
-                      ))}
-                    </article>
-                  );
-                },
-              )}
+            <div className={span === 31 || span === 7 ? "month" : ""}>
+              {Array.from({ length }, (_, i) => shift(start, i)).map((d) => {
+                const entries = ranges
+                  .filter((v) => v.first <= d && v.last >= d)
+                  .map((v) => v.e);
+                if (span === 90 && !entries.length) return null;
+                return (
+                  <article
+                    key={d}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const r =
+                        events[Number(e.dataTransfer.getData("text/plain"))];
+                      if (!r) return;
+                      if (r.rule_id)
+                        edit("recurrence_exceptions", {
+                          rule_id: r.rule_id,
+                          occurrence_date: r.anchor,
+                          exception_type: "move",
+                          replacement_date: d,
+                        });
+                      else
+                        edit("calendar_events", {
+                          ...r,
+                          start_date: d,
+                          end_date: r.end_date
+                            ? shift(
+                                d,
+                                (Date.parse(r.end_date) -
+                                  Date.parse(r.start_date)) /
+                                  86400000,
+                              )
+                            : null,
+                        });
+                    }}
+                  >
+                    <small aria-current={d === from ? "date" : undefined}>
+                      {new Date(d + "T12:00Z").toLocaleDateString(
+                        prefs.locale === "en" ? "en" : "fa",
+                        { weekday: "short", timeZone: "UTC" },
+                      )}{" "}
+                      · {fmt(d)}
+                    </small>
+                    {entries.map((r) => (
+                      <button
+                        draggable
+                        key={r.id + r.occurrence_key}
+                        onDragStart={(e) =>
+                          e.dataTransfer.setData(
+                            "text/plain",
+                            String(events.indexOf(r)),
+                          )
+                        }
+                        onClick={() =>
+                          r.rule_id
+                            ? edit("recurrence_exceptions", {
+                                rule_id: r.rule_id,
+                                occurrence_date: r.anchor,
+                                exception_type: "move",
+                                replacement_date: d,
+                              })
+                            : edit("calendar_events", r)
+                        }
+                      >
+                        {r.title} ·{" "}
+                        {r.all_day
+                          ? l("all_day")
+                          : clock(r.start_at_ms) +
+                            " – " +
+                            clock(r.end_at_ms)}{" "}
+                        {r.kind === "exam" &&
+                          Math.round(
+                            (Date.parse(d) - Date.parse(state.today)) /
+                              86400000,
+                          ) + "d"}
+                      </button>
+                    ))}
+                  </article>
+                );
+              })}
             </div>
             <Import accept=".ics" convert={(s) => parseIcs(s, zone)} />
             <button onClick={() => download("calendar.ics", writeIcs(events))}>

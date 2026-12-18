@@ -38,14 +38,17 @@ impl App {
     pub fn attach(&mut self, id: &str, path: &Path, managed: bool, rev: i64) -> R<V> {
         self.store_file(id, path, managed, rev, false)
     }
+    pub fn repair_copy(&mut self, id: &str, path: &Path, rev: i64) -> R<V> {
+        self.store_file(id, path, true, rev, true)
+    }
     pub fn relink(&mut self, id: &str, path: &Path, rev: i64) -> R<V> {
         self.store_file(id, path, false, rev, true)
     }
     fn store_file(&mut self, id: &str, path: &Path, managed: bool, rev: i64, relink: bool) -> R<V> {
         check(revision(&self.db)? == rev, "STALE")?;
         let old = if relink {
-            let row=rows(&self.db,"SELECT id,resource_id,managed,mime FROM attachments WHERE id=? AND deleted_at_ms IS NULL",&[json!(id)])?.pop().ok_or(err("MISSING"))?;
-            check(row["managed"] == 0, "FILE")?;
+            let row=rows(&self.db,"SELECT id,resource_id,managed,mime,sha256,relative_path FROM attachments WHERE id=? AND deleted_at_ms IS NULL",&[json!(id)])?.pop().ok_or(err("MISSING"))?;
+            check(row["managed"] == json!(i64::from(managed)), "FILE")?;
             row
         } else {
             V::Null
@@ -91,6 +94,9 @@ impl App {
             tmp.as_file().sync_all()?;
             let sha = fingerprint(tmp.path())?.0;
             let name = format!("{sha}.{ext}");
+            if relink {
+                check(old["sha256"] == sha && old["relative_path"] == name, "HASH")?;
+            }
             let dest = dir.join(&name);
             if dest.exists() {
                 check(fingerprint(&dest)?.0 == sha, "HASH")?;

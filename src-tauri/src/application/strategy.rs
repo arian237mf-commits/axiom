@@ -194,6 +194,12 @@ impl Service<'_> {
             "seasons",
             "goal_dependencies",
             "periods",
+            "resources",
+            "knowledge_nodes",
+            "knowledge_edges",
+            "calendar_events",
+            "task_templates",
+            "capacity_profiles",
         ] {
             let lookup: HashMap<_, _> = list(&next[section])
                 .iter()

@@ -14,7 +14,12 @@ export function Data() {
     [audit, list] = useState<Row[]>([]),
     [trash, bin] = useState<Row[]>([]),
     [health, check] = useState<Row>();
+  const [directory, displayDirectory] = useState("");
   function reload() {
+    if (desktop)
+      void invoke<Row>("archive_file", { action: "destination", name: "" })
+        .then((v) => displayDirectory(v.path || ""))
+        .catch(() => notify("ARCHIVE"));
     Promise.all([api("backups"), api("audit"), api("trash_list")])
       .then(([a, b, c]) => {
         show(a);
@@ -31,6 +36,8 @@ export function Data() {
   async function picker(action: string, name = "") {
     try {
       const result = await invoke<Row>("archive_file", { action, name });
+      if (result && (action === "mirror" || action === "unmirror"))
+        displayDirectory(result.path || "");
       if (action === "import" && result) {
         select(result);
         reload();
@@ -46,6 +53,34 @@ export function Data() {
   return (
     <>
       <section>
+        <p>
+          {tr("حجم پشتیبان‌های محلی", "Local archive size")} ·{" "}
+          {(files.reduce((n, r) => n + r.bytes, 0) / 1048576).toFixed(2)} MiB
+        </p>
+        {desktop && (
+          <>
+            <p>
+              {tr(
+                "نسخهٔ دوم روزانه رمزگذاری نشده است. پاک‌سازی مقصد دستی است.",
+                "Daily copies are unencrypted. Manage retention on the second disk manually.",
+              )}
+            </p>
+            <button onClick={() => picker("mirror")}>
+              {tr(
+                "انتخاب پوشهٔ محلی برای نسخهٔ دوم",
+                "Choose a second local backup folder",
+              )}
+            </button>
+            {directory && (
+              <>
+                <bdi>{directory}</bdi>
+                <button onClick={() => picker("unmirror")}>
+                  {tr("قطع نسخهٔ دوم", "Stop secondary copies")}
+                </button>
+              </>
+            )}
+          </>
+        )}
         <h2>{tr("پشتیبان و بازیابی", "Backups and restore")}</h2>
         <p className="danger">{warning}</p>
         <div className="line">

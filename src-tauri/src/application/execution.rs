@@ -375,11 +375,10 @@ impl Service<'_> {
             .map(|d| s(&d["task_id"]))
             .collect();
         let mut candidates = vec![];
-        let tasks=self.query("WITH used AS MATERIALIZED (SELECT area_id,sum(duration_seconds)/60.0 actual FROM study_sessions WHERE deleted_at_ms IS NULL AND local_date BETWEEN ? AND ? GROUP BY area_id)
- SELECT t.id,t.title,t.status,t.next_action,t.area_id,t.priority,t.created_at_ms,t.due_date,t.due_at_ms,t.fixed,t.estimated_minutes,t.occurrence_key,t.goal_id,t.project_id,t.sort_order,a.active,g.priority goal_priority,ar.target_bp,used.actual,
+        let tasks=self.query("SELECT t.id,t.title,t.status,t.next_action,t.area_id,t.priority,t.created_at_ms,t.due_date,t.due_at_ms,t.fixed,t.estimated_minutes,t.occurrence_key,t.goal_id,t.project_id,t.sort_order,a.active,g.priority goal_priority,ar.target_bp,
  g.deleted_at_ms closed_goal,p.status project_status
- FROM tasks t LEFT JOIN used ON used.area_id=t.area_id LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN goals g ON g.id=t.goal_id LEFT JOIN life_areas a ON a.id=t.area_id LEFT JOIN allocation_rules ar ON ar.area_id=t.area_id AND ar.deleted_at_ms IS NULL
- WHERE t.status NOT IN ('done','cancelled','inbox') AND t.deleted_at_ms IS NULL AND (t.snoozed_until IS NULL OR t.snoozed_until<=?) AND NOT EXISTS(SELECT 1 FROM recurrence_rules rr WHERE rr.task_id=t.id AND rr.deleted_at_ms IS NULL)",&[json!(week),json!(week+Duration::days(6)),json!(day)])?;
+ FROM tasks t LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN goals g ON g.id=t.goal_id LEFT JOIN life_areas a ON a.id=t.area_id LEFT JOIN allocation_rules ar ON ar.area_id=t.area_id AND ar.deleted_at_ms IS NULL
+ WHERE t.status NOT IN ('done','cancelled','inbox') AND t.deleted_at_ms IS NULL AND (t.snoozed_until IS NULL OR t.snoozed_until<=?) AND NOT EXISTS(SELECT 1 FROM recurrence_rules rr WHERE rr.task_id=t.id AND rr.deleted_at_ms IS NULL)",&[json!(day)])?;
         let series = self.series()?;
         let adjustment=self.one("SELECT shares_json FROM allocation_exceptions WHERE start_date<=?1 AND end_date>=?1 AND deleted_at_ms IS NULL",&[json!(day)])?;
         let temporary = if adjustment.is_object() {
@@ -394,7 +393,23 @@ impl Service<'_> {
                 parse(&self.get("plan_versions", &series["active_version_id"])?["snapshot_json"])?;
             snapshot["plan"]["weekly_minutes"].as_i64()
         };
-        let weekly = budget.unwrap_or_default();
+        let weekly = budget.or(p["weekly_cap"].as_i64()).unwrap_or_default();
+        // Use the greater of logged and reserved minutes per area and date.
+        // Prior speculative days are visible inside rolling_week.
+        let projected=self.query("WITH entries AS (
+          SELECT local_date,area_id,sum(duration_seconds)/60.0 minutes FROM study_sessions WHERE deleted_at_ms IS NULL AND local_date BETWEEN ?1 AND ?2 GROUP BY local_date,area_id
+          UNION ALL
+          SELECT d.local_date,t.area_id,sum(i.estimate_minutes) FROM daily_plans d JOIN daily_plan_items i ON d.id=i.daily_plan_id JOIN tasks t ON t.id=i.task_id
+          WHERE d.local_date BETWEEN ?1 AND ?2 AND d.local_date<>?3 AND (?4 IS NULL OR d.local_date NOT BETWEEN ?3 AND ?4)
+          AND d.revision_no=(SELECT max(v.revision_no) FROM daily_plans v WHERE v.local_date=d.local_date)
+          AND t.deleted_at_ms IS NULL AND t.status NOT IN ('done','cancelled')
+          GROUP BY d.local_date,t.area_id)
+          SELECT area_id,sum(m) minutes FROM (SELECT area_id,max(minutes) m FROM entries GROUP BY local_date,area_id) GROUP BY area_id",
+          &[json!(week),json!(week+Duration::days(6)),json!(day),json!(replacing)])?;
+        let allocated: HashMap<_, _> = projected
+            .iter()
+            .map(|v| (s(&v["area_id"]), v["minutes"].as_f64().unwrap_or_default()))
+            .collect();
         let limit = match (budget, p["weekly_cap"].as_i64()) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
@@ -445,8 +460,9 @@ impl Service<'_> {
                 } else {
                     (1. - days as f64 / 15.).clamp(0., 1.)
                 },
-                ((target - t["actual"].as_f64().unwrap_or_default()) / target.max(1.))
-                    .clamp(0., 1.),
+                ((target - allocated.get(s(&t["area_id"])).copied().unwrap_or_default())
+                    / target.max(1.))
+                .clamp(0., 1.),
                 if s(&t["next_action"]).is_empty() {
                     0.5
                 } else {
@@ -870,10 +886,18 @@ impl Service<'_> {
         for (i, id) in ids.iter().enumerate() {
             let t = self.get("tasks", id)?;
             check(
-                unique.insert(s(id)) && !matches!(s(&t["status"]), "cancelled" | "done"),
+                unique.insert(s(id))
+                    && (matches!(s(&t["status"]), "cancelled" | "done")
+                        == (p["action"] == "reopen")),
                 "TASK",
             )?;
             let patch = match s(&p["action"]) {
+                "complete" => {
+                    check(p["confirm"] == true, "CONFIRM_DONE")?;
+                    self.check_ready(id)?;
+                    json!({"status":"done","completed_at_ms":self.now})
+                }
+                "reopen" => json!({"status":"todo","completed_at_ms":null}),
                 "cancel" => {
                     check(
                         p["confirm"] == true && t["fixed"] != 1 && t["priority"] != "critical",
@@ -925,7 +949,12 @@ impl Service<'_> {
                 check(
                     matches!(
                         k.as_str(),
-                        "status" | "reason" | "snoozed_until" | "sort_order" | "priority"
+                        "status"
+                            | "reason"
+                            | "snoozed_until"
+                            | "sort_order"
+                            | "priority"
+                            | "completed_at_ms"
                     ),
                     "FIELD",
                 )?;
@@ -934,6 +963,9 @@ impl Service<'_> {
                     .find_map(|r| r.get(k))
                     .cloned()
                     .unwrap_or(V::Null);
+            }
+            if patch["status"] == "done" {
+                self.check_ready(id)?;
             }
             self.put("tasks", id, patch, "BatchUndone")?;
         }
@@ -960,6 +992,7 @@ impl Service<'_> {
             "split" => {
                 check(!matches!(s(&t["status"]),"done"|"cancelled") && t["fixed"]!=1 && t["occurrence_key"].is_null() && !self.one("SELECT id FROM recurrence_rules WHERE task_id=? AND deleted_at_ms IS NULL",std::slice::from_ref(id))?.is_object(),"FIXED")?;
                 let size = n(&p["minutes"]);
+                check(!s(&p["title"]).trim().is_empty(), "TASK")?;
                 check(size > 0 && size < n(&t["estimated_minutes"]), "ESTIMATE")?;
                 self.put(
                     "tasks",
@@ -982,6 +1015,10 @@ impl Service<'_> {
                     "snoozed_until",
                     "status",
                     "next_action",
+                    "description",
+                    "reason",
+                    "sort_order",
+                    "fixed",
                 ] {
                     data[key] = t[key].clone();
                 }

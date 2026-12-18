@@ -161,6 +161,65 @@ function Coverage() {
     </section>
   );
 }
+function Correction({ exam }: { exam: Row }) {
+  const { tr, run } = useApp();
+  const [title, set] = useState(""),
+    [minutes, duration] = useState(15),
+    [created, show] = useState("");
+  return (
+    <details>
+      <summary>
+        {tr("تمرین اصلاحی و مرور", "Corrective exercise and review")}
+      </summary>
+      {created ? (
+        <p role="status">
+          {tr("کار ثبت شد", "Task created")} · {created}
+        </p>
+      ) : (
+        <>
+          <p>
+            {exam.result} · {exam.rubric}
+          </p>
+          <label>
+            {tr("گام اصلاحی", "Corrective step")}
+            <input value={title} onChange={(e) => set(e.target.value)} />
+          </label>
+          <label>
+            {tr("دقیقه", "Minutes")}
+            <input
+              type="number"
+              min={1}
+              max={1440}
+              value={minutes}
+              onChange={(e) => duration(+e.target.value)}
+            />
+          </label>
+          <button
+            disabled={
+              !title.trim() ||
+              !Number.isInteger(minutes) ||
+              minutes < 1 ||
+              minutes > 1440
+            }
+            onClick={async () => {
+              const id = await run("corrective_review", {
+                id: exam.id,
+                title,
+                minutes,
+              });
+              if (id) show(id);
+            }}
+          >
+            {tr(
+              "ایجاد کار و حفظ یا افزودن مرور",
+              "Create task and keep or schedule review",
+            )}
+          </button>
+        </>
+      )}
+    </details>
+  );
+}
 export function Study() {
   const { edit, tr } = useApp();
   return (
@@ -205,17 +264,21 @@ export function Study() {
             t="assessments"
             custom={(r) =>
               r.node_id && (
-                <button
-                  onClick={() =>
-                    edit("mastery_evidence", {
-                      assessment_id: r.id,
-                      node_id: r.node_id,
-                      evidence_kind: "assessment",
-                    })
-                  }
-                >
-                  {tr("ثبت شاهد", "Add evidence")}
-                </button>
+                <>
+                  {" "}
+                  <Correction exam={r} />
+                  <button
+                    onClick={() =>
+                      edit("mastery_evidence", {
+                        assessment_id: r.id,
+                        node_id: r.node_id,
+                        evidence_kind: "assessment",
+                      })
+                    }
+                  >
+                    {tr("ثبت شاهد", "Add evidence")}
+                  </button>
+                </>
               )
             }
           />
@@ -229,6 +292,7 @@ export function Study() {
 }
 export function Languages() {
   const { state, tr, rows, run } = useApp();
+  const [card, showCard] = useState("");
   const languages = [
     [
       "en",
@@ -280,12 +344,58 @@ export function Languages() {
             ))}
             <Records t="languages" />
             <Records t="language_skills" />
+            {state.skills?.map((x: Row) => (
+              <div key={x.id}>
+                <b>
+                  {x.language} · {x.title}
+                </b>
+                <p>
+                  {tr("هدف", "Objective")} · {x.target || "—"} ·{" "}
+                  {tr("تمرین", "Practice")} {x.practice} ·{" "}
+                  {tr("ارزیابی", "Assessments")} {x.assessments} ·{" "}
+                  {x.latest || "—"}
+                </p>
+              </div>
+            ))}
           </>
         ),
         language_records: <Records t="language_records" />,
         flashcards: (
           <>
-            <Records t="flashcards" />
+            <Records
+              t="flashcards"
+              custom={(r) => (
+                <button
+                  disabled={!r.active && r.active !== null}
+                  onClick={async () => {
+                    const count = await run("bulk", {
+                      entries: [
+                        {
+                          table: "flashcards",
+                          data: {
+                            front: r.back,
+                            back: r.front,
+                            tags: r.tags,
+                            language_id: r.language_id,
+                            resource_id: r.resource_id,
+                            active: 1,
+                          },
+                        },
+                      ],
+                    });
+                    if (count !== undefined)
+                      showCard(
+                        count.count
+                          ? tr("کارت معکوس ثبت شد", "Reverse card scheduled")
+                          : tr("کارت موجود است", "Already present"),
+                      );
+                  }}
+                >
+                  {tr("مرور در جهت معکوس", "Schedule reverse card")}
+                </button>
+              )}
+            />
+            <p role="status">{card}</p>
             <section>
               <Import
                 accept=".csv"
@@ -347,6 +457,19 @@ export function Resources() {
       tabs={{
         resources: (
           <>
+            {state.duplicates?.length > 0 && (
+              <details>
+                <summary>
+                  {tr("منابع احتمالاً تکراری", "Possible duplicates")} ·{" "}
+                  {state.duplicates.length}
+                </summary>
+                {state.duplicates.map((r: Row) => (
+                  <p key={r.signature}>
+                    {r.copies} × {r.titles}
+                  </p>
+                ))}
+              </details>
+            )}
             <Records
               t="resources"
               custom={(r) => (
@@ -374,6 +497,14 @@ export function Resources() {
                         <button onClick={() => file(x.id, "file")}>
                           {x.original_name} · {x.size_bytes} B
                         </button>
+                        {x.managed === 1 && (
+                          <button onClick={() => file(x.id, "repair")}>
+                            {tr(
+                              "بازیابی از فایل یکسان",
+                              "Repair from identical file",
+                            )}
+                          </button>
+                        )}
                         {x.managed === 0 && (
                           <button onClick={() => file(x.id, "relink")}>
                             {tr(

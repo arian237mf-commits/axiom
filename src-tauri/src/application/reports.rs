@@ -82,6 +82,11 @@ impl Service<'_> {
  AND local_date>coalesce((SELECT max(p.local_date) FROM daily_plans p JOIN daily_plan_items i ON i.daily_plan_id=p.id JOIN tasks t ON i.task_id=t.id WHERE t.status='done' AND t.deleted_at_ms IS NULL AND p.local_date<?1),'')
  AND local_date>coalesce((SELECT max(json_extract(proposal_json,'$.input.date')) FROM recovery_runs),'')",&[json!(self.today)])?;
         let paused=self.one("SELECT 1 paused FROM interruptions WHERE status='pause' AND deleted_at_ms IS NULL AND start_date<=?1 AND coalesce(end_date,?1)>=?1 LIMIT 1",&[json!(self.today)])?.is_object();
+        if p["summary_only"] == true {
+            return Ok(
+                json!({"from":start,"to":end,"version":self.series()?["active_version_id"],"series":series,"distribution":distribution,"comparison":comparison,"outputs":daily.iter().map(|x|n(&x["outputs"])).sum::<i64>(),"restart":restart,"recover":!paused && n(&restart["missed"])>=self.settings["recovery_days"].as_i64().unwrap_or(3).max(1),"exceptions":self.query("SELECT start_date,end_date,status,capacity_override FROM interruptions WHERE deleted_at_ms IS NULL AND start_date<=?2 AND coalesce(end_date,?2)>=?1",&range)?}),
+            );
+        }
         let completion=self.one("WITH committed AS (SELECT DISTINCT i.task_id FROM daily_plan_items i JOIN daily_plans d ON d.id=i.daily_plan_id WHERE i.planned_status IS NOT 'stretch' AND d.local_date BETWEEN ?1 AND ?2 AND d.revision_no=(SELECT max(revision_no) FROM daily_plans WHERE local_date=d.local_date))
  SELECT count(*) due, sum(status='done') done,sum(status='cancelled') cancelled FROM tasks WHERE id IN committed AND due_date<=min(?2,?3) AND deleted_at_ms IS NULL",&[range[0].clone(),range[1].clone(),json!(self.today)])?;
         let reviews = self.one(
@@ -141,7 +146,11 @@ impl Service<'_> {
             }
             windows.push(json!({"from":from,"to":to,"days":days,"seconds":data["seconds"],"drift":data["drift"],"adjusted":data["adjusted"]["drift"],"status":data["status"],"exception":exception,"info":measured && pct+1e-9>=info as f64}));
         }
-        Ok(json!({"windows":windows,"recommend":high==2,"threshold":threshold}))
+        let period = format!("{end}/{width}/{threshold}");
+        let dismissed = self.settings["dismissed_drift"] == period;
+        Ok(
+            json!({"windows":windows,"recommend":high==2 && !dismissed,"dismissed":dismissed && high==2,"period":period,"threshold":threshold}),
+        )
     }
     pub(crate) fn review_summary(&self, p: &V) -> R<V> {
         let mut r = self.report(p)?;

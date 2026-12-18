@@ -90,7 +90,7 @@ impl Service<'_> {
             .collect::<Vec<_>>();
 
         let from = self.today - Duration::days(if p["period"] == "month" { 29 } else { 6 });
-        let report = self.report(&json!({"from":from}))?;
+        let report = self.report(&json!({"from":from,"summary_only":true}))?;
         let navigation = self.navigation(&V::Null, &report)?;
         let domains=self.query("SELECT a.id,a.title,a.color, (SELECT count(*) FROM knowledge_nodes k WHERE k.area_id=a.id AND k.deleted_at_ms IS NULL) topics,
  (SELECT count(*) FROM knowledge_nodes k WHERE k.area_id=a.id AND k.deleted_at_ms IS NULL AND (trim(coalesce(k.studied_output,''))!='' OR EXISTS(SELECT 1 FROM study_sessions ss WHERE ss.node_id=k.id AND ss.deleted_at_ms IS NULL AND trim(coalesce(ss.outcome,''))!=''))) studied,

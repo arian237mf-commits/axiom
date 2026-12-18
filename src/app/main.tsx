@@ -9,13 +9,19 @@ import "../styles/main.css";
 import { Menu, Settings2, CheckCheck } from "lucide-react";
 import { api, stateSchema, type State } from "../contracts/api";
 import { Context, label, optionsFor, type Row } from "./context";
-import { Settings } from "../features/Settings";
+const Settings = lazy(() =>
+  import("../features/Settings").then((m) => ({ default: m.Settings })),
+);
 import { Editor } from "../components/Records";
 import mark from "../assets/mark.svg";
 import { Target } from "lucide-react";
-import { Goals } from "../features/Plans";
+const Goals = lazy(() =>
+  import("../features/Plans").then((m) => ({ default: m.Goals })),
+);
 import { Route } from "lucide-react";
-import { Roadmap } from "../features/Plans";
+const Roadmap = lazy(() =>
+  import("../features/Plans").then((m) => ({ default: m.Roadmap })),
+);
 import { CalendarCheck } from "lucide-react";
 import { Today } from "../features/Execution";
 import { CalendarDays } from "lucide-react";

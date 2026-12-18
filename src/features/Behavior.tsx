@@ -262,7 +262,7 @@ export function Focus() {
   );
 }
 export function Summary({ report: r }: { report: Row }) {
-  const { tr, l } = useApp();
+  const { tr, l, run, state } = useApp();
   if (!r) return null;
   const d = r.distribution,
     c = r.consistency,
@@ -330,6 +330,22 @@ export function Summary({ report: r }: { report: Row }) {
             : l(r.distribution.adjusted.status)}
         </p>
       )}
+      {state.route === "analytics" &&
+        r.to === state.today &&
+        (r.comparison?.recommend || r.comparison?.dismissed) && (
+          <button
+            onClick={() =>
+              run("dismiss_drift", {
+                period: r.comparison.period,
+                restore: r.comparison.dismissed,
+              })
+            }
+          >
+            {r.comparison.dismissed
+              ? tr("بازگردانی پیشنهاد", "Restore recommendation")
+              : tr("رد پیشنهاد برای این بازه", "Dismiss for this period")}
+          </button>
+        )}
       {r.comparison && (
         <details open={r.comparison.recommend}>
           <summary>

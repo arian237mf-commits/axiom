@@ -106,6 +106,25 @@ function Wizard() {
           }
         }}
       >
+        {page !== "plan" && a.length > 1 && (
+          <div className="line">
+            {[-1, 1].map((delta) => (
+              <button
+                key={delta}
+                type="button"
+                disabled={!a[i + delta]}
+                onClick={() => {
+                  a.splice(i + delta, 0, ...a.splice(i, 1));
+                  refresh();
+                }}
+              >
+                {delta < 0
+                  ? tr("انتقال به بالا", "Move up")
+                  : tr("انتقال به پایین", "Move down")}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="form">
           {Object.entries<Row>(definition.properties)
             .filter(([k]) => !["key", "status", "metrics"].includes(k))
@@ -131,6 +150,15 @@ function Wizard() {
                   <select
                     value={r[k] || ""}
                     onChange={(e) => {
+                      if (k === "parent_key") {
+                        let parent = e.target.value;
+                        const seen = new Set([r.key]);
+                        while (parent) {
+                          if (seen.has(parent)) return notify("CYCLE_DETECTED");
+                          seen.add(parent);
+                          parent = a.find((x) => x.key === parent)?.parent_key;
+                        }
+                      }
                       r[k] = e.target.value || null;
                       refresh();
                     }}
@@ -192,12 +220,67 @@ function Wizard() {
   }
   const serialized = canonical(doc),
     saved = canonical(draft) === serialized;
+  const [cal, setCal] = useState<Row>();
   const published = active ? JSON.parse(versions[0].snapshot_json) : {};
   return (
     <>
       <section>
         <div className="line">
           <h2>{doc.plan.title}</h2>
+          <button
+            onClick={async () => {
+              const result = await run("calibration", {}, true);
+              if (result) setCal({ ...result, revision: state.revision });
+            }}
+          >
+            {tr("کالیبراسیون ۱۴ روز", "14-day calibration")}
+          </button>
+          {cal?.revision === state.revision && cal && (
+            <section className="full">
+              <p>
+                {tr(
+                  "فقط روزهای دارای ثبت، میانگین دقیقه",
+                  "Logged days only · mean minutes",
+                )}{" "}
+                {cal.mean ?? "—"} · {cal.days}/14
+              </p>
+              <p>
+                {tr(
+                  "موضوعات دارای شاهد ارزیابی",
+                  "Topics with assessment evidence",
+                )}{" "}
+                {cal.verified} / {cal.topics}
+              </p>
+              <table>
+                <tbody>
+                  {cal.series.map((r: Row) => (
+                    <tr key={r.day}>
+                      <td>{r.day}</td>
+                      <td>
+                        {r.seconds === null ? "—" : Math.round(r.seconds / 60)}
+                      </td>
+                      <td>{r.outputs ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {cal.days >= 7 && (
+                <button
+                  onClick={() => {
+                    doc.plan.weekly_minutes = cal.weekly;
+                    refresh();
+                    verify("");
+                  }}
+                >
+                  {tr(
+                    "اعمال میانگین هفتگی در پیش‌نویس",
+                    "Use weekly equivalent in draft",
+                  )}{" "}
+                  · {cal.weekly}
+                </button>
+              )}
+            </section>
+          )}
           <span className="badge">
             {tr("پیش‌نویس", "Draft")} ·{" "}
             {doc.areas.reduce(

@@ -179,7 +179,7 @@ function Test-AxiomInteraction([string]$Key,[string]$Target) {
     } catch { Write-AxiomEvidence "Interaction $Target automation unavailable" }
 }
 Write-AxiomEvidence "Revision $env:GITHUB_SHA"
-Write-AxiomEvidence "Qualification QA3 client bundle, hosted Server scope"
+Write-AxiomEvidence "Qualification QA4 client bundle, hosted Server scope"
 Write-AxiomEvidence "Windows $((Get-CimInstance Win32_OperatingSystem).Caption), processor $((Get-CimInstance Win32_Processor | Select-Object -First 1).Name), cores $env:NUMBER_OF_PROCESSORS"
 Write-AxiomEvidence "Installer bytes $($installer[0].Length) SHA256 $((Get-FileHash $installer[0].FullName).Hash)"
 Invoke-AxiomPackage $installer[0].FullName
@@ -234,5 +234,5 @@ if ((Test-Path $exe) -or (Get-FileHash $db).Hash -ne $digest) { throw 'Uninstall
 Write-AxiomEvidence 'Reinstall, second open, uninstall and database preservation passed'
 python scripts/check-profile.py $db
 if ($LASTEXITCODE -ne 0) { throw 'Preserved database validation failed' }
-Write-AxiomEvidence 'Database schema 5, integrity, references, attempt index and empty plan, task, study and evidence tables passed'
+Write-AxiomEvidence 'Database schema 6, integrity, references, attempt index and empty plan, task, study and evidence tables passed'
 

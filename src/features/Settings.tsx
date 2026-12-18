@@ -54,7 +54,7 @@ const fields: Record<string, string> = {
 };
 export function Settings() {
   const { prefs, tr, run } = useApp();
-  const [d, set] = useState<Row>({
+  const defaults: Row = {
     locale: "fa",
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     theme: "light",
@@ -90,12 +90,22 @@ export function Settings() {
     reserve_bp: 1500,
     pomodoro: 25,
     break_minutes: 5,
-    ...prefs,
-  });
+  };
+  const [d, set] = useState<Row>({ ...defaults, ...prefs });
   return (
     <>
       <section>
         <h2>{tr("ترجیحات", "Preferences")}</h2>
+        <button
+          onClick={() =>
+            set({ ...defaults, timezone: d.timezone, locale: d.locale })
+          }
+        >
+          {tr(
+            "پیش‌نمایش پیش‌فرض‌ها؛ برای اعمال ذخیره کنید",
+            "Preview defaults · save to apply",
+          )}
+        </button>
         <form
           className="form"
           onSubmit={(e) => {

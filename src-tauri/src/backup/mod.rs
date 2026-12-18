@@ -457,6 +457,37 @@ impl App {
             }
         }
     }
+    // Machine-local opt-in. Never accept a destination from a restored database.
+    pub fn set_mirror(&self, path: Option<&Path>) -> R<()> {
+        let config = self.root.join("config");
+        let file = config.join("mirror.json");
+        let dest = if let Some(p) = path {
+            check(
+                p.is_absolute()
+                    && p.is_dir()
+                    && !p.to_string_lossy().starts_with(r"\")
+                    && !p.to_string_lossy().starts_with("//"),
+                "PATH",
+            )?;
+            let d = fs::canonicalize(p)?;
+            check(!d.starts_with(fs::canonicalize(&self.root)?), "PATH")?;
+            Some(d)
+        } else {
+            None
+        };
+        let mut temp = tempfile::NamedTempFile::new_in(config)?;
+        temp.write_all(&serde_json::to_vec(&dest)?)?;
+        temp.as_file().sync_all()?;
+        temp.persist(file).map_err(|_| err("IO"))?;
+        Ok(())
+    }
+    pub fn mirror(&self) -> R<Option<std::path::PathBuf>> {
+        let file = self.root.join("config/mirror.json");
+        if !file.try_exists()? {
+            return Ok(None);
+        }
+        Ok(serde_json::from_slice(&fs::read(file)?)?)
+    }
     pub(crate) fn auto_backup(&self, now: i64) -> R<()> {
         let prefs: V = serde_json::from_str(
             &self
@@ -481,14 +512,13 @@ impl App {
             && (status["date"] == date.to_string() || status["revision"] == rev)
             && self.archive_path(s(&status["name"]))?.is_file()
         {
-            return Ok(());
+            return self.copy_daily(s(&status["name"]));
         }
         let archive = self.backup("daily")?;
-        let mut temp = tempfile::NamedTempFile::new_in(self.root.join("config"))?;
-        temp.write_all(&serde_json::to_vec(
-            &json!({"revision":rev,"name":archive["name"],"date":date}),
-        )?)?;
-        temp.persist(marker).map_err(|_| err("IO"))?;
+        self.write_marker(
+            "automatic",
+            json!({"revision":rev,"name":archive["name"],"date":date}),
+        )?;
         let mut days = HashSet::new();
         let mut weeks = HashSet::new();
         let mut months = HashSet::new();
@@ -514,7 +544,43 @@ impl App {
                 fs::remove_file(self.archive_path(name)?)?;
             }
         }
+        self.copy_daily(s(&archive["name"]))
+    }
+    fn write_marker(&self, key: &str, status: V) -> R<()> {
+        let config = self.root.join("config");
+        let mut temp = tempfile::NamedTempFile::new_in(&config)?;
+        temp.write_all(&serde_json::to_vec(&status)?)?;
+        temp.as_file().sync_all()?;
+        temp.persist(config.join(format!("{key}.json")))
+            .map_err(|_| err("IO"))?;
         Ok(())
+    }
+    fn copy_daily(&self, name: &str) -> R<()> {
+        let Some(dir) = self.mirror()? else {
+            return Ok(());
+        };
+        let target = dir.join(name);
+        let receipt = json!({"path":target});
+        let marker = self.root.join("config/mirrored.json");
+        if fs::read(marker)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<V>(&b).ok())
+            .as_ref()
+            == Some(&receipt)
+        {
+            return Ok(());
+        }
+        check(dir.is_dir() && fs::canonicalize(&dir)? == dir, "PATH")?;
+        if target.try_exists()? {
+            check(
+                target.symlink_metadata()?.is_file()
+                    && fingerprint(&target)? == fingerprint(&self.archive_path(name)?)?,
+                "EXISTS",
+            )?;
+        } else {
+            self.export_archive(name, &target)?;
+        }
+        self.write_marker("mirrored", receipt)
     }
 }
 
