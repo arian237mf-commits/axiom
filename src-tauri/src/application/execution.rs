@@ -176,7 +176,7 @@ impl Service<'_> {
     pub(crate) fn proposal(&self, p: &V) -> R<Proposal> {
         let day = date(&p["date"])?;
         let reserved = self.reserved_outside(day, day)?;
-        let mut plan = self.select_day(p, &reserved, &HashSet::new(), None)?;
+        let mut plan = self.select_day(p, &reserved, &HashSet::new(), None, None)?;
         // An expressly accepted workday can continue a commitment without
         // reserving the same item, minutes or completion credit a second time.
         if day > self.today && plan.total == 0 && plan.capacity > 0 && !reserved.is_empty() {
@@ -235,6 +235,7 @@ impl Service<'_> {
         assigned: &HashSet<String>,
         prior: &HashSet<String>,
         replacing: Option<Date>,
+        retained: Option<&V>,
     ) -> R<Proposal> {
         let day = date(&p["date"])?;
         let mode = s(&p["mode"]);
@@ -407,8 +408,20 @@ impl Service<'_> {
         } else {
             cap
         };
+        // A retained day must be checked against the same fresh candidate rules
+        // as a new proposal, even though it already owns these reservations.
+        let held = retained.map(|original| {
+            list(&original["blocks"])
+                .iter()
+                .map(|b| s(&b["id"]))
+                .collect::<HashSet<_>>()
+        });
+        let exclude = |key: &str| match &held {
+            Some(ids) => !ids.contains(key),
+            None => assigned.contains(key),
+        };
         for t in tasks {
-            if assigned.contains(s(&t["id"])) {
+            if exclude(s(&t["id"])) {
                 continue;
             }
             let due = date(&t["due_date"]).ok();
@@ -488,8 +501,11 @@ impl Service<'_> {
         }
         let review_limit = self.review_allowance(day)?;
         let fetch = assigned.len() as i64 + review_limit;
-        for r in self.query("SELECT r.*,coalesce(f.front,k.title,pr.title,r.front) title FROM review_items r LEFT JOIN flashcards f ON f.id=r.flashcard_id LEFT JOIN knowledge_nodes k ON k.id=r.node_id LEFT JOIN problem_records pr ON pr.id=r.problem_id WHERE f.deleted_at_ms IS NULL AND f.active IS NOT 0 AND (f.language_id IS NULL OR EXISTS(SELECT 1 FROM languages l WHERE l.id=f.language_id AND l.active IS NOT 0 AND l.deleted_at_ms IS NULL)) AND k.deleted_at_ms IS NULL AND pr.deleted_at_ms IS NULL AND r.deleted_at_ms IS NULL AND r.active IS NOT 0 AND r.due_date<=? ORDER BY r.due_date,r.priority DESC,r.id LIMIT ?",&[json!(day),json!(fetch)])?{
- if assigned.contains(s(&r["id"])){continue}
+        let review_ids = retained
+            .map(|original| json!(original["blocks"].to_string()))
+            .unwrap_or(V::Null);
+        for r in self.query("SELECT r.*,coalesce(f.front,k.title,pr.title,r.front) title FROM review_items r LEFT JOIN flashcards f ON f.id=r.flashcard_id LEFT JOIN knowledge_nodes k ON k.id=r.node_id LEFT JOIN problem_records pr ON pr.id=r.problem_id WHERE f.deleted_at_ms IS NULL AND f.active IS NOT 0 AND (f.language_id IS NULL OR EXISTS(SELECT 1 FROM languages l WHERE l.id=f.language_id AND l.active IS NOT 0 AND l.deleted_at_ms IS NULL)) AND k.deleted_at_ms IS NULL AND pr.deleted_at_ms IS NULL AND r.deleted_at_ms IS NULL AND r.active IS NOT 0 AND r.due_date<=?1 AND (?2 IS NULL OR r.id IN (SELECT json_extract(value,'$.id') FROM json_each(?2))) ORDER BY r.due_date,r.priority DESC,r.id LIMIT ?3",&[json!(day),review_ids,json!(fetch)])?{
+ if exclude(s(&r["id"])){continue}
  candidates.push(Candidate{id:s(&r["id"]).into(),title:s(&r["title"]).into(),review:true,minutes:None,due:date(&r["due_date"]).ok(),cutoff:None,fixed:false,created:n(&r["created_at_ms"]),factors:[0.5,1.,0.,1.,1.],blocked:None});}
         let weights = if self.settings["weights"].is_array() {
             serde_json::from_value(self.settings["weights"].clone())?
@@ -511,6 +527,47 @@ impl Service<'_> {
             review_left -= 1;
             true
         });
+        if let Some(original) = retained {
+            let mut result = Proposal {
+                capacity: cap,
+                windows: slots,
+                ..Default::default()
+            };
+            let available: HashMap<_, _> =
+                candidates.into_iter().map(|t| (t.id.clone(), t)).collect();
+            let completed=self.query("SELECT id FROM tasks WHERE status='done' AND deleted_at_ms IS NULL AND id IN (SELECT json_extract(value,'$.id') FROM json_each(?))",&[json!(original["blocks"].to_string())])?;
+            let done: HashSet<_> = completed.iter().map(|r| s(&r["id"])).collect();
+            for block in list(&original["blocks"]) {
+                let id = s(&block["id"]);
+                if done.contains(id) {
+                    continue;
+                }
+                let start = n(&block["start"]);
+                let end = n(&block["end"]);
+                let estimate = n(&block["estimate"]);
+                result.total += estimate;
+                let reason = match available.get(id) {
+                    None => Some("unavailable"),
+                    Some(t) if t.blocked.is_some() => t.blocked.as_deref(),
+                    Some(t) if end > t.cutoff.unwrap_or(i64::MAX) => Some("deadline"),
+                    Some(t)
+                        if t.minutes.unwrap_or(if t.review { 3 } else { 25 }) != estimate
+                            || end - start != estimate =>
+                    {
+                        Some("estimate_changed")
+                    }
+                    _ if !result.windows.iter().any(|(a, z)| *a <= start && end <= *z) => {
+                        Some("window_changed")
+                    }
+                    _ if result.total > cap => Some("capacity"),
+                    _ => None,
+                };
+                if let Some(reason) = reason {
+                    result.rejected.push((id.to_owned(), reason.to_owned()));
+                }
+            }
+            return Ok(result);
+        }
         let solve = if p["strategy"] == "greedy" {
             propose
         } else {
@@ -689,6 +746,8 @@ impl Service<'_> {
     fn trajectory(&self, input: &V, from: Date, strategy: &str, commit: bool) -> R<V> {
         let mut prior = HashSet::new();
         let mut seen = self.reserved_outside(from, from + Duration::days(6))?;
+        let mut claimed = seen.clone();
+        let mut retained_prior = HashSet::new();
         if input["redistribute"] != true {
             for row in self.query("SELECT coalesce(i.task_id,i.review_item_id) item FROM daily_plan_items i JOIN daily_plans d ON i.daily_plan_id=d.id WHERE d.local_date BETWEEN ?1 AND ?2 AND d.revision_no=(SELECT MAX(revision_no) FROM daily_plans x WHERE x.local_date=d.local_date)",&[json!(from),json!(from+Duration::days(6))])?{
             seen.insert(s(&row["item"]).to_owned());
@@ -715,30 +774,45 @@ impl Service<'_> {
                         }
                     }
                 }
-                let remaining = self.select_day(&verify, &seen, &prior, None);
-                let validity = match remaining {
-                    Err(e) if e.code == "UNKNOWN_CAPACITY" => None,
+                let remaining =
+                    self.select_day(&verify, &seen, &retained_prior, None, Some(&original));
+                let source_titles: HashMap<_, _> = list(&original["blocks"])
+                    .iter()
+                    .map(|b| (s(&b["id"]), s(&b["title"])))
+                    .collect();
+                let mut conflicts = vec![];
+                let known = match remaining {
+                    Err(e) if e.code == "UNKNOWN_CAPACITY" => false,
                     Err(e) => return Err(e),
-                    Ok(limit) => Some(
-                        n(&original["total"]) <= limit.capacity
-                            && list(&original["blocks"]).iter().all(|b| {
-                                limit
-                                    .windows
-                                    .iter()
-                                    .any(|(a, z)| *a <= n(&b["start"]) && n(&b["end"]) <= *z)
-                            }),
-                    ),
+                    Ok(checked) => {
+                        for (id, reason) in checked.rejected {
+                            conflicts.push(json!({"id":id,"reason":reason,"title":source_titles.get(id.as_str())}));
+                        }
+                        true
+                    }
                 };
                 for block in list(&original["blocks"]) {
-                    seen.insert(s(&block["id"]).to_owned());
-                    if strategy != "greedy"
-                        && validity == Some(true)
-                        && block["id"] != original["stretch"]
-                    {
-                        prior.insert(s(&block["id"]).to_owned());
+                    let id = s(&block["id"]).to_owned();
+                    seen.insert(id.clone());
+                    if !claimed.insert(id.clone()) {
+                        conflicts.push(json!({"id":id,"reason":"duplicate_reservation","title":block["title"]}));
                     }
                 }
-                plans.push(json!({"date":day,"status":"retained","fits_windows":validity,"minutes":original["total"]}));
+                // Only a still-feasible commitment can unlock a later day.
+                // The baseline never consumes conditional prerequisites.
+                let validity = known.then_some(conflicts.is_empty());
+                if validity == Some(true) {
+                    for block in list(&original["blocks"]) {
+                        if block["id"] != original["stretch"] && block["review"] != true {
+                            let id = s(&block["id"]).to_owned();
+                            retained_prior.insert(id.clone());
+                            if strategy != "greedy" {
+                                prior.insert(id);
+                            }
+                        }
+                    }
+                }
+                plans.push(json!({"date":day,"status":"retained","fits_windows":validity,"retained_conflicts":conflicts,"minutes":original["total"]}));
                 continue;
             }
             let result = match self.select_day(
@@ -746,6 +820,7 @@ impl Service<'_> {
                 &seen,
                 &prior,
                 (input["redistribute"] == true).then_some(from + Duration::days(6)),
+                None,
             ) {
                 Err(e) if e.code == "UNKNOWN_CAPACITY" => {
                     check(!existing.is_object(), "UNKNOWN_CAPACITY")?;
@@ -756,6 +831,8 @@ impl Service<'_> {
             };
             for block in &result.blocks {
                 seen.insert(block.id.clone());
+                claimed.insert(block.id.clone());
+                retained_prior.insert(block.id.clone());
                 if strategy != "greedy" {
                     prior.insert(block.id.clone());
                 }

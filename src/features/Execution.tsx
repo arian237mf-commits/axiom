@@ -379,12 +379,17 @@ export function Planner({
                     <p className="danger">
                       {day.fits_windows === false
                         ? tr(
-                            "زمان‌بندی قبلی با ظرفیت تازه ناسازگار است. بازتوزیع را بررسی کنید.",
-                            "Prior blocks conflict with current capacity. Review redistribution.",
+                            "زمان‌بندی قبلی با شرایط فعلی ناسازگار است. بازتوزیع را بررسی کنید.",
+                            "Prior blocks conflict with current constraints. Review redistribution.",
                           )
                         : tr("ظرفیت نامعلوم", "Capacity unknown")}
                     </p>
                   )}
+                  {day.retained_conflicts?.map((item: Row, i: number) => (
+                    <p key={i} className="danger">
+                      {item.title} · {l(item.reason)} · <bdi>{item.id}</bdi>
+                    </p>
+                  ))}
                   {day.plan && <Blocks p={day.plan} />}
                 </details>
               ))}

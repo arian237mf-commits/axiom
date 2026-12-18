@@ -2,6 +2,13 @@ export const names: Record<string, string> = {
   ...{
     stretch_task: "کار اضافی اختیاری",
     rolling: "تخصیص ترتیبی",
+    capacity: "ظرفیت",
+    unavailable: "دیگر قابل زمان‌بندی نیست",
+    deadline: "موعد زودتر از پایان کار",
+    window_changed: "خارج از بازهٔ مجاز",
+    duplicate_reservation: "رزرو تکراری",
+    estimate_changed: "تخمین زمان تغییر کرده است",
+    inactive: "غیرفعال",
     missed_fixed: "موعد ثابت گذشته",
     essential: "ضروری",
     expired: "تکرار منقضی",
