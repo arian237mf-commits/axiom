@@ -553,3 +553,109 @@ test("publication validation waits for a pending draft transaction", async ({
   await expect(validate).toBeEnabled();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+test("daily task filters search beyond the first hundred and clear cleanly", async ({
+  page,
+}) => {
+  await boot(page, "today");
+  const entries = Array.from({ length: 110 }, (_, i) => ({
+    table: "tasks",
+    data: { title: "row " + i, status: "todo", sort_order: i },
+  }));
+  entries.push({
+    table: "tasks",
+    data: { title: "كتاب ١٢", status: "blocked", sort_order: 120 },
+  });
+  await requestService(page, "bulk", { entries });
+  await page.reload();
+  await page
+    .getByRole("button", { name: "مسدود", exact: true })
+    .first()
+    .click();
+  await expect(
+    page.getByText("كتاب ١٢", { exact: true }).first(),
+  ).toBeVisible();
+  const search = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "کارها", exact: true }) })
+    .getByRole("searchbox")
+    .first();
+  await search.fill("ناموجود");
+  await expect(page.getByText("كتاب ١٢", { exact: true })).toHaveCount(0);
+  await search.fill("کتاب 12");
+  await expect(
+    page.getByText("كتاب ١٢", { exact: true }).first(),
+  ).toBeVisible();
+  await search.clear();
+  await expect(
+    page.getByText("كتاب ١٢", { exact: true }).first(),
+  ).toBeVisible();
+});
+
+test("dashboard opens the actual deadline and changes the report range without writing", async ({
+  page,
+}) => {
+  await boot(page, "dashboard");
+  const id = await requestService(page, "save", {
+    table: "tasks",
+    data: {
+      title: "open-source-task",
+      next_action: "source-step",
+      due_date: "2027-01-02",
+      status: "todo",
+      estimated_minutes: 15,
+    },
+  });
+  const rev = (await requestService(page, "health")).revision;
+  await page.reload();
+  const range = page.getByRole("button", { name: "۳۰ روز", exact: true });
+  const dates = range.locator("..").locator("[aria-live]");
+  const initial = await dates.innerText();
+  await range.click();
+  await expect(range).toHaveAttribute("aria-pressed", "true");
+  await expect(dates).not.toHaveText(initial);
+  await expect(dates).not.toContainText("در حال خواندن");
+  await page
+    .getByRole("button", { name: /open-source-task/ })
+    .first()
+    .click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toContainText(id);
+  await expect(sheet).toContainText("source-step");
+  await page.keyboard.press("Escape");
+  expect((await requestService(page, "health")).revision).toBe(rev);
+});
+
+test("Atlas filters the full ordered path and renders a bounded history window", async ({
+  page,
+}) => {
+  await boot(page, "knowledge");
+  const entries: object[] = Array.from({ length: 33 }, (_, i) => ({
+    table: "knowledge_nodes",
+    key: "$n" + i,
+    data: { title: "Root-" + i, sort_order: i },
+  }));
+  for (let i = 1; i <= 32; i++)
+    entries.push({
+      table: "knowledge_edges",
+      data: {
+        from_node_id: "$n" + (i - 1),
+        to_node_id: "$n" + i,
+        edge_type: "prerequisite",
+      },
+    });
+  await requestService(page, "bulk", { entries });
+  await page.reload();
+  await page.getByRole("button", { name: "فهرست مفاهیم بعدی" }).click();
+  const target = page.locator("article").filter({ hasText: "Root-32" });
+  await target.getByRole("button", { name: "مسیر کامل و شواهد" }).click();
+  await expect(target.getByText(/Root-31 · — \/ 3/)).toHaveCount(0);
+  await target.getByRole("button", { name: "مسیر بعدی" }).click();
+  await expect(target.getByText(/Root-31 · — \/ 3/)).toBeVisible();
+  await target.getByLabel("جست‌وجوی مسیر").fill("Root-12");
+  await target.getByLabel("فقط پیش‌نیازهای ناقص").check();
+  await expect(target.getByText(/Root-12 · — \/ 3/)).toBeVisible();
+  await expect(target.getByRole("button", { name: "مسیر بعدی" })).toHaveCount(
+    0,
+  );
+});

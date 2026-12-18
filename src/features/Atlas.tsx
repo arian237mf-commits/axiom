@@ -12,6 +12,139 @@ import ELK from "elkjs/lib/elk-api";
 import workerUrl from "elkjs/lib/elk-worker.min.js?url";
 import { useState, useEffect, useMemo } from "react";
 import { useApp, type Row } from "../app/context";
+type Point = { x: number; y: number };
+// One bounded entry, containing only structural IDs and geometry. Any topology
+// or input order change invalidates the positions. Never cache evidence or text.
+let priorLayout: { key: string; points: Point[] } | undefined;
+function Slice({
+  items,
+  render,
+  caption,
+}: {
+  items: Row[];
+  render: (r: Row, i: number) => React.ReactNode;
+  caption: string;
+}) {
+  const { tr } = useApp();
+  const [cursor, move] = useState(0);
+  const [source, reset] = useState(items);
+  if (source !== items) {
+    reset(items);
+    move(0);
+  }
+  const controls = items.length > 25 && (
+    <div className="line">
+      <button
+        aria-label={caption + " " + tr("قبلی", "Previous")}
+        disabled={!cursor}
+        onClick={() => move(cursor - 25)}
+      >
+        − 25
+      </button>
+      <span aria-live="polite">
+        {caption} · {cursor + 1} – {Math.min(items.length, cursor + 25)} /{" "}
+        {items.length}
+      </span>
+      <button
+        aria-label={caption + " " + tr("بعدی", "Next")}
+        disabled={cursor + 25 >= items.length}
+        onClick={() => move(cursor + 25)}
+      >
+        + 25
+      </button>
+    </div>
+  );
+  return (
+    <>
+      {controls}
+      {items.slice(cursor, cursor + 25).map(render)}
+    </>
+  );
+}
+
+function Ancestry({
+  detail,
+  jump,
+}: {
+  detail: Row;
+  jump: (title: string) => void;
+}) {
+  const { tr } = useApp();
+  const [openOnly, restrict] = useState(false),
+    [search, set] = useState("");
+  const rows = useMemo(
+    () =>
+      detail.ordered.filter(
+        (p: Row) =>
+          (!openOnly || (p.level ?? -1) < p.required) &&
+          p.title.toLowerCase().includes(search.trim().toLowerCase()),
+      ),
+    [detail, openOnly, search],
+  );
+  return (
+    <section>
+      <h3>
+        {tr("تمام پیش‌نیازها", "All prerequisites")} · {detail.path.length}
+      </h3>
+      <Slice
+        items={detail.next}
+        caption={tr("آماده برای بررسی", "Ready to explore")}
+        render={(p) => (
+          <button key={p.id} onClick={() => jump(p.title)}>
+            {tr("پیش‌نیاز بعدی", "Next prerequisite")} · {p.title}
+          </button>
+        )}
+      />
+      {detail.path.length > 0 && (
+        <div className="line">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => set(e.target.value)}
+            aria-label={tr("جست‌وجوی مسیر", "Search prerequisites")}
+            placeholder={tr("جست‌وجوی مسیر", "Search prerequisites")}
+          />
+          <label>
+            <input
+              type="checkbox"
+              checked={openOnly}
+              onChange={(e) => restrict(e.target.checked)}
+            />
+            {tr("فقط پیش‌نیازهای ناقص", "Only unmet prerequisites")}
+          </label>
+          <span>
+            {rows.length} / {detail.path.length}
+          </span>
+        </div>
+      )}
+      <Slice
+        caption={tr("مسیر", "Path")}
+        items={rows}
+        render={(p) => (
+          <p key={p.id}>
+            {p.title} · {p.level ?? "—"} / {p.required}{" "}
+            {(p.level ?? -1) < p.required &&
+              tr("نیاز به بررسی", "Needs review")}
+          </p>
+        )}
+      />
+      <h3>
+        {tr("تاریخچه", "History")} · {detail.history.length}
+      </h3>
+      <Slice
+        caption={tr("شواهد", "Evidence")}
+        items={detail.history}
+        render={(h, i) => (
+          <p key={i}>
+            {h.effective_date} · {h.title} ·{" "}
+            {h.verified ? h.claimed_level : tr("خوداظهاری", "Self-report")} ·{" "}
+            {h.notes}
+          </p>
+        )}
+      />
+    </section>
+  );
+}
 export default function Atlas() {
   const { state, tr, l, edit, run, notify } = useApp(),
     [expanded, expand] = useState<Row>(),
@@ -65,6 +198,39 @@ export default function Atlas() {
       setNodes([]);
       return;
     }
+    const key = JSON.stringify([
+      data.map((n) => n.id),
+      edges.map((e: Row) => [e.id, e.source, e.target]),
+    ]);
+    const place = (points: Point[]) =>
+      setNodes(
+        data.map((x, i) => ({
+          id: x.id,
+          position: {
+            x: (!force ? x.x : null) ?? points[i].x,
+            y: (!force ? x.y : null) ?? points[i].y,
+          },
+          data: { label: x.title + " · " + (x.level ?? "—") },
+          style: {
+            color: "var(--ink)",
+            background: "var(--card)",
+            border: "1px solid var(--accent)",
+            width: 170,
+          },
+        })),
+      );
+    if (
+      !force &&
+      data.every((x) => Number.isFinite(x.x) && Number.isFinite(x.y))
+    ) {
+      place(data.map((x) => ({ x: x.x, y: x.y })));
+      return;
+    }
+    if (!force && priorLayout?.key === key) {
+      place(priorLayout.points);
+      return;
+    }
+    setNodes([]);
     const elk = new ELK({ workerUrl });
     let alive = true;
     elk
@@ -83,23 +249,13 @@ export default function Atlas() {
         })),
       })
       .then((graph) => {
-        if (alive)
-          setNodes(
-            data.map((x, i) => ({
-              id: x.id,
-              position: {
-                x: (!force ? x.x : null) ?? graph.children![i].x!,
-                y: (!force ? x.y : null) ?? graph.children![i].y!,
-              },
-              data: { label: x.title + " · " + (x.level ?? "—") },
-              style: {
-                color: "var(--ink)",
-                background: "var(--card)",
-                border: "1px solid var(--accent)",
-                width: 170,
-              },
-            })),
-          );
+        if (!alive) return;
+        const result = new Map(
+          graph.children!.map((n) => [n.id, { x: n.x!, y: n.y! }]),
+        );
+        const points = data.map((n) => result.get(n.id)!);
+        priorLayout = { key, points };
+        place(points);
       })
       .catch(() => {
         if (alive) notify("ELK");
@@ -114,6 +270,7 @@ export default function Atlas() {
     if (page) {
       expand({ ...page, q, revision: state.revision });
       hide([]);
+      inspect(undefined);
       filter(q);
     }
   };
@@ -125,6 +282,10 @@ export default function Atlas() {
           placeholder={tr("جست‌وجوی مفهوم", "Find a concept")}
           value={query}
           onChange={(e) => filter(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing)
+              void loadPage(0, query);
+          }}
         />
         <select
           aria-label={l("areas")}
@@ -215,81 +376,68 @@ export default function Atlas() {
           </ReactFlow>
         </div>
       )}
-      {data.map((k) => {
-        const missing = links
-          .filter(
-            (e: Row) => e.to_node_id === k.id && e.edge_type === "prerequisite",
-          )
-          .map((e: Row) => {
-            const source = all.find((x: Row) => x.id === e.from_node_id);
-            return (source?.level ?? -1) < (e.required_level ?? 3)
-              ? source?.title || "?"
-              : "";
-          })
-          .filter(Boolean);
-        return (
-          <article key={k.id}>
-            <button onClick={() => edit("knowledge_nodes", k)}>
-              {k.title} · {k.level ?? "—"}
-            </button>
-            <small>
-              {k.effective_date}{" "}
-              {k.stale === 1 && tr("شاهد قدیمی", "Older evidence")} ·{" "}
-              {tr("جلسه", "Sessions")} {k.sessions} · {tr("مرور", "Review")}{" "}
-              {k.due || "—"} · {tr("آخرین مرور", "Last review")}{" "}
-              {k.last_review || "—"} ·{" "}
-              {missing.length
-                ? tr("پیش‌نیازهای باز", "Open prerequisites") +
-                  " · " +
-                  missing.join("، ")
-                : tr("در نمای فعلی مانعی دیده نشد", "No blocker in this view")}
-            </small>
-            <button
-              onClick={async () => {
-                if (detail?.id === k.id) inspect(undefined);
-                else {
-                  const d = await run("path_for", { id: k.id }, true);
-                  if (d) inspect({ ...d, id: k.id, rev: state.revision });
-                }
-              }}
-            >
-              {tr("مسیر کامل و شواهد", "Full prerequisites and evidence")}
-            </button>
-            {detail?.id === k.id && detail?.rev === state.revision && (
-              <section>
-                <h3>
-                  {tr("تمام پیش‌نیازها", "All prerequisites")} ·{" "}
-                  {detail?.path.length}
-                </h3>
-                {detail?.next.map((p: Row) => (
-                  <button key={p.id} onClick={() => loadPage(0, p.title)}>
-                    {tr("پیش‌نیاز بعدی", "Next prerequisite")} · {p.title}
-                  </button>
-                ))}
-                {detail?.ordered.map((p: Row) => (
-                  <p key={p.id}>
-                    {p.title} · {p.level ?? "—"} / {p.required}{" "}
-                    {(p.level ?? -1) < p.required &&
-                      tr("نیاز به بررسی", "Needs review")}
-                  </p>
-                ))}
-                <h3>
-                  {tr("تاریخچه", "History")} · {detail?.history.length}
-                </h3>
-                {detail?.history.map((h: Row, i: number) => (
-                  <p key={i}>
-                    {h.effective_date} · {h.title} ·{" "}
-                    {h.verified
-                      ? h.claimed_level
-                      : tr("خوداظهاری", "Self-report")}{" "}
-                    · {h.notes}
-                  </p>
-                ))}
-              </section>
-            )}
-          </article>
-        );
-      })}
+      <Slice
+        items={data}
+        caption={tr("فهرست مفاهیم", "Concept list")}
+        render={(k) => {
+          const missing = links
+            .filter(
+              (e: Row) =>
+                e.to_node_id === k.id && e.edge_type === "prerequisite",
+            )
+            .map((e: Row) => {
+              const source = all.find((x: Row) => x.id === e.from_node_id);
+              return (source?.level ?? -1) < (e.required_level ?? 3)
+                ? source?.title || "?"
+                : "";
+            })
+            .filter(Boolean);
+          return (
+            <article key={k.id}>
+              <button onClick={() => edit("knowledge_nodes", k)}>
+                {k.title} · {k.level ?? "—"}
+              </button>
+              <small>
+                {k.effective_date}{" "}
+                {k.stale === 1 && tr("شاهد قدیمی", "Older evidence")} ·{" "}
+                {tr("جلسه", "Sessions")} {k.sessions} · {tr("مرور", "Review")}{" "}
+                {k.due || "—"} · {tr("آخرین مرور", "Last review")}{" "}
+                {k.last_review || "—"} ·{" "}
+                {missing.length
+                  ? tr("پیش‌نیازهای باز", "Open prerequisites") +
+                    " · " +
+                    missing.join("، ")
+                  : tr(
+                      "در نمای فعلی مانعی دیده نشد",
+                      "No blocker in this view",
+                    )}
+              </small>
+              <button
+                onClick={async () => {
+                  if (detail?.id === k.id) inspect(undefined);
+                  else {
+                    const d = await run("path_for", { id: k.id }, true);
+                    if (d) inspect({ ...d, id: k.id, rev: state.revision });
+                  }
+                }}
+              >
+                {tr("مسیر کامل و شواهد", "Full prerequisites and evidence")}
+              </button>
+              {detail?.id === k.id && detail?.rev === state.revision && (
+                <Ancestry
+                  detail={detail}
+                  jump={(title) => {
+                    choose("");
+                    select("");
+                    due(false);
+                    void loadPage(0, title);
+                  }}
+                />
+              )}
+            </article>
+          );
+        }}
+      />
     </section>
   );
 }

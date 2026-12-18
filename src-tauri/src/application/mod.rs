@@ -36,6 +36,58 @@ impl Service<'_> {
         } else {
             "deleted_at_ms IS NULL"
         };
+        if t == "tasks" && p["task_view"].is_object() {
+            let view = &p["task_view"];
+            let mut condition = filter.to_owned();
+            let mut args = Vec::new();
+            match s(&view["bucket"]) {
+                "" | "all" => (),
+                "inbox" | "blocked" | "in_progress" | "done" | "cancelled" => {
+                    condition.push_str(" AND status=?");
+                    args.push(view["bucket"].clone());
+                }
+                "backlog" => condition.push_str(" AND due_date IS NULL AND status='todo'"),
+                "today" | "upcoming" => {
+                    condition.push_str(if view["bucket"] == "today" {
+                        " AND due_date=?"
+                    } else {
+                        " AND due_date>?"
+                    });
+                    args.push(json!(self.today));
+                }
+                "overdue" => {
+                    condition.push_str(
+                        " AND status NOT IN ('cancelled','done') AND (due_date<? OR due_at_ms<?)",
+                    );
+                    args.extend([json!(self.today), json!(self.now)]);
+                }
+                "deferred" => {
+                    condition
+                        .push_str(" AND status NOT IN ('cancelled','done') AND snoozed_until>?");
+                    args.push(json!(self.today));
+                }
+                _ => return Err(err("QUERY")),
+            }
+            if !s(&view["area"]).is_empty() {
+                condition.push_str(" AND area_id=?");
+                args.push(view["area"].clone());
+            }
+            let query = dashboard::normalize(s(&view["q"]));
+            check(query.len() < 512, "QUERY")?;
+            if !query.is_empty() {
+                condition.push_str(" AND instr(normalize(title||' '||coalesce(description,'')||' '||coalesce(next_action,'')||' '||status||' '||coalesce(due_date,'')||' '||coalesce(priority,'')||' '||id),?)>0");
+                args.push(json!(query));
+            }
+            let total = n(&self.one(
+                &format!("SELECT count(*) count FROM tasks WHERE {condition}"),
+                &args,
+            )?["count"]);
+            args.push(json!(offset));
+            let items=self.query(&format!("SELECT * FROM tasks WHERE {condition} ORDER BY sort_order IS NULL,sort_order,updated_at_ms DESC,id LIMIT 100 OFFSET ?"),&args)?;
+            return Ok(
+                json!({"items":items,"total":total,"next_cursor":(offset.saturating_add(100)<total).then_some(offset.saturating_add(100))}),
+            );
+        }
         let order = if t == "tasks" {
             "sort_order IS NULL,sort_order,updated_at_ms DESC,id"
         } else {
@@ -47,7 +99,7 @@ impl Service<'_> {
         )?;
         let total = scalar(self.db, &format!("SELECT count(*) FROM {t} WHERE {filter}"))?;
         Ok(
-            json!({"items":items,"total":total,"next_cursor":(offset+100<total).then_some(offset+100)}),
+            json!({"items":items,"total":total,"next_cursor":(offset.saturating_add(100)<total).then_some(offset.saturating_add(100))}),
         )
     }
     pub(crate) fn state(&self, p: &V, demo: bool) -> R<V> {

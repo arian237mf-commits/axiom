@@ -449,7 +449,19 @@ export function TaskList() {
     <>
       <section>
         <div className="line">
-          {["all", "inbox", "today", "upcoming", "backlog", "done"].map((k) => (
+          {[
+            "all",
+            "inbox",
+            "today",
+            "upcoming",
+            "backlog",
+            "in_progress",
+            "blocked",
+            "deferred",
+            "overdue",
+            "done",
+            "cancelled",
+          ].map((k) => (
             <button
               key={k}
               className={view === k ? "chosen" : ""}
@@ -520,17 +532,7 @@ export function TaskList() {
       )}
       <Records
         t="tasks"
-        filter={(r) =>
-          (!area || r.area_id === area) &&
-          (view === "all" ||
-            (view === "today"
-              ? r.due_date === state.today
-              : view === "upcoming"
-                ? r.due_date > state.today
-                : view === "backlog"
-                  ? !r.due_date && r.status === "todo"
-                  : r.status === view))
-        }
+        taskView={{ bucket: view, area }}
         custom={(r) => (
           <>
             {!["done", "cancelled"].includes(r.status) && (

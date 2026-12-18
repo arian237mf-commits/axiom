@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Trash2, Pencil } from "lucide-react";
-import { catalog } from "../contracts/api";
+import { api, catalog } from "../contracts/api";
 import { useApp, Modal, Field, internal, type Row } from "../app/context";
 export function Editor({
   table: t,
@@ -62,41 +62,84 @@ export function Records({
   t,
   custom,
   filter,
+  taskView,
   readonly = false,
 }: {
   t: string;
   custom?: (r: Row) => React.ReactNode;
+  taskView?: { bucket: string; area: string };
   filter?: (r: Row) => boolean;
   readonly?: boolean;
 }) {
-  const { l, tr, rows, edit, run, fmt, state } = useApp();
-  const [q, set] = useState(""),
-    [page, changePage] = useState<{
-      offset: number;
-      items: Row[];
-      rev: number;
-    }>();
-  const offset = page?.rev === state.revision ? page.offset : 0;
-  const next = async (o: number) => {
-    if (!o) {
-      changePage(undefined);
-      return;
-    }
-    const v = await run("list", { table: t, offset: o }, true);
-    if (v) changePage({ offset: o, items: v.items, rev: state.revision });
-  };
-  const items = (offset && page ? page.items : rows(t)).filter(
-    (x) =>
+  const { l, tr, rows, edit, fmt, state, notify, run } = useApp();
+  const [q, set] = useState("");
+  const [cursor, changePage] = useState({ key: "", offset: 0 });
+  const [result, show] = useState<{
+    key: string;
+    offset: number;
+    items: Row[];
+    total: number;
+  }>();
+  const [failure, failed] = useState("");
+  const bucket = taskView?.bucket,
+    area = taskView?.area;
+  const search = taskView ? q.trim() : "";
+  const remote = !!taskView && (!!search || !!area || bucket !== "all");
+  const key = JSON.stringify([
+    t,
+    state.revision,
+    state.today,
+    bucket,
+    area,
+    search,
+  ]);
+  const offset = cursor.key === key ? cursor.offset : 0;
+  const pending = remote || offset > 0;
+  const page =
+    result?.key === key && result.offset === offset ? result : undefined;
+  const requestKey = key + "." + offset;
+  useEffect(() => {
+    if (!pending) return;
+    let active = true;
+    const timer = setTimeout(
+      () => {
+        failed("");
+        api("list", {
+          table: t,
+          offset,
+          task_view: bucket ? { bucket, area, q: search } : undefined,
+        })
+          .then((v) => {
+            if (active) show({ ...v, key, offset });
+          })
+          .catch((e) => {
+            if (active) {
+              failed(requestKey);
+              notify(e?.code || "DATA");
+            }
+          });
+      },
+      search ? 150 : 0,
+    );
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [pending, key, t, offset, search, bucket, area, requestKey, notify]);
+  const total = (pending ? page?.total : state.data[t]?.total) ?? 0;
+  const next = (o: number) => changePage({ key, offset: o });
+  const items: Row[] = (pending ? (page?.items ?? []) : rows(t)).filter(
+    (x: Row) =>
       (!filter || filter(x)) &&
-      JSON.stringify(x).toLowerCase().includes(q.toLowerCase()),
+      (taskView || JSON.stringify(x).toLowerCase().includes(q.toLowerCase())),
   );
   const writable = !catalog[t].internal && !readonly;
   return (
     <section>
       <div className="line">
         <h2>{l(t)}</h2>
-        <span className="badge">{state.data[t]?.total ?? 0}</span>
-        {rows(t).length > 5 && (
+        <span className="badge">{pending && !page ? "—" : total}</span>
+        {(rows(t).length > 5 || q.length > 0) && (
           <input
             className="short"
             type="search"
@@ -113,7 +156,10 @@ export function Records({
           </button>
         )}
       </div>
-      {!items.length && (
+      {pending && !page && failure !== requestKey && (
+        <p role="status">{tr("در حال خواندن…", "Loading…")}</p>
+      )}
+      {!items.length && (!pending || page) && (
         <p className="empty">
           {tr("موردی برای نمایش نیست", "No entries to display")}
         </p>
@@ -178,7 +224,7 @@ export function Records({
           </details>
         </article>
       ))}
-      {(state.data[t]?.total || 0) > 100 && (
+      {(total || 0) > 100 && (
         <footer>
           {offset > 0 && (
             <button onClick={() => next(offset - 100)}>
@@ -186,9 +232,9 @@ export function Records({
             </button>
           )}
           <bdi>
-            {offset + 1} – {Math.min(offset + 100, state.data[t].total)}
+            {offset + 1} – {Math.min(offset + 100, total)}
           </bdi>
-          {offset + 100 < state.data[t].total && (
+          {offset + 100 < total && (
             <button onClick={() => next(offset + 100)}>
               {tr("بعدی", "Next")}
             </button>

@@ -283,7 +283,37 @@ export function Dashboard() {
   const [zone, setZone] = useState(
     Intl.DateTimeFormat().resolvedOptions().timeZone,
   );
+  const [period, selectPeriod] = useState<"week" | "month">("week");
+  const [monthly, setMonthly] = useState<Row>();
+  const [record, inspect] = useState<Row>();
   const d = state.dashboard;
+  const { busy, notify } = useApp();
+  useEffect(() => {
+    if (period !== "month") return;
+    let active = true;
+    api("dashboard", { period: "month" })
+      .then((v) => {
+        if (active)
+          setMonthly({
+            revision: state.revision,
+            today: state.today,
+            report: v.report,
+          });
+      })
+      .catch((e) => {
+        if (active) {
+          selectPeriod("week");
+          notify(e?.code || "DATA");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [period, state.today, state.revision, notify]);
+  const showTask = async (id: string) => {
+    const row = await run("record", { table: "tasks", id }, true);
+    if (row) inspect({ ...row, readRevision: state.revision });
+  };
   if (!d) return null;
   const Next = fa ? ChevronLeft : ChevronRight;
   const nav = d.navigation;
@@ -294,7 +324,12 @@ export function Dashboard() {
         nav.state !== "pause" &&
         (nav.capacity == null || nav.actions.some((x: Row) => x.id === t.id)),
     ),
-    r = d.report,
+    r =
+      period === "month" &&
+      monthly?.revision === state.revision &&
+      monthly?.today === state.today
+        ? monthly.report
+        : d.report,
     fresh = !d.mission;
   const start = async () => {
     if (!state.focus && task) {
@@ -325,7 +360,7 @@ export function Dashboard() {
         </div>
         {d.tasks.map((t: Row, i: number) => (
           <article key={t.id}>
-            <button className="plain" onClick={() => go("today")}>
+            <button className="plain" onClick={() => showTask(t.id)}>
               <span className="badge">{i + 1}</span>
               {t.title} · {t.estimated_minutes ?? "—"}′
             </button>
@@ -435,7 +470,9 @@ export function Dashboard() {
         </div>
         {d.deadlines.map((v: Row) => (
           <article key={v.id}>
-            {v.title} · {fmt(v.due_date)}
+            <button className="plain" onClick={() => showTask(v.id)}>
+              {v.title} · {fmt(v.due_date)}
+            </button>
           </article>
         ))}
       </section>
@@ -487,6 +524,40 @@ export function Dashboard() {
           <h2>{tr("گام پیشنهادی", "Recommended action")}</h2>
           <span className="badge">{l(nav.state)}</span>
           <b>{nav.recommended?.title ?? "—"}</b>
+          {nav.recommended && !nav.recommended.review && (
+            <button
+              disabled={busy}
+              onClick={() => showTask(nav.recommended.id)}
+            >
+              {tr("مشاهده کار", "View task")}
+            </button>
+          )}
+          {nav.recommended &&
+            !state.focus &&
+            nav.state !== "recovery" &&
+            nav.state !== "pause" && (
+              <button
+                disabled={busy}
+                onClick={async () => {
+                  if (nav.recommended.review) {
+                    go("study");
+                    return;
+                  }
+                  if (
+                    await run("start", {
+                      task_id: nav.recommended.id,
+                      resource_id: nav.recommended.resource_id,
+                      mode: "quick",
+                    })
+                  )
+                    go("focus");
+                }}
+              >
+                {nav.recommended.review
+                  ? tr("مرور کارت‌ها", "Review cards")
+                  : tr("شروع گام پیشنهادی", "Start recommended action")}
+              </button>
+            )}
           <button
             className="push"
             onClick={() =>
@@ -640,6 +711,52 @@ export function Dashboard() {
             )}
           </button>
         </section>
+      )}
+      {record && record.readRevision === state.revision && (
+        <Modal title={record.title} close={() => inspect(undefined)}>
+          <p>{record.description}</p>
+          <p>
+            {l("status")} · {l(record.status)} · {l("priority")} ·{" "}
+            {record.priority ? l(record.priority) : "—"}
+          </p>
+          <p>
+            {l("due_date")} · {fmt(record.due_date)} {record.due_time}
+          </p>
+          <p>
+            {l("next_action")} · {record.next_action || "—"}
+          </p>
+          <p>
+            {l("estimated_minutes")} · {record.estimated_minutes ?? "—"}
+          </p>
+          <small>
+            <bdi>{record.id}</bdi>
+          </small>
+          <button onClick={() => go("today")}>{l("today")}</button>
+        </Modal>
+      )}
+      {(!prefs.hide_areas || !prefs.hide_week) && (
+        <div className="line">
+          <span>{tr("بازهٔ زمان و خروجی‌ها", "Time and output period")}</span>
+          <button
+            aria-pressed={period === "week"}
+            className={period === "week" ? "chosen" : ""}
+            onClick={() => selectPeriod("week")}
+          >
+            {tr("۷ روز", "7 days")}
+          </button>
+          <button
+            aria-pressed={period === "month"}
+            className={period === "month" ? "chosen" : ""}
+            onClick={() => selectPeriod("month")}
+          >
+            {tr("۳۰ روز", "30 days")}
+          </button>
+          <small aria-live="polite">
+            {period === "month" && r === d.report
+              ? tr("در حال خواندن…", "Loading…")
+              : fmt(r.from) + " – " + fmt(r.to)}
+          </small>
+        </div>
       )}
       <div className="grid widgets">
         {(prefs.reverse_widgets
