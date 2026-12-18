@@ -26,7 +26,7 @@ See evidence/qa3-pnpm-audit.txt and evidence/qa3-cargo-audit.txt. Recheck the ad
 
 ## QA3 controls and evidence
 
-The browser suite aborts external HTTP(S) requests and checks the captured origin list after each case. All 19 cases passed. This harness uses loopback IPC and does not observe a packaged WebView2 process. The Rust and web production directories use local assets. The dynamic routing test and the independent Rust service tests cannot exclude networking by Windows components.
+The browser suite aborts external HTTP(S) requests and checks the captured origin list after each case. All 35 cases passed. This harness uses loopback IPC and does not observe a packaged WebView2 process. The Rust and web production directories use local assets. The dynamic routing test and the independent Rust service tests cannot exclude networking by Windows components.
 
 Three preliminary Server builds at b7697e1, 7cc9b52 and ff77ff6 each observed one non-loopback TCP connection in the app-owned process tree at an idle snapshot. The probes then in use did not identify the owner, destination, contents or direction of initiation. The runner used only synthetic inputs. No inference about disclosure of user information follows from these snapshots. See evidence/qa3-preliminary-windows.txt.
 
@@ -34,9 +34,13 @@ Beginning with 1bb398f, AXIOM explicitly asks both main and companion WebView2 i
 
 Graph import uses reference substitution and an acyclicity pass before writing. Batch undo verifies action type and current revision. Recovery confirmation replays edits and compares the preview fingerprint. These are consistency checks within a local trust boundary. They do not authenticate another user or encrypt a backup.
 
-## Observed network defect · NFR-09
+## Network observations and remaining qualification · NFR-09
 
-The delivered build 49bf60b showed three established non-loopback TCP connections owned by WebView2 on port 443 in one idle sample. One connection was present in each dashboard-only sample, including after 60 seconds. The app's main process owned none of the observed connections. See evidence/qa3-windows.txt. The flags did not eliminate background traffic. Treat the packaged privacy requirement as failed until fixed and verified. The snapshots establish neither the contents nor whether the connections were initiated by client or peer. There was no owner data on the runner. Keep real records out of this build.
+The earlier build 49bf60b showed three established non-loopback TCP connections owned by WebView2 on port 443 in one idle sample. One connection was present in each dashboard-only sample, including after 60 seconds. The app's main process owned none of the observed connections. See evidence/qa3-49bf60b-windows.txt. Background flags alone did not eliminate those connections. The snapshots establish neither the contents nor whether the connections were initiated by client or peer. There was no owner data on the runner. Keep real records out of this build.
+
+Both WebView2 entry points now request local-only host resolution with loopback and Tauri host exceptions. On f8106e4 the connected Windows Server run found zero established or connecting non-loopback TCP sockets in all six snapshots across Analytics, Knowledge, Dashboard, idle, relaunch and the steady dashboard. Earlier samples remain available for comparison. Different hosted runners and runtime versions preclude attributing the change solely to the resolver rule. These snapshots cannot exclude DNS, UDP, literal-IP traffic, OS services or short-lived connections. NFR-09 and AT-30 still require monitored and disconnected client runs.
+
+B23 verifies that hostile HTML does not execute in the rendered note. The downloaded Markdown preserves the original source including HTML. Treat a raw export as untrusted input to other viewers. B27 verifies explicit cross-workspace mapping without copying a resource's notes or local ID. Graph descriptions and free text may contain user-supplied sensitive content.
 
 ## Open security gates
 

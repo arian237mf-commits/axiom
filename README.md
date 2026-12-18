@@ -14,15 +14,17 @@
 
 ## Evaluate the unsigned installer
 
+[QA3 downloads and verified checksums](docs/QA3_ARTIFACTS.md) · [Release gates](docs/RELEASE_READINESS.md)
+
 Compare the downloaded file to SHA256SUMS.txt before any test. A checksum alone cannot authenticate an unsigned publisher. Respect OS and organization security controls. The **QA3 MSVC** build uses NSIS, installs per user under %LOCALAPPDATA%\AXIOM and includes the x64 Microsoft Evergreen offline installer. It attempts local runtime setup if the runtime is absent. Use the Start menu entry AXIOM. The installer and app use different directories. A later release with the same application identifier may open the same data.
 
-The Dashboard suggests a local zone. Confirm it, or use Settings. Verify the Persian or Gregorian calendar, first weekday and preferences. Create or import an annual draft in Goals. Editing and importing alone do not publish anything. Schedule a day, confirm a proposal, start Focus and explicitly finish. Periodic reviews are snapshots of recorded data. The optional demo workspace has separate storage. **Do not test restore or reset with personal data.** Archives are unencrypted and include journal entries and history. Linked files stay outside backups. Backup safety and local retention are described in DATA_MODEL.md.
+The Dashboard suggests a local zone. Confirm it, or use Settings. Verify the Persian or Gregorian calendar, first weekday and preferences. Create or import an annual draft in Goals. Editing and importing alone do not publish anything. Schedule a day, confirm a proposal, start Focus and explicitly finish. Periodic reviews are snapshots of recorded data. The optional demo workspace has separate storage. **Do not test restore or reset with personal data.** Archives are unencrypted and include journal entries and history. Linked files stay outside backups. Backup safety and local retention are described in docs/DATA_MODEL.md.
 
 ## Toolchain and tests
 
 Working portable environment was Debian 13 x64, Node 24.22.3, pnpm 11.25.0, Rust 1.100.1, Tauri CLI 2.13.1, Playwright 1.66.0 and Chromium 156.0.8078.79. The lockfiles pin all package resolutions. Use a trusted development machine with dependencies or package caches available. Development tools need downloads during first setup. Release-mode UI assets including fonts and the graph worker are local.
 
-Run from the repository root. On Windows use a matching Rust stable MSVC host, Microsoft C++ Build Tools with Desktop development with C++ and Windows SDK, and WebView2. See [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) and [installer guide](https://v2.tauri.app/distribute/windows-installer/). The Windows script scripts/verify.ps1 automates the checks below. It is pending Windows execution.
+Run from the repository root. On Windows use a matching Rust stable MSVC host, Microsoft C++ Build Tools with Desktop development with C++ and Windows SDK, and WebView2. See [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) and [installer guide](https://v2.tauri.app/distribute/windows-installer/). The Windows script scripts/verify.ps1 automates the checks below on the hosted runner. See docs/TEST_REPORT.md for the tested revision.
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -40,7 +42,7 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-Set CHROMIUM to an installed Chromium executable to use it instead of downloading Playwright Chromium. Leave port 5173 available. Browser tests start the test harness on a temporary database and bind only the development UI to loopback. Opening the Vite dev URL alone cannot operate the backend. Stop the test process before starting a Tauri dev session.
+Set CHROMIUM to an installed Chromium executable to use it instead of downloading Playwright Chromium. Leave port 5173 available. Browser tests start the test harness on a temporary database. For a release check, run pnpm build and set AXIOM_E2E_BUNDLE=1 before pnpm test:e2e. This mode serves compiled assets from a fresh loopback listener. The default uses the development UI. Opening the Vite dev URL alone cannot operate the backend. Stop the test process before starting a Tauri dev session.
 
 ```powershell
 pnpm tauri dev

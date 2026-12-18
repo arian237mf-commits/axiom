@@ -1,6 +1,6 @@
 # Windows release checklist
 
-**Production release blocked.** Use MSVC build 49bf60b30303fadfc0bb7c56a1145a0cdb59de8c for this matrix. Its [hosted Windows Server job](https://github.com/arian237mf-commits/axiom/actions/runs/50172309224) has a separate scope from Windows 10 and 11. TEST_REPORT.md records observed results. The previous QA2 package came from 9b2d58aba94b48eef0f9ad60e01ef471305c91e8. Earlier references to 8dba2c8 did not identify the package tested by that job.
+**Production release blocked.** Use MSVC build f8106e417dd4f3af555788c8e21a874b2ff2b73a for this matrix. Its [hosted Windows Server job](https://github.com/arian237mf-commits/axiom/actions/runs/50194482299) has a separate scope from Windows 10 and 11. TEST_REPORT.md records observed results. The previous QA2 package came from 9b2d58aba94b48eef0f9ad60e01ef471305c91e8. Earlier references to 8dba2c8 did not identify the package tested by that job.
 
 ## Prepare
 
@@ -62,3 +62,6 @@ For every check record case ID, package SHA-256, environment, preconditions, obs
 4. Start a timer, enable and disable the widget repeatedly and inspect process membership. Verify one shortcut registration and clean release under simulated conflicts. Reopen by tray while a different display is disconnected. Exercise hardware sleep, clock shifts and manual time correction, ensuring uncertain gaps are excluded.
 5. With a recurring exam, a due task and a review, check nearest wake, quiet hours across midnight, snooze and category disable. A deferred task must not emit today's undated-time prompt. Verify no journal or private activity details are visible on the lock screen.
 6. Run the input sequences in SYSTEM_SCENARIOS.md through the installed interface and compare record IDs through an export. Keep the reference service test results separate from client outcomes. Capture unexpected differences and rerun after each fix.
+
+7. Use a synthetic QA2 profile with one solved problem and a retry sharing its exercise identifier. Save the pre-upgrade backup outside the installed directory. After upgrade, add two more attempts, one independent and one assisted. Confirm all four records, one unique exercise and the two chosen attempt categories. Restart, back up, restore and check again. Older programs must use a separate copy of the old profile.
+8. Import a graph twice into two independent, empty profiles. Use the resource-title option in one transfer and match the local resource deliberately. Inspect the preview and cancel once, then confirm. Verify the intended association, no attached files and no assessment claims. Use the virtual table, arrow keys, End, Home, Page Down and Enter to check the last concept and its full path across graph pages.

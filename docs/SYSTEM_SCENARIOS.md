@@ -21,3 +21,14 @@ J · j_temporary_exception | Active plan, temporary 10,000-basis-point allocatio
 - `loop_regressions.rs` exercises a graph larger than a page, a cyclic bulk import, conflicting task undo, incompatible measurements, alert wake-up, restart data, all five review periods and an explicit follow-up.
 - `qualification3.rs` exercises 320 generated inputs, task status boundaries, all graph edge types, overrides, recovery edit authorization and optional work. `optimizer.rs` tests split dependencies and conditional reservations through real completion calls.
 - AT-01 through AT-40 retain their own classifications in REQUIREMENTS_TRACEABILITY.md. These ten scenarios supplement that ledger. B16 follows a prerequisite outside the first graph page, B17 saves all five review periods with only one requested follow-up, B18 pages to record 126 without writing and B19 disables validation while the real draft response is held. They do not establish interactive Windows usability, offline runtime behavior or general mathematical optimality.
+
+## Additional browser regressions on the packaged application sources
+
+- B20 and B21 exercise a filtered task beyond the first hundred, a real dashboard deadline, and a report period change with an unchanged revision.
+- B22 through B25 verify a 32-step path, mixed RTL and LTR notes, replacement evidence and a solved exercise with repeated attempts and separate error records.
+- B26 starts with an editable concept sequence. Cancellation leaves the revision unchanged. Confirmation creates three unknown concepts with two prerequisite links. B27 transfers graph JSON between independent workspaces. Confirmation stays disabled while references remain unresolved. Destination IDs are local and sensitive resource notes stay out of the file. B28 navigates 500 concepts with a bounded DOM, opens the last path and leaves the revision unchanged.
+
+- B29 and B30 verify the selected roadmap source, scenario switch with unchanged revision, dashboard widget order and last backup metadata after reload.
+- B31 and B32 verify cancellation before idea conversion, subsequent draft creation and JSON export, plus a custom policy and a review cap that leaves an overdue item available later.
+- B33 publishes only inside a disposable fixture. The operational recommendation, accepted task, running timer and version match. B34 tests minimap, keyboard zoom, collapse and a drag with a persisted position.
+- B35 moves a deadline earlier than an accepted block. The weekly preview shows the conflict with the task title and ID, while leaving the revision unchanged. The four tests in commitments.rs also cover a changed estimate, a hard knowledge link, a disabled card, a time-zone change, explicit redistribution and a nine-task dependency chain across seven dates.

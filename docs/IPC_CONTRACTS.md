@@ -54,10 +54,16 @@ Operation | Input and result | Write boundary
 navigate | Optional input window, mode and limits. Returns active version, revision, current local date, missing data, reasons, proposed blocks, requirements and source IDs. | Read. Resolves existing calendar and evidence records at the time of the call.
 proposal, preview_week | Strategy, dates and optional limits. A day may have one manual or stretch selection. Weeks expose day status, conditional reservations, trial tuples and an acceptance fingerprint. | Preview. A week rolls back speculative records.
 accept, accept_week | Original input and returned proposal | Recompute on the server. A changed preview fails. Only explicit redistribution replaces accepted days.
-path_for, atlas_page, graph_export | Node ID or offset and query. Path includes original rows, topological order, edges, next prerequisites and history. Export returns version 1 graph JSON. | Reads. Import uses validated bulk entries with temporary reference keys in one transaction.
+path_for, atlas_page, graph_export | Node ID or offset and query. Path includes original rows, topological order, edges, next prerequisites and history. Export returns version 1 graph JSON. include_references=true adds optional bindings with field, title and source graph node keys. The import preview requires a local mapping or explicit omission for each binding. | Reads. Import uses validated bulk entries with temporary reference keys in one transaction.
 version_scores | Version ID, with the historical target snapshot and source lineage in the result | Read. A later observation is excluded from a closed version.
 change_tasks, undo_tasks | Selected task IDs and batch edit, then returned change event IDs for undo | One transaction. Reject obsolete revisions and ineligible rows.
 review_summary, record_review | Period, optional dates, reflection, decisions, next action and explicit create_followup flag | Summary reads only. Saving a follow-up and the review snapshot is atomic.
 preview_recovery, recover | Day input and selected edits. Confirmation supplies the original payload and returned proposal. | Preview is reversible. Confirmation checks the change list, stores the recovery event and accepts the day.
 
 Native readiness events select from a small fixed set of public route names. The renderer cannot supply custom window titles or execute an arbitrary shell command through this interface.
+
+### Read-only task and dashboard operations
+
+The list operation for tasks accepts task_view with bucket, q and area in addition to offset. The allowed buckets are all, inbox, blocked, in_progress, done, cancelled, backlog, today, upcoming, overdue and deferred. A normalized literal substring search is combined with the area and bucket before the 100-row page is chosen. The result has items, total and next_cursor. The dashboard operation accepts period=month for the last 30 dates inclusive. The default is 7 dates. The record operation reads one underlying task by ID. No report selection creates an acceptance or alters a plan.
+
+A retained day in preview_week includes retained_conflicts. Each conflict has id, title and reason. fits_windows is true only after all held commitments pass, false when any fails and null when capacity cannot be established. Historical minutes remain visible. A conditional reservation does not authorize start or completion of a blocked task.

@@ -1,31 +1,26 @@
 # AXIOM 1.0.0 QA3 · artifact record
 
-**Production release blocked.** Use a disposable account and synthetic data only. AXIOM is unsigned. Do not bypass Windows safeguards. The packaged runtime opened external TCP connections on the test host. No owner records or personal annual plan are included.
+**Release blocked.** Test only in a disposable Windows account with synthetic records. The package is unsigned. Respect OS security controls. Existing profiles upgrade to schema 5. Preserve a pre-upgrade backup before testing. Do not use an older executable with an upgraded profile.
 
-## Download and verify
+## Downloads
 
-1. [Get the Windows x64 package from GitHub Actions](https://github.com/arian237mf-commits/axiom/actions/runs/50172309224/artifacts/17171554330). Sign in to GitHub if prompted. The retained Actions ZIP is scheduled to expire on 24 December 2026 at 22:44 UTC. Its SHA-256 is `69d3f2d6e5a4eb98dbc4982fb693037d7f190b8d6578e9c4aae3f704b88a5c65`. Verify the ZIP before extracting the single NSIS installer. The [build job](https://github.com/arian237mf-commits/axiom/actions/runs/50172309224/job/154723281328) contains the original checks.
-2. [Get the pinned source, tests and documentation](https://github.com/arian237mf-commits/axiom/archive/e5a6e1adf3b90dae2b680e293033a1f2def5dc22.zip). The source archive includes all 189 tracked files at that revision. It has been verified against the Git tree. GitHub can change compression without changing the tree. If the hash differs, stop and verify every blob and the revision before use.
-3. Compare the unzipped installer and downloaded source ZIP against [SHA256SUMS.txt](../SHA256SUMS.txt). Filenames in the local handoff differ from GitHub's defaults. Renaming files leaves the checksums intact.
+- [Windows x64 installer inside a ZIP](https://github.com/arian237mf-commits/axiom/actions/runs/50194482299/artifacts/17183210273) from [GitHub Actions](https://github.com/arian237mf-commits/axiom/actions/runs/50194482299/job/154799859010). GitHub may require sign-in. Retention ends on 25 December 2026 at 00:57 UTC. Verify the outer ZIP and its sole installer separately. The installer includes the offline Microsoft WebView2 runtime.
+- [Exact build inputs and tests](https://github.com/arian237mf-commits/axiom/tree/f8106e417dd4f3af555788c8e21a874b2ff2b73a). The distribution manifest in the repository records the separate documentation-inclusive source ZIP after it is generated.
+
+Artifact | Source | Bytes | SHA-256
+---|---|---:|---
+Actions ZIP | [Build f8106e4](https://github.com/arian237mf-commits/axiom/commit/f8106e417dd4f3af555788c8e21a874b2ff2b73a) | 305,493,264 | `458b452b07ea53cc117a0809bd82b02f3b5bb0d4b13071cb8d25c4fb2f802b0f`
+NSIS installer | `f8106e417dd4f3af555788c8e21a874b2ff2b73a` | 305,493,100 | `bb17d38d2ba7f2edd71e8f76e5fa90bc3d43ba0a3b0a27b948899fe8db6afedb`
+Installed axiom.exe | Same job | 21,661,184 | `a4e39c1167041d20338b3e581540b4c28daeca145a80d46fa3a9b85e752ccd66`
+
+## Verification
+
+Use a trusted copy of [SHA256SUMS.txt](../SHA256SUMS.txt) and [the job record](evidence/qa3-package.json). Filenames can differ on download. The digest is independent of the filename. Do not run a file whose digest does not match. Python 3.11 or later can validate the ZIP or the extracted installer without launching it.
 
 ```powershell
+python scripts/verify-qa.py AXIOM-Windows-QA3.zip
 Get-FileHash -Algorithm SHA256 .\AXIOM_1.0.0_x64_QA3-setup.exe
 Get-AuthenticodeSignature .\AXIOM_1.0.0_x64_QA3-setup.exe
-Get-FileHash -Algorithm SHA256 .\AXIOM_1.0.0_QA3_source.zip
 ```
 
-Artifact | Revision | SHA-256
----|---|---
-Windows installer | [49bf60b30303fadfc0bb7c56a1145a0cdb59de8c](https://github.com/arian237mf-commits/axiom/commit/49bf60b30303fadfc0bb7c56a1145a0cdb59de8c) | `dc6546a0b4a58593b49c6d49d202905fd3eeb3deda63356a3d20efc2f5eda9ee`
-Installed axiom.exe | Same Windows job | `48f3b5003c28979e9f2292881e67eb774836bd6119030299db0e27d19db9ab0a`
-Source ZIP | [e5a6e1adf3b90dae2b680e293033a1f2def5dc22](https://github.com/arian237mf-commits/axiom/tree/e5a6e1adf3b90dae2b680e293033a1f2def5dc22) | `65e68c7c3e8a984dc8d1fdbff37c48521eea9e2a8862b55e43fd8ff29b1a9e21`
-
-The later source revision includes qualification evidence and audit tooling. Git comparison found no differences to packaged application sources, web UI, bundled guides, tests, lockfile or Windows build workflow. This record and SHA256SUMS.txt follow the source archive to avoid a self-referential checksum.
-
-From a Git checkout containing the source commit, run the following check against the downloaded ZIP.
-
-```sh
-python3 scripts/verify-source.py --github --revision e5a6e1adf3b90dae2b680e293033a1f2def5dc22 AXIOM_1.0.0_QA3_source.zip
-```
-
-The [test report](TEST_REPORT.md), [performance comparison](PERFORMANCE_REPORT.md), [security findings](SECURITY_REPORT.md), [functional blockers](FUNCTIONAL_BLOCKERS.md), [environment-only blockers](ENVIRONMENT_BLOCKERS.md) and [Persian user guide](USER_GUIDE_FA.md) accompany the build.
+See the [test report](TEST_REPORT.md), [performance measurements](PERFORMANCE_REPORT.md), [security findings](SECURITY_REPORT.md), [functional gaps](FUNCTIONAL_BLOCKERS.md), [environment-only checks](ENVIRONMENT_BLOCKERS.md) and [Persian guide](USER_GUIDE_FA.md).

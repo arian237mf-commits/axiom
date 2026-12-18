@@ -82,3 +82,29 @@ Separate window presence, post-render title, input-driven title transition, CPU 
 ## 023 • Prevent premature acceptance and handle short directory locks
 
 After two browser timeouts on the preliminary Windows run, disable validation while a draft command is pending and require a ready confirmation control before a restore. A delayed-response test holds a real draft reply to exercise the guard. A Windows scanner may briefly prevent directory renaming, so retry only the affected move on specific system errors, preserving the original staging and rollback semantics. The original timeouts did not identify the operating-system cause. The repeated Windows run passed both workflows without removing any assertions.
+
+## 024 • Keep operational decisions independent of report controls
+
+Apply date bucket, area and normalized literal search to the task query before counting and paging. Combine filters with bound values and deterministic ordering. Selecting seven or thirty days changes only the dashboard comparison. A source record opens read-only by ID. Starting a recommended task requires an explicit command. Review items use the study queue. Changing the report period cannot issue a day acceptance or a plan revision.
+
+## 025 • Bounded Atlas views and portable reference choices
+
+Keep ELK in its worker and cache one topology with node coordinates. A cached entry contains no labels, text, progress or assessment values. Re-read those from the current revision. Render only the visible rows and a small margin in the table, with Home, End and arrow-key navigation. Detailed ancestry, history and the card alternative use 25-item windows. The full path is computed on the service side before filtering. These techniques bound visible elements while leaving full traversal costs proportional to data size.
+
+Graph JSON version 1 remains readable. An opt-in bindings array groups source node keys by referenced area or resource and includes its title. Duplicate titles keep separate entries. The destination must explicitly choose a local record or no association. Never trust an external workspace ID. Keep the same bulk DAG check and rollback boundary. Editable concept examples exist only in the preview until confirmation. Text entered by the user may be sensitive, even in a structural export.
+
+## 026 • Repeated attempts and the meaning of independence
+
+A schema 4 reproduction stored two attempts and rejected the next one with CONSTRAINT. A unique index on the grouping key conflated the exercise with an individual attempt. Migration 005 replaces only that index. The record primary key, immutable event identity and request receipt stay unique. Use the original key or first attempt ID for subsequent attempts. Preserve previous classifications. New attempts begin unclassified and can explicitly be marked independent or assisted. Old programs must use a separate pre-upgrade backup. They reject newer schemas.
+
+## 027 • Qualify the distribution and inspect the retained profile
+
+Run Playwright against the built web assets on a fresh loopback listener during Windows qualification. Keep the development server option for iteration. The Windows run at 6b29843 timed out in two browser checks. A timeout alone does not identify the cause. Keep their assertions, timeouts and one-worker execution. After uninstall on the disposable runner, open the retained database read-only and verify version, references, integrity, exercise index and absence of plan versions, assessments, evidence, sessions and tasks.
+
+Use application-scoped WebView2 resolver rules for remote hostnames while retaining loopback and Tauri IPC. This is defense in depth and cannot guarantee network isolation. Attempt native route invocation through UI Automation scoped to the application window. Count a transition only when the destination title changes after the input. Keep the network observations from earlier packages for comparison.
+
+## 028 • Validate existing reservations independently of new allocation
+
+An accepted time interval can still fit the calendar after an edit that makes its task infeasible. In the failing fixture, the deadline was moved from 10:00 to 08:30, leaving a 09:00 reservation that previously unlocked a later paper. The weekly preview now passes held items through the current task and review eligibility rules, compares estimate, cutoff and window against the original block, and reports any conflicts by source ID. Completed tasks are excluded from pending time. If any retained block fails, no conditional prerequisite credit comes from that day. This conservative choice may leave otherwise useful time unassigned. The user can redistribute explicitly. The regression fixture binds the change to the same revision checks as a new plan.
+
+The local browser runner also ignores stale Vite process markers left by a terminated preview. Strict port binding and a fresh listener remain mandatory for the built-asset suite. A live process occupying the port still fails the run.

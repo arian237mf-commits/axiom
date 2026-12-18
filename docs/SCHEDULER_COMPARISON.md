@@ -6,12 +6,12 @@ Same-process comparisons in `src-tauri/tests/optimizer.rs` use the same persiste
 
 Fixture | Greedy result | Automatic result | Greedy ms | Automatic ms
 ---|---|---|---:|---:
-Fragmented morning | 30 minutes | 70 minutes | 1.760 | 1.719
-Academic week | 7 tasks, 210 minutes, 0 fixed submissions | 7 tasks, 210 minutes, 1 fixed submission on time | 7.605 | 24.443
+Fragmented morning | 30 minutes | 70 minutes | 1.512 | 1.461
+Academic week | 7 tasks, 210 minutes, 0 fixed submissions | 7 tasks, 210 minutes, 1 fixed submission on time | 8.114 | 20.421
 
 The morning has 40 free minutes, a protected 20-minute gap and another 30 free minutes. First-fit places a high-priority 30-minute task first and strands the 40-minute item. The beam places the longer item first, then fills the second window. The small timing difference is within run variability.
 
-The week has one 30-minute slot per day, a low-priority prerequisite, a dependent fixed paper due on day two and seven competing tasks. Immediate priority alone exhausts the window. Deadline propagation reserves the prerequisite on day one and the paper on day two. The additional median cost is 16.838 ms. Starting or completing the paper before the prerequisite actually finishes is rejected after acceptance. The extra computation has a measured cost even when total minutes are unchanged.
+The week has one 30-minute slot per day, a low-priority prerequisite, a dependent fixed paper due on day two and seven competing tasks. Immediate priority alone exhausts the window. Deadline propagation reserves the prerequisite on day one and the paper on day two. The additional median cost is 12.307 ms. Starting or completing the paper before the prerequisite actually finishes is rejected after acceptance. The extra computation has a measured cost even when total minutes are unchanged.
 
 ## Choice and bounds
 
@@ -30,3 +30,5 @@ A minute-indexed dynamic program would need additional state for prerequisites, 
 cargo test --release --locked --manifest-path src-tauri/Cargo.toml --test optimizer --test stress -- --nocapture --test-threads=1
 cargo test --locked --manifest-path src-tauri/Cargo.toml --test qualification3 --test horizons
 ```
+
+The four tests in commitments.rs recheck accepted work. A nine-task chain fills seven dates without claiming completion. Replacing a deadline, increasing a duration, adding a required concept, disabling a card or changing the local time zone invalidates the affected reservation. The retained day keeps its original record and provides no conditional unlock while in conflict. B35 verifies the conflict reason, ID and unchanged revision in the UI.

@@ -2,7 +2,7 @@
 
 ## Stored data
 
-Schema 4 uses a checksummed migrations ledger. There are 60 entries in the record catalog, plus infrastructure such as the event log, device identity and plan key map. The authoritative DDL is in src-tauri/migrations. The writer uses SQLite WAL, synchronous FULL, foreign keys, an immediate transaction for normal command processing and revision checks under the application lock. A per-request UUID protects replay. QA2 binds the original operation and payload to its receipt. Previously recorded receipts lacking a digest cannot prove identity and fail closed.
+Schema 5 uses a checksummed migrations ledger. There are 60 entries in the record catalog, plus infrastructure such as the event log, device identity and plan key map. The authoritative DDL is in src-tauri/migrations. The writer uses SQLite WAL, synchronous FULL, foreign keys, an immediate transaction for normal command processing and revision checks under the application lock. A per-request UUID protects replay. QA2 binds the original operation and payload to its receipt. Previously recorded receipts lacking a digest cannot prove identity and fail closed.
 
 Migration 004 adds project_dependencies, idea_links, language_records, plan_archives, review_policies, focus_contexts, allocation_exceptions, receipt_digests and workload indexes. Prior DDL remains unchanged. User data stays in the Tauri local profile outside the installation folder. Demo and production have separate databases and backup roots.
 
@@ -10,7 +10,10 @@ Migration 004 adds project_dependencies, idea_links, language_records, plan_arch
 
 | Test | Observed result |
 |---|---|
-| previous_releases_and_archives | Each prior release schema was generated directly from its actual shipped migration SQL and checksum rows. Direct open and separate ZIP restore retained a seeded task after schema 4 promotion. No owner database was used. |
+| previous_releases_and_archives | Each prior release schema was generated directly from its actual shipped migration SQL and checksum rows. Direct open and separate ZIP restore retained a seeded task after promotion from schema versions 1 through 4 to version 5. No owner database was used. |
+| qa2_problem_attempts_survive_schema_five | A schema 4 exercise with an explicit key rejected a second attempt before migration. Three more attempts with that key were then saved and reopened. Four attempts, one exercise, one assisted and three independent. The original remained revision 1. |
+| fifth_migration_rolls_back_its_index_swap | Forced name collision during CREATE INDEX restored the old unique index and left both migration ledger and user_version at 4. |
+| B25 | A previously solved exercise was attempted twice more. All three records and both mistake categories survived reload. New attempts defaulted to unclassified. |
 | migration_fails_atomically, upgrade_then_corrupt_checksum | Injected conflicting DDL rolled back to v3 with its row still readable. Bad migration checksums were rejected. |
 | interrupted_sqlite_writer, concurrent_start_and_approval | A subprocess terminated with an open transaction. Its uncommitted change was absent. Competing command pairs had one winning writer and one stale result. |
 | backup_while_writing | Captured the committed note while a second connection held an update. The second connection later committed. Restore reopened the earlier text and passed integrity checks. |
@@ -24,7 +27,7 @@ ZIP import validates the manifest and hashes, compares the schema and migration 
 
 ## QA3 application invariants
 
-Schema version 4 is unchanged from 7b0e7b2. The new fields in saved proposal JSON are optional on historical days. Older data falls back to total minutes when committed minutes are absent. Decisions are derived from existing task, graph, plan, observation, assessment and event records.
+Migrations 001 through 004 remain byte-identical to 7b0e7b2. Version 5 swaps the unique exercise grouping index for a non-unique partial index inside the existing transaction. Each attempt retains its primary key, original payload, revision and timestamps. The pre-migration copy is local and unencrypted. An older executable must use its matching pre-upgrade backup. The new fields in saved proposal JSON are optional on historical days. Older data falls back to total minutes when committed minutes are absent. Decisions are derived from existing task, graph, plan, observation, assessment and event records.
 
 - `independent_reservations_and_release` restarts after accepting a future day. Another day and a disjoint weekly redistribution cannot claim its task or card. A rest revision releases both. Continuation of a reservation creates no duplicate time.
 - `batch_undo_is_atomic_and_stale_safe` and `recovery_edit_authorization_and_replay` verify event-based undo and stale payload rejection. A recovery preview does not change the revision. Case D commits 130 skips while retaining the original records.

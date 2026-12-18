@@ -50,7 +50,7 @@ locked_versions|Direct edit rejected, override approved, applied and reissued|Im
 locked_versions, B2|Diff and version history, prior content republished|Verify full UI clone and reversion with resources
 locked_versions, annual_to_backup|Known progress and separate evaluated weight|Milestone and ancestor roll-ups
 """)
-section('KNOW','Atlas, Learning, learning.rs, execution.rs, engines/graph.rs',"""
+section('KNOW','Atlas, ConceptGrid, GraphExchange, Learning, learning.rs, execution.rs, engines/graph.rs',"""
 B8, specified_volume|Real node rendered by worker, capped projection|Expanded graph, keyboard, filter and large graph interaction
 knowledge_and_dags|Prerequisite and containment cycle rejection with related cycles allowed|Verify every relation type through edit and import
 knowledge_and_dags|Graph validation, incomplete prerequisite view|Transitive paths, ordering and override coverage
@@ -219,7 +219,7 @@ UI:search_dashboard, B6|Arabic glyphs and digit variants match, title unchanged|
 DATA:archive_roundtrip|Point-in-time snapshot and linked exclusion|Concurrent changes while creating large backup
 DATA:hostile_and_corrupt|Malformed paths, symlink, hash, schema and truncation rejected|-
 DATA:archive_roundtrip|Fresh directory, managed content and database integrity verified|-
-DATA:upgrade_then_corrupt_checksum|Simulated v1 upgraded to v3, checksum mismatch stops open|Mid-migration interruption and recovery UI
+DATA:upgrade_then_corrupt_checksum|Simulated v1 upgraded to v5, checksum mismatch stops open|Mid-migration interruption and recovery UI
 NFR:B1–10|Local Rust transport exercised|Windows disconnected network and traffic checks
 WIN:PE|Tray and single-instance compiled|Windows relaunch with timer and actual Quit
 NOT:silence_digest|Quiet hour, digest and duplicate suppression|Windows resume, DND and real delivery
@@ -241,13 +241,13 @@ for key,(classification,checks,observed,open_work) in json.loads((doc/'audit.jso
     row[4]=open_work
 preamble="""# AXIOM V1 implementation status
 
-QA3 preserves schema 4. REQUIREMENTS_TRACEABILITY.md maps these rows to the requested audit classes and dependencies. RELEASE_READINESS.md lists every open item. Run python3 scripts/trace.py and python3 scripts/status.py after updating docs/audit.json.
+QA3 migrates schemas 1 through 4 to schema 5. REQUIREMENTS_TRACEABILITY.md maps these rows to the requested audit classes and dependencies. RELEASE_READINESS.md lists every open item. Run python3 scripts/trace.py and python3 scripts/status.py after updating docs/audit.json.
 
 **Release blocked.** No requirement has been waived. The specification in SPEC.md governs each row. A tested row means the named scenario passed at the stated layer. It does not certify packaged Windows behavior. Implemented means code exists and targeted verification is pending. In progress identifies partial implementation or partial evidence. Blocked identifies the next native check. Unlisted subcases remain unverified. No completion percentage is inferred.
 
 Feature names refer to src/features/*.tsx. App, styles, contracts and components are under src/. Rust services are in src-tauri/src/application/, with engines, persistence, desktop, sync and backup as siblings. For AT rows the code column identifies the owning feature. Shared forms and the IPC router also apply.
 
-Test names resolve to functions in src-tauri/tests. B1 to B18 refer to tests/ui.spec.ts in file order, V1 to V6 to tests/core.test.tsx. B5 is navigation and layout evidence only. PE and NSIS refer to the original cross-build. The hosted Windows check installs the MSVC package on Windows Server. It verifies process and database lifecycle. Its scope excludes desktop interaction on Windows 10 and 11. See TEST_REPORT.md and WINDOWS_QA.md for methods and pending checks.
+Test names resolve to functions in src-tauri/tests. B1 to B35 refer to tests/ui.spec.ts in file order, V1 to V6 to tests/core.test.tsx. B5 is navigation and layout evidence only. PE and NSIS refer to the original cross-build. The hosted Windows check installs the MSVC package on Windows Server. It verifies process and database lifecycle. Its scope excludes desktop interaction on Windows 10 and 11. See TEST_REPORT.md and WINDOWS_QA.md for methods and pending checks.
 
 Requirement | Status | Code | Test | Evidence | Blocker
 ---|---|---|---|---|---

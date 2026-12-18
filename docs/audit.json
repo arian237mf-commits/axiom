@@ -37,8 +37,8 @@
   ],
   "AT-29": [
     "COMPLETE_VERIFIED",
-    "previous_releases_and_archives, migration_fails_atomically, interrupted_sqlite_writer",
-    "Historical migration fixtures and failed migration remain recoverable with the original intact. Client installer gates remain under WIN-09",
+    "previous_releases_and_archives, migration_fails_atomically, interrupted_sqlite_writer, qa2_problem_attempts_survive_schema_five, fifth_migration_rolls_back_its_index_swap",
+    "Versions 1–4 upgraded directly and from ZIP. Index collision restored schema 4 and its unique index. Exercise records survived a successful schema 5 upgrade",
     "—"
   ],
   "DATA-03": [
@@ -72,22 +72,22 @@
     "Verify restoration across removed or relinked resources, calendar records and closed projects"
   ],
   "KNOW-03": [
-    "PARTIAL",
-    "prerequisite_closure_and_freshness, prerequisites_through_satisfied_intermediate, atlas_types_edit_import_and_override, B16, e_new_evidence_unlocks",
-    "Transitive blockers survive an assessed intermediate. UI jumps to the missing root. Explicit override and reassessment change task readiness",
-    "Add pagination and filters to detailed ancestry for very large paths. The graph page has a limit but all selected ancestors are presently listed together"
+    "COMPLETE_VERIFIED",
+    "prerequisite_closure_and_freshness, prerequisites_through_satisfied_intermediate, atlas_types_edit_import_and_override, B16, e_new_evidence_unlocks, B22, B28",
+    "32-step ancestry paged and filtered by text and missing state. Hard requirements propagate through assessed intermediates. Reassessment and explicit override affect readiness",
+    "—"
   ],
   "ENG-04": [
-    "PARTIAL",
-    "prerequisite_closure_and_freshness, graph_paging_roundtrip_rollback, prerequisites_through_satisfied_intermediate, e_new_evidence_unlocks",
-    "Bulk DAG check, ordered ancestry, evidence-dependent readiness and recursive blockage",
-    "Finish alternative table virtualization and bound the detailed ancestry display on very wide graphs"
+    "COMPLETE_VERIFIED",
+    "prerequisite_closure_and_freshness, graph_paging_roundtrip_rollback, prerequisites_through_satisfied_intermediate, e_new_evidence_unlocks, B22, B28, B34",
+    "Separate DAG validation, ordered transitive blockers, active subset with worker layout, virtual table, prerequisite filtering, overrides and demonstrated readiness",
+    "—"
   ],
   "KNOW-04": [
-    "COMPLETE_UNVERIFIED",
-    "prerequisite_closure_and_freshness, B16, e_new_evidence_unlocks",
-    "Last review, evidence history, unknown levels and reassessed prerequisites are exposed separately",
-    "Exercise every history row and self-report label after a replacement assessment"
+    "COMPLETE_VERIFIED",
+    "prerequisite_closure_and_freshness, B16, e_new_evidence_unlocks, B24",
+    "Higher self-report leaves mastery unknown. Two verified assessments replace the displayed level while retaining both results, the self-report and the last review date",
+    "—"
   ],
   "ENG-05": [
     "PARTIAL",
@@ -96,16 +96,16 @@
     "Verify mixed nested shared weights and restoration of observations predating local event history"
   ],
   "DAY-02": [
-    "PARTIAL",
-    "weekly_capacity_and_atomic_replan, rest_and_manual_slots, B11, fragmented_day, academic_week, optional_work_and_retained_conflicts, independent_reservations_and_release",
-    "Bounded search, cross-day gating, optional spare work and visible conflicts on retained days",
-    "Verify complex manual pins across timezone changes and edits to already accepted deadlines"
+    "COMPLETE_VERIFIED",
+    "weekly_capacity_and_atomic_replan, rest_and_manual_slots, B11, fragmented_day, academic_week, optional_work_and_retained_conflicts, independent_reservations_and_release, retained_deadline_cannot_unlock_a_dependent_day, manual_pin_revalidated_after_new_prerequisite_and_longer_estimate, retained_card_and_pin_follow_current_availability_and_zone, week_chain_saturates_seven_days_without_claiming_completion, B35",
+    "Explicit manual pin and seven-day preview. An edited deadline, duration, hard prerequisite, disabled review and shifted zone invalidate retained blocks. UI shows source ID and cause without committing",
+    "—"
   ],
   "ENG-03": [
     "PARTIAL",
-    "weekly_capacity_and_atomic_replan, rest_and_manual_slots, B11, planner_invariants_over_generated_inputs, fragmented_day, academic_week, split_preserves_dependencies, independent_reservations_and_release",
-    "Bounded search improves fragmentation and deadline handling. Slots are unique and ordered. See SCHEDULER_COMPARISON.md",
-    "Verify long dependency chains, edited retained dates, conflicting manual assignments and end-to-end explanation quality"
+    "weekly_capacity_and_atomic_replan, rest_and_manual_slots, B11, planner_invariants_over_generated_inputs, fragmented_day, academic_week, split_preserves_dependencies, independent_reservations_and_release, retained_deadline_cannot_unlock_a_dependent_day, manual_pin_revalidated_after_new_prerequisite_and_longer_estimate, retained_card_and_pin_follow_current_availability_and_zone, week_chain_saturates_seven_days_without_claiming_completion, B35",
+    "Bounded search and fallback. A nine-step chain saturates seven days. An invalid retained commitment cannot unlock its dependent. Conflict includes source, reason and title",
+    "Verify scoring and explanation completeness across tied priorities, weekly allocation exceptions and simultaneous manual changes"
   ],
   "FOCUS-03": [
     "PARTIAL",
@@ -199,9 +199,9 @@
   ],
   "ENG-06": [
     "PARTIAL",
-    "bounded_reviews_and_history, review_calendar_outcomes",
-    "Configurable eight intervals, immutable log, capped grading and backlog",
-    "End-to-end editing of eight stages, missed-load UI and future retention of policy references"
+    "bounded_reviews_and_history, review_calendar_outcomes, B32",
+    "Eight custom intervals survive settings reload. The first good answer schedules two dates later under policy 2. The second overdue item survives the daily cap",
+    "Verify full historical replay across several policy changes and linked review sessions"
   ],
   "DATA-02": [
     "PARTIAL",
@@ -224,7 +224,7 @@
   "NFR-03": [
     "DEFECTIVE",
     "qa3-windows.txt, qa3-ui-benchmark.txt, specified_volume",
-    "Server dashboard paint 8027 ms. Ordinary dashboard tree 371281920 bytes after 60 seconds. Chromium knowledge route p95 667.6 ms.",
+    "Hosted dashboard paint 7885 ms. First confirmed input response 8667 ms from launch. Dashboard tree 363216896 bytes at 60 seconds. See PERFORMANCE_REPORT.md",
     "Exceeds cold launch and memory targets. Improve graph interaction latency and verify on desktop clients."
   ],
   "NFR-06": [
@@ -241,8 +241,8 @@
   ],
   "AT-37": [
     "PARTIAL",
-    "specified_volume, B16",
-    "Large synthetic dataset measured and interactive cross-page lookup exercised separately",
+    "specified_volume, B16, B28, B34, qa3-windows.txt",
+    "Large release fixture and 500-node keyboard table verified separately. Native empty dashboard and route memory and response measured on Server",
     "Verify populated Windows startup, graph p95 and aggregate memory use together"
   ],
   "NFR-05": [
@@ -300,22 +300,22 @@
     "—"
   ],
   "DASH-01": [
-    "COMPLETE_UNVERIFIED",
-    "a_exam_after_gap, b_deadline_review_research, h_uncertainty, B14",
-    "Current mission, reasons, missing signals and a first feasible block use the same decision as recovery",
-    "Exercise each phase, focus and review start action from a populated dashboard"
+    "COMPLETE_VERIFIED",
+    "a_exam_after_gap, b_deadline_review_research, h_uncertainty, B14, B33",
+    "Active synthetic mission, phase, next step and accepted task link through the same recommendation to a real focus session. Draft and empty states covered separately",
+    "—"
   ],
   "DASH-02": [
     "COMPLETE_UNVERIFIED",
-    "b_deadline_review_research, j_temporary_exception",
-    "Fixed work, deferred review, research action and temporary capacity appear together",
-    "Verify deadline, weekly outputs and all area cards together on screen"
+    "b_deadline_review_research, j_temporary_exception, B21, B33",
+    "Deadline, accepted task and area data rendered on a populated dashboard",
+    "Exercise weekly outputs, upcoming appointments, target allocation and due cards together in the same profile"
   ],
   "DASH-03": [
-    "PARTIAL",
-    "B14",
-    "Backup metadata and keyboard route switching are available",
-    "Complete week or month switching, arbitrary widget ordering and record-level drill-down"
+    "COMPLETE_VERIFIED",
+    "B14, B21, B30",
+    "7 and 30 day filter, read-only ID drill-down, hide and reverse preferences after reload, real backup timestamp and missing-data state",
+    "—"
   ],
   "DASH-04": [
     "COMPLETE_VERIFIED",
@@ -324,10 +324,10 @@
     "—"
   ],
   "KNOW-01": [
-    "PARTIAL",
-    "B16, graph_paging_roundtrip_rollback",
-    "521 nodes searchable across the first 500. A linked prerequisite opens outside the current page",
-    "Virtualize the alternative table and verify keyboard zoom, layout saving and dense graph interaction"
+    "COMPLETE_VERIFIED",
+    "B16, graph_paging_roundtrip_rollback, B28, B34",
+    "Cross-page search, worker layout, keyboard zoom, minimap, branch collapse and persisted drag. End and Home navigate a 500-node virtual table",
+    "—"
   ],
   "KNOW-02": [
     "COMPLETE_VERIFIED",
@@ -336,10 +336,10 @@
     "—"
   ],
   "KNOW-05": [
-    "PARTIAL",
-    "graph_paging_roundtrip_rollback, atlas_types_edit_import_and_override",
-    "Versioned structural export and fresh import of 521 nodes and 520 edges, cycle failure leaves revision unchanged",
-    "Finish template workflows and define portable mapping for external resource and area references"
+    "COMPLETE_VERIFIED",
+    "graph_paging_roundtrip_rollback, atlas_types_edit_import_and_override, opt_in_graph_mapping_excludes_local_identifiers_and_paths, B26, B27",
+    "521-node structural round trip and cycle rollback. Editable example preview and cancellation leave no state. Explicit mapping transferred local associations between profiles without resource notes",
+    "—"
   ],
   "STUDY-02": [
     "COMPLETE_VERIFIED",
@@ -354,10 +354,10 @@
     "Verify editing details after a quick finish, all five checklist controls and ten-second usability"
   ],
   "STUDY-04": [
-    "COMPLETE_UNVERIFIED",
-    "focus_checkpoint_and_distinct_exercises",
-    "One assisted and one independent attempt count as one problem and two attempts",
-    "Exercise reopening a solved problem, error categories and retry editing in the UI"
+    "COMPLETE_VERIFIED",
+    "focus_checkpoint_and_distinct_exercises, qa2_problem_attempts_survive_schema_five, B25",
+    "Third attempt defect repaired. Reopened solved exercise, two error types, revised solution, one key and three distinct attempts across reload. Unknown independence remains unclassified",
+    "—"
   ],
   "STUDY-05": [
     "PARTIAL",
@@ -468,10 +468,10 @@
     "Review five unmaintained Rust notices against a current advisory database and retest replacements"
   ],
   "NFR-09": [
-    "DEFECTIVE",
+    "ENVIRONMENT_BLOCKED",
     "qa3-windows.txt, qa3-ui-benchmark.txt",
-    "The packaged tree had three established non-loopback TCP connections on port 443 at idle and one on the steady dashboard. WebView2 owned each observed socket.",
-    "Eliminate external connections during packaged normal use. Repeat with full process-attributed TCP, UDP and DNS capture on clean clients. Connection snapshots do not establish payload contents."
+    "Previously observed WebView2 connections. After restricting host resolution, all six connected Server snapshots had zero non-loopback TCP sockets. This is incomplete traffic evidence",
+    "Require full process-attributed DNS, TCP and UDP capture during ordinary use and disconnected installation on clean clients"
   ],
   "AT-01": [
     "COMPLETE_VERIFIED",
@@ -480,15 +480,63 @@
     "—"
   ],
   "AT-30": [
-    "PARTIAL",
-    "qa3-windows.txt, B14, B16, B19",
-    "No external renderer HTTP in local browser tests. The connected Server test found WebView2 TCP connections.",
-    "Exercise all mandatory workflows disconnected and verify no external attempts including runtime networking"
+    "ENVIRONMENT_BLOCKED",
+    "qa3-windows.txt, B14, B16, B19, B27, B35",
+    "Local service, guarded renderer and zero external TCP sockets at six Server snapshots. The Windows runner remained online",
+    "Run all mandatory workflows disconnected and observe network attempts throughout a monitored client session"
   ],
   "AT-40": [
     "COMPLETE_VERIFIED",
     "i_closed_loop_restore, f_versioned_restoration, g_shared_evidence",
     "Full service cycle with linked evidence, review, recovery, verified restore, matching records and restart",
     "—"
+  ],
+  "MAP-01": [
+    "COMPLETE_VERIFIED",
+    "B29",
+    "Two multiyear scenarios with dated and deferred TBD items, three axis scales, linked prerequisites and focused details",
+    "—"
+  ],
+  "MAP-02": [
+    "COMPLETE_VERIFIED",
+    "B29",
+    "Switching scenarios changes the visible future and retains the original revision. Selecting a dated item exposes its recorded dependency, risk, rationale and next action",
+    "—"
+  ],
+  "MAP-03": [
+    "PARTIAL",
+    "B29",
+    "Dated item opens its own details and leads to the goals workspace",
+    "Direct selection of the associated goal is still missing"
+  ],
+  "STUDY-06": [
+    "ENVIRONMENT_BLOCKED",
+    "B23",
+    "Real note, linked concept and book, RTL content, LTR equation, inert hostile HTML and exact Markdown download",
+    "Verify file saving, fonts and mixed-direction layout in the packaged WebView on Windows clients"
+  ],
+  "AT-24": [
+    "ENVIRONMENT_BLOCKED",
+    "B23",
+    "Persian and Arabic text, bold, LTR KaTeX, no script or injected image in the rendered DOM and exact export",
+    "Repeat in native Windows 10 and 11 WebView2 with system fonts and scale changes"
+  ],
+  "DAY-01": [
+    "PARTIAL",
+    "filtered_pages_are_global_and_read_only, task_transitions_and_relative_dates, B20",
+    "206 tasks, normalized Persian and Arabic search, area and status filters, offset past 200 and read revision preserved",
+    "Verify parent, recurrence and linked-record editing together through the task form"
+  ],
+  "IDEA-03": [
+    "COMPLETE_VERIFIED",
+    "B31",
+    "Archive, search, cancelled conversion, explicit creation as draft and subsequent JSON export preserve both idea identities. Service rejects duplicate conversion and enforces the active cap",
+    "—"
+  ],
+  "DATA-01": [
+    "ENVIRONMENT_BLOCKED",
+    "qa3-windows.txt, qa2_problem_attempts_survive_schema_five",
+    "Hosted checks opened the installed database read-only after first exit and uninstall. Schema 5, integrity, FKs, exercise index and empty business tables passed",
+    "Windows client contention, locked files and previous installed version upgrade"
   ]
 }

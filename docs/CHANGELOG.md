@@ -1,9 +1,12 @@
 # AXIOM 1.0.0 QA3
 
-Compared with the QA2 source at 7b0e7b20940e683faf2a546ecea3a5ede330bfd2. Schema 4 and the application identifier are unchanged. No user plan or data migration is required.
+Compared with the QA2 source at 7b0e7b20940e683faf2a546ecea3a5ede330bfd2. The application identifier is unchanged. A local backup precedes the schema 5 upgrade. Retain a separate older backup for rollback to QA2.
 
+- Fixed the schema 4 constraint that blocked subsequent attempts at a problem. Independence is now an explicit choice. No older attempts are reclassified.
+- The task view filters across all pages. Dashboard date controls and read-only source details preserve the accepted daily plan. The graph supports a virtual keyboard table, filtered ancestry, cached layout, editable concept sequences and opt-in reference mapping.
 - Dashboard and recovery read the same decision service with source IDs, uncertainty, goal risks, prerequisites, previous checkpoint and capacity.
 - The weekly planner compares bounded alternatives, respects earlier reservations and guards against double booking across date ranges. The task workspace supports limited batch edits, guarded undo, split dependencies and optional stretch work.
+- Retained days are rechecked against current deadlines, estimates, review status, prerequisites and local time windows. Stale commitments no longer qualify a later dependent.
 - Recovery processes the complete overdue set and previews auditable changes. Hard commitments and incomplete evidence cannot be silently discarded.
 - Historical goals use event cutoffs. Repeated assessment references are normalized. Atlas search spans pages and structure can round-trip. Trends use compatible comparison groups.
 - Review follow-up is opt-in. Timer outcomes can retain a checklist and a resource bookmark. Deferred alerts are suppressed. The companion is destroyed on disable. The installer has a guarded uninstall hook.

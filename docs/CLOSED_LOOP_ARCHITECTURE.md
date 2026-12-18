@@ -1,6 +1,6 @@
 # QA3 decision flow
 
-Application and bundle input revision `49bf60b30303fadfc0bb7c56a1145a0cdb59de8c`. The existing SQLite database, application service and Tauri boundary remain in place. There is no background agent making decisions or sending information elsewhere.
+Application and bundle input revision `f8106e417dd4f3af555788c8e21a874b2ff2b73a`. The existing SQLite database, application service and Tauri boundary remain in place. There is no background agent making decisions or sending information elsewhere.
 
 ## One decision, two entry points
 
@@ -32,7 +32,7 @@ Recovery | Latest effective planned days, interruptions and backlog | State prec
 
 ## Mutation boundaries
 
-- A preview leaves the workspace revision unchanged. The service recalculates day and week proposals and checks their fingerprints. Weekly trials use SQLite savepoints. A retained day is kept and its capacity or window mismatch is exposed. Prior-day reservations are conditional. Focus start and task completion recheck actual prerequisites.
+- A preview leaves the workspace revision unchanged. The service recalculates day and week proposals and checks their fingerprints. Weekly trials use SQLite savepoints. The weekly preview retains prior days and rechecks their current constraints. A conflict names the original item, ID and reason. A day with any conflict or unknown capacity cannot unlock later dependents. Only explicit redistribution rewrites retained dates. Prior-day reservations are conditional. Focus start and task completion recheck actual prerequisites.
 - The latest active reservation outside an edited date range removes the same task or review from that request. Historical dates release commitments for recovery. A separately accepted continuation can count as a workday while its original task is outstanding. It books zero duplicate minutes. Cancelling the original reservation removes that signal.
 - Recovery classifies missed fixed dates before essential work, then expired recurring instances, obsolete work and split or defer candidates. The query has no 100-record cutoff. The UI pages the result. A preview binds the proposed edits. The accepted transaction records the before state, operational day and recovery event. Skipped occurrences remain auditable. A critical item cannot be skipped or cancelled. A fixed item can only be kept.
 - A restored strategic snapshot is a new publication through a change request. Approval and application are separate. An emergency override is explicit. Open projected tasks follow changed goal links. The old version and historical observations remain available.
@@ -41,3 +41,9 @@ Recovery | Latest effective planned days, interruptions and backlog | State prec
 ## Scope boundaries
 
 This service explains a recommendation at a particular read revision. Reproduction also depends on the date, current clock, time zone, settings and input availability. It does not store a permanent copy of each dashboard read. The graph interchange file covers structural data. Use a full backup for evidence and managed files. Equality of free-text descriptions does not establish shared evidence. Costs and trade-offs of the heuristic, controls still requiring UI verification and unsatisfied system requirements remain in the release ledger.
+
+## From a decision to an observed outcome
+
+The report selector requests a new 7 or 30 day window. The navigation service still evaluates the local operational day. Source details query the original task ID and current read revision. A recommended study action calls start with that task ID, and a due card opens the review queue. Recovery and pause states suppress the recommendation start button. Accepted work, measured focus, recorded attempts and confirmed mastery remain independent records.
+
+An exercise attempt has its own ID. The optional exercise key groups repeated attempts, falling back to the initial ID. Neither selecting an example path nor recording independent work creates a verified assessment. Imported concepts are unassessed until evidence is recorded locally. The user controls every cross-workspace link in an import preview.
