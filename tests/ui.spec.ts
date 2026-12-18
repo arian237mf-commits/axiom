@@ -21,7 +21,8 @@ async function boot(page: Page, path = "settings") {
   const processHandle = spawn("src-tauri/target/debug/harness", [], {
     stdio: ["pipe", "pipe", "inherit"],
   });
-  page.on("close", () => processHandle.kill());
+  // Let the Rust harness close SQLite and drop its temporary profile.
+  page.once("close", () => processHandle.stdin.end());
   const queue: ((r: any) => void)[] = [];
   createInterface({ input: processHandle.stdout }).on("line", (l) =>
     queue.shift()?.(JSON.parse(l)),
