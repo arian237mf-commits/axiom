@@ -1688,3 +1688,405 @@ test("two linked results can be compared across pages without copying experiment
   await expect(page.locator("main progress")).toHaveCount(2);
   expect((await requestService(page, "health")).revision).toBe(rev);
 });
+
+test("daily task editor retains a parent, first step, linked resource, prerequisite and series", async ({
+  page,
+}) => {
+  await boot(page, "today");
+  await requestService(page, "settings", {
+    locale: "en",
+    calendar: "gregory",
+    timezone: "UTC",
+  });
+  const save = (table: string, data: object) =>
+    requestService(page, "save", { table, data });
+  const parent = await save("tasks", { title: "Parent", status: "todo" });
+  const prior = await save("tasks", { title: "Before", status: "todo" });
+  const resource = await save("resources", {
+    title: "Worksheet",
+    kind: "book",
+  });
+  const today = (await requestService(page, "state", { route: "today" })).today;
+  await page.reload();
+  const dialog = page.getByRole("dialog");
+  const submit = async () => {
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
+  };
+  const add = () =>
+    page.getByRole("button", { name: "Add", exact: true }).first().click();
+  await add();
+  await dialog.getByLabel(/^Title/).fill("Child");
+  await dialog.getByLabel(/^Parent task id/).selectOption(parent);
+  await dialog.getByLabel(/^Resource id/).selectOption(resource);
+  await dialog.getByLabel(/^Next action/).fill("Open the exercise");
+  await dialog.getByLabel(/^Estimated minutes/).fill("20");
+  await dialog.getByLabel(/^Priority/).selectOption("high");
+  await dialog.getByLabel(/^Status/).selectOption("todo");
+  await dialog.getByLabel(/^Due date/).fill(today);
+  await submit();
+  const tasks = async () =>
+    (await requestService(page, "list", { table: "tasks" })).items;
+  const child = (await tasks()).find((r: any) => r.title === "Child");
+  expect(child).toMatchObject({
+    parent_task_id: parent,
+    resource_id: resource,
+    next_action: "Open the exercise",
+    estimated_minutes: 20,
+    priority: "high",
+    due_date: today,
+  });
+  await page
+    .getByRole("button", { name: "Task dependencies", exact: true })
+    .click();
+  await add();
+  await dialog.getByLabel(/^Prerequisite task id/).selectOption(prior);
+  await dialog.getByLabel(/^Dependent task id/).selectOption(child.id);
+  await submit();
+  await page
+    .getByRole("button", { name: "Recurrence rules", exact: true })
+    .click();
+  await add();
+  await dialog.getByLabel(/^Title/).fill("Daily work");
+  await dialog.getByLabel(/^Task id/).selectOption(child.id);
+  await dialog.getByLabel(/^Frequency/).selectOption("daily");
+  await dialog.getByLabel(/^Start date/).fill(today);
+  await submit();
+  const make = page.getByRole("button", {
+    name: "Create today’s occurrence",
+    exact: true,
+  });
+  await make.click();
+  await expect.poll(async () => (await tasks()).length).toBe(4);
+  await make.click();
+  await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
+  await page.reload();
+  const rows = await tasks();
+  expect(rows).toHaveLength(4);
+  expect(rows.find((r: any) => r.occurrence_key)).toMatchObject({
+    resource_id: resource,
+    estimated_minutes: 20,
+    due_date: today,
+  });
+  expect(
+    (await requestService(page, "list", { table: "task_dependencies" })).items,
+  ).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        prerequisite_task_id: prior,
+        dependent_task_id: child.id,
+      }),
+    ]),
+  );
+  expect(
+    (await requestService(page, "list", { table: "recurrence_rules" })).items[0]
+      .task_id,
+  ).toBe(child.id);
+  expect(rows.find((r: any) => r.id === child.id).goal_id).toBeNull();
+});
+
+test("language templates, independent skill goals, sample filtering and a deferred third track", async ({
+  page,
+}) => {
+  await boot(page, "languages");
+  await requestService(page, "settings", {
+    locale: "en",
+    calendar: "gregory",
+    timezone: "UTC",
+  });
+  await page.reload();
+  const template = page.getByRole("button", {
+    name: "Add English and Arabic template",
+  });
+  await template.click();
+  await expect(template).toHaveCount(0);
+  const list = async (table: string) =>
+    (await requestService(page, "list", { table })).items;
+  const tracks = await list("languages");
+  const skills = await list("language_skills");
+  const track = (code: string) => tracks.find((r: any) => r.code === code);
+  const names = (code: string) =>
+    skills
+      .filter((s: any) => s.language_id === track(code).id)
+      .map((s: any) => s.title)
+      .sort();
+  expect(names("en")).toEqual(
+    [
+      "Reading",
+      "Listening",
+      "Speaking",
+      "Writing",
+      "Scientific reading",
+      "Vocabulary",
+    ].sort(),
+  );
+  expect(names("ar")).toEqual(
+    [
+      "صرف",
+      "نحو",
+      "جذر",
+      "فهم النص",
+      "قرآني وكلاسيكي",
+      "فصحى",
+      "استماع",
+      "محادثة",
+    ].sort(),
+  );
+  expect(tracks.every((r: any) => r.active === 1)).toBe(true);
+  const dialog = page.getByRole("dialog");
+  const save = async () => {
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+  };
+  for (const [name, target, sample] of [
+    ["Reading", "Paper summaries", "English reading sample"],
+    ["صرف", "Analyse patterns", "تحليل المثال"],
+  ]) {
+    const row = page
+      .locator("main article")
+      .filter({ has: page.getByText(name, { exact: true }) });
+    await row.getByRole("button", { name: "Edit", exact: true }).click();
+    await dialog.getByLabel("Target").fill(target);
+    await dialog.getByLabel("Sample").fill(sample);
+    await save();
+    await expect(row).toContainText(sample);
+  }
+  await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  await dialog.getByLabel(/^Title/).fill("Additional track");
+  await dialog.getByLabel(/^Code/).fill("fr");
+  await dialog.getByLabel(/^Active/).uncheck();
+  await save();
+  await page.reload();
+  await expect(page.getByText(/Additional track · Deferred/)).toBeVisible();
+  const search = page.getByRole("searchbox", { name: "Filter" });
+  await search.fill("تحليل المثال");
+  await expect(
+    page.locator("main article strong").filter({ hasText: "صرف" }),
+  ).toHaveCount(1);
+  await expect(
+    page.locator("main article").filter({ hasText: "Analyse patterns" }),
+  ).toHaveCount(1);
+  await expect(
+    page.locator("main article").filter({ hasText: "Paper summaries" }),
+  ).toHaveCount(0);
+  await search.fill("");
+  expect(
+    (await list("language_skills")).filter((x: any) => x.target),
+  ).toHaveLength(2);
+  expect(
+    (await list("language_skills")).every((x: any) => !x.self_reported_level),
+  ).toBe(true);
+  expect(await list("assessments")).toHaveLength(0);
+  expect(await list("plan_versions")).toHaveLength(0);
+});
+
+test("coverage orders chapters by curriculum sequence while only the course near its exam receives a warning", async ({
+  page,
+}) => {
+  await boot(page, "study");
+  await requestService(page, "settings", {
+    timezone: "UTC",
+    locale: "en",
+    confirmed_courses: "alpha، beta",
+    exam_days: 10,
+  });
+  const today = (await requestService(page, "state", { route: "study" })).today;
+  const date = (offset: number) =>
+    new Date(Date.parse(today + "T00:00Z") + offset * 86400000)
+      .toISOString()
+      .slice(0, 10);
+  const save = (table: string, data: object) =>
+    requestService(page, "save", { table, data });
+  for (const course of ["alpha", "beta"]) {
+    const area_id = await save("life_areas", { title: course });
+    await save("calendar_events", {
+      title: course + " exam",
+      area_id,
+      start_date: date(course === "alpha" ? 9 : 22),
+      all_day: 1,
+      timezone: "UTC",
+      kind: "exam",
+    });
+    for (const [i, chapter] of ["10", "2", "1"].entries()) {
+      const node_id = await save("knowledge_nodes", {
+        title: course + " " + chapter,
+        course_scope_key: course,
+        area_id,
+        chapter,
+        sort_order: i + 1,
+      });
+      if (course === "alpha" && chapter === "10") {
+        for (const d of [-1, -2])
+          await save("study_sessions", {
+            node_id,
+            area_id,
+            local_date: date(d),
+            start: "12:00",
+            duration_seconds: 600,
+            outcome: "practice",
+            title: "Practice",
+          });
+      }
+      if (course === "beta" && chapter === "2") {
+        const assessment_id = await save("assessments", {
+          node_id,
+          title: "Paper",
+          type: "exam",
+          assessed_date: date(-1),
+          rubric: "proof",
+          source: "paper",
+          result: "pass",
+        });
+        await save("mastery_evidence", {
+          node_id,
+          assessment_id,
+          verified: 1,
+          claimed_level: 4,
+          effective_date: date(-1),
+          evidence_kind: "assessment",
+          notes: "checked proof",
+        });
+      }
+    }
+  }
+  const rev = (await requestService(page, "health")).revision;
+  await page.reload();
+  const coverage = page.locator("main section").filter({
+    has: page.getByRole("heading", { name: "Provisional chapter coverage" }),
+  });
+  const alpha = coverage.locator("article").filter({ hasText: "alpha · 10" });
+  await expect(alpha).toContainText("2 sessions · Mean assessed level —");
+  await expect(alpha).toContainText("Later chapters without evidence · 2 · 1");
+  await expect(coverage).toContainText(
+    "beta · 2 · 0 sessions · Mean assessed level 4.0",
+  );
+  await expect(coverage).toContainText("alpha / 10 · 1/1 · 0/1 · 0/1");
+  await expect(coverage).toContainText("beta / 2 · 0/1 · 1/1 · 1/1");
+  await expect(coverage).toContainText("alpha exam · " + date(9) + " · 2/3");
+  await expect(coverage).not.toContainText("beta exam");
+  expect((await requestService(page, "health")).revision).toBe(rev);
+});
+
+test("project stage skips and reversals require reasons and retain budget and milestone after archiving", async ({
+  page,
+}) => {
+  await boot(page, "projects");
+  await requestService(page, "settings", { locale: "en", timezone: "UTC" });
+  await page.reload();
+  await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  const dialog = page.getByRole("dialog");
+  const submit = async () => {
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+  };
+  await dialog.getByLabel(/^Title/).fill("Study delta");
+  await dialog.getByLabel(/^Project type/).selectOption("research");
+  await dialog.getByLabel(/^Status/).selectOption("active");
+  await dialog.getByLabel(/^Workflow stage/).selectOption("literature");
+  await dialog.getByLabel(/^Problem/).fill("Stability");
+  await dialog.getByLabel(/^Why/).fill("Reproducibility");
+  await dialog.getByLabel(/^Scope/).fill("Reference implementation");
+  await dialog.getByLabel(/^Outputs/).fill("Comparison");
+  await dialog.getByLabel(/^Success criteria/).fill("Independent replication");
+  await dialog.getByLabel(/^Hypothesis/).fill("Stable under reordering");
+  await dialog.getByLabel(/^Milestone/).fill("Replication report");
+  await dialog.getByLabel(/^Budget minutes/).fill("140");
+  await dialog.getByLabel(/^Next action/).fill("Compare papers");
+  await submit();
+  const row = page.locator("main article").filter({ hasText: "Study delta" });
+  await expect(row).toContainText("Compare papers");
+  const project = async () =>
+    (await requestService(page, "list", { table: "projects" })).items[0];
+  const id = (await project()).id;
+  const concurrent = {
+    title: "Additional",
+    status: "active",
+    project_type: "research",
+    next_action: "Read",
+  };
+  await expect(
+    requestService(page, "save", { table: "projects", data: concurrent }),
+  ).rejects.toThrow(/PROJECT_CAP/);
+  for (const [stage, reason] of [
+    ["experiment", "Earlier pilot completed"],
+    ["model", "Revisit assumptions"],
+  ]) {
+    const rev = (await requestService(page, "health")).revision;
+    await expect(
+      requestService(page, "save", {
+        table: "projects",
+        id,
+        data: { workflow_stage: stage, reason: null },
+      }),
+    ).rejects.toThrow(/REASON/);
+    expect((await requestService(page, "health")).revision).toBe(rev);
+    await row.getByRole("button", { name: "Edit", exact: true }).click();
+    await dialog.getByLabel(/^Workflow stage/).selectOption(stage);
+    await dialog.getByLabel(/^Reason/).fill(reason);
+    await submit();
+    expect(await project()).toMatchObject({
+      id,
+      workflow_stage: stage,
+      reason,
+    });
+  }
+  for (const stage of [
+    "baseline",
+    "prototype",
+    "experiment",
+    "analysis",
+    "report",
+  ]) {
+    await row.getByRole("button", { name: "Edit", exact: true }).click();
+    await dialog.getByLabel(/^Workflow stage/).selectOption(stage);
+    await dialog.getByLabel(/^Reason/).fill("");
+    await submit();
+    expect((await project()).workflow_stage).toBe(stage);
+  }
+  for (const status of ["paused", "active", "completed", "archived"]) {
+    await row.getByRole("button", { name: "Edit", exact: true }).click();
+    await dialog.getByLabel(/^Status/).selectOption(status);
+    await submit();
+    expect((await project()).status).toBe(status);
+  }
+  await page.reload();
+  await row.getByRole("button", { name: "History", exact: true }).click();
+  await expect(row).toContainText("Earlier pilot completed");
+  await expect(row).toContainText("Revisit assumptions");
+  expect(await project()).toMatchObject({
+    id,
+    milestone: "Replication report",
+    budget_minutes: 140,
+    status: "archived",
+    workflow_stage: "report",
+    problem: "Stability",
+    why: "Reproducibility",
+    scope: "Reference implementation",
+    outputs: "Comparison",
+    success_criteria: "Independent replication",
+    hypothesis: "Stable under reordering",
+  });
+  await requestService(page, "save", {
+    table: "projects",
+    id,
+    data: { status: "active" },
+  });
+  await requestService(page, "save", {
+    table: "projects",
+    data: { ...concurrent, project_type: "university" },
+  });
+  await expect(
+    requestService(page, "save", { table: "projects", data: concurrent }),
+  ).rejects.toThrow(/PROJECT_CAP/);
+  await requestService(page, "save", {
+    table: "projects",
+    data: concurrent,
+    override: true,
+  });
+  expect(
+    (await requestService(page, "list", { table: "projects" })).items.filter(
+      (p: any) => p.status === "active",
+    ),
+  ).toHaveLength(3);
+});
