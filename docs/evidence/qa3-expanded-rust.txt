@@ -1,0 +1,274 @@
+Compiling axiom v1.0.0 (<source>/src-tauri)
+    Finished `release` profile [optimized] target(s) in 2.45s
+   Compiling axiom v1.0.0 (<source>/src-tauri)
+    Finished `release` profile [optimized] target(s) in 40.35s
+     Running unittests src/lib.rs (<target>/release/build/axiom/8ff69e4e2075ee70/out/axiom-8ff69e4e2075ee70)
+
+running 2 tests
+test backup::atomic_tests::failed_second_swap_restores_database_and_files ... ok
+test backup::atomic_tests::transient_directory_locks_and_permanent_failure ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+
+     Running unittests src/main.rs (<target>/release/build/axiom/33300de147751eb1/out/axiom-33300de147751eb1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/acceptance.rs (<target>/release/build/axiom/98a8fdc73b1503f4/out/acceptance-98a8fdc73b1503f4)
+
+running 4 tests
+test dst_fold_gap_and_month_end ... ok
+test concurrent_start_and_approval ... ok
+test explicit_deadline_and_all_day ... ok
+test review_calendar_outcomes ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/behavior.rs (<target>/release/build/axiom/2ffeff5a9ec576d2/out/behavior-2ffeff5a9ec576d2)
+
+running 6 tests
+test drift ... ok
+test focus_unique_pause_and_capture ... ok
+test complete_weeks_require_evidence ... ok
+test recovery ... ok
+test interrupted ... ok
+test silence_digest ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/commitments.rs (<target>/release/build/axiom/bc2745e11fcc6fdd/out/commitments-bc2745e11fcc6fdd)
+
+running 4 tests
+test manual_pin_revalidated_after_new_prerequisite_and_longer_estimate ... ok
+test retained_card_and_pin_follow_current_availability_and_zone ... ok
+test retained_deadline_cannot_unlock_a_dependent_day ... ok
+test week_chain_saturates_seven_days_without_claiming_completion ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/data.rs (<target>/release/build/axiom/ff950037597b0ce8/out/data-ff950037597b0ce8)
+
+running 5 tests
+test envelope_and_trash ... ok
+test hostile_and_corrupt ... ok
+test interrupted_restore_and_auto ... ok
+test relocated_external_files_and_detach ... ok
+test archive_roundtrip ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/execution.rs (<target>/release/build/axiom/a478309b38e83d60/out/execution-a478309b38e83d60)
+
+running 3 tests
+test capacity ... ok
+test planner ... ok
+test recurrence ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/extended.rs (<target>/release/build/axiom/5667e8cb9e09f78f/out/extended-5667e8cb9e09f78f)
+
+running 6 tests
+test drift_simplex_properties ... ok
+test bounded_reviews_and_history ... ok
+test languages_projects_and_focus_context ... ok
+test no_coverage_warning_without_confirmed_scope ... ok
+test outcome_trends_and_immutable_review ... ok
+test prerequisite_closure_and_freshness ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/files.rs (<target>/release/build/axiom/c08c94a08d283d1a/out/files-c08c94a08d283d1a)
+
+running 1 test
+test managed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/foundation.rs (<target>/release/build/axiom/2dd84018d2d5e848/out/foundation-2dd84018d2d5e848)
+
+running 3 tests
+test retry_stale_and_injection ... ok
+test empty_isolated_restart ... ok
+test upgrade_then_corrupt_checksum ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/horizons.rs (<target>/release/build/axiom/57457b5f37bd5e24/out/horizons-57457b5f37bd5e24)
+
+running 4 tests
+test deferred_task_is_not_an_unscheduled_deadline_alert ... ok
+test independent_reservations_and_release ... ok
+test planned_continuation_never_duplicates_time_or_outlives_release ... ok
+test prerequisites_through_satisfied_intermediate ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/journey.rs (<target>/release/build/axiom/7e46d37aa8072895/out/journey-7e46d37aa8072895)
+
+running 2 tests
+test deletion_gates ... ok
+test annual_to_backup ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/learning.rs (<target>/release/build/axiom/7b6721415a95f921/out/learning-7b6721415a95f921)
+
+running 4 tests
+test intervals_and_atomic_import ... ok
+test knowledge_and_dags ... ok
+test manual_session ... ok
+test opt_in_graph_mapping_excludes_local_identifiers_and_paths ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/loop_regressions.rs (<target>/release/build/axiom/ce3351dbe54e5b9c/out/loop_regressions-ce3351dbe54e5b9c)
+
+running 7 tests
+test compatible_measurement_series ... ok
+test batch_undo_is_atomic_and_stale_safe ... ok
+test focus_checkpoint_and_distinct_exercises ... ok
+test notification_wake_and_exclusions ... ok
+test persisted_constraints_reassess ... ok
+test review_periods_and_atomic_followup ... ok
+test graph_paging_roundtrip_rollback ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/navigation_boundaries.rs (<target>/release/build/axiom/5711bf1750a0a91b/out/navigation_boundaries-5711bf1750a0a91b)
+
+running 3 tests
+test midnight_offsets_dst_and_capacity_overrides ... ok
+test restore_and_replay_linked_grades_across_policy_changes ... ok
+test two_calendar_windows_keep_strategy_and_distinct_exception_targets ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/optimizer.rs (<target>/release/build/axiom/a796103766b274cc/out/optimizer-a796103766b274cc)
+
+running 3 tests
+test fragmented_day ... ok
+test split_preserves_dependencies ... ok
+test academic_week ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+
+     Running tests/planning.rs (<target>/release/build/axiom/1d59cb040e38776c/out/planning-1d59cb040e38776c)
+
+running 5 tests
+test long_gap_recovery ... ok
+test historical_and_temporary_targets ... ok
+test rest_and_manual_slots ... ok
+test tree_and_change_impact ... ok
+test weekly_capacity_and_atomic_replan ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/qualification.rs (<target>/release/build/axiom/3a9a4a3c03bd4309/out/qualification-3a9a4a3c03bd4309)
+
+running 5 tests
+test closed_and_restored_goal_resource_history ... ok
+test backup_while_writing ... ok
+test profiles_analytics_and_archive_isolation ... ok
+test seven_day_pause_and_fixed_deadline ... ok
+test negative_result_keeps_managed_evidence_after_transfer ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running tests/qualification3.rs (<target>/release/build/axiom/c82a8ca07adce16d/out/qualification3-c82a8ca07adce16d)
+
+running 5 tests
+test optional_work_and_retained_conflicts ... ok
+test atlas_types_edit_import_and_override ... ok
+test planner_invariants_over_generated_inputs ... ok
+test recovery_edit_authorization_and_replay ... ok
+test task_transitions_and_relative_dates ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/regression.rs (<target>/release/build/axiom/e00c2aef9a90ad7c/out/regression-e00c2aef9a90ad7c)
+
+running 6 tests
+test inherited_deadline_and_cancelled_state ... ok
+test invalid_distribution_is_unknown ... ok
+test coverage_includes_offscreen_topics ... ok
+test invalid_duration_and_overstatement ... ok
+test metrics_are_not_goal_keys ... ok
+test receipt_binds_payload ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/research.rs (<target>/release/build/axiom/065a00f3cc875b9e/out/research-065a00f3cc875b9e)
+
+running 2 tests
+test journal_privacy ... ok
+test conversion_archive ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/search.rs (<target>/release/build/axiom/6f18e9d896c10d30/out/search-6f18e9d896c10d30)
+
+running 1 test
+test search_dashboard ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/strategy.rs (<target>/release/build/axiom/6506af2df9bd7429/out/strategy-6506af2df9bd7429)
+
+running 3 tests
+test atomic_invalid ... ok
+test vision_scenarios ... ok
+test locked_versions ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/stress.rs (<target>/release/build/axiom/5b21a430be62ad09/out/stress-5b21a430be62ad09)
+
+running 1 test
+test specified_volume ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.93s
+
+     Running tests/system.rs (<target>/release/build/axiom/a2ef17f5ebe84cf4/out/system-a2ef17f5ebe84cf4)
+
+running 10 tests
+test b_deadline_review_research ... ok
+test a_exam_after_gap ... ok
+test c_chapter_imbalance ... ok
+test e_new_evidence_unlocks ... ok
+test f_versioned_restoration ... ok
+test g_shared_evidence ... ok
+test h_uncertainty ... ok
+test i_closed_loop_restore ... ok
+test d_ninety_day_triage ... ok
+test j_temporary_exception ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+
+     Running tests/task_views.rs (<target>/release/build/axiom/ff64948c99e13f01/out/task_views-ff64948c99e13f01)
+
+running 1 test
+test filtered_pages_are_global_and_read_only ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/upgrade.rs (<target>/release/build/axiom/869c87d69908a245/out/upgrade-869c87d69908a245)
+
+running 5 tests
+
+running 1 test
+test interrupted_sqlite_writer ... ok
+test migration_fails_atomically ... ok
+test fifth_migration_rolls_back_its_index_swap ... ok
+test qa2_problem_attempts_survive_schema_five ... ok
+test previous_releases_and_archives ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.50s
+
+   Doc-tests axiom
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
