@@ -97,7 +97,7 @@ fn configure(app: &AppHandle, p: &Value) {
         let w = app.get_webview_window("widget").or_else(|| {
             WebviewWindowBuilder::new(app, "widget", WebviewUrl::App("index.html#/widget".into()))
                 .additional_browser_args(
-                    "--disable-background-networking --disable-sync --no-first-run",
+                    "--disable-background-networking --disable-sync --no-first-run --host-resolver-rules=\"MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE *.localhost, EXCLUDE 127.0.0.1\"",
                 )
                 .title("AXIOM · Focus")
                 .inner_size(346., 286.)

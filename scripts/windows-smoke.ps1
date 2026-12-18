@@ -99,7 +99,36 @@ function Measure-AxiomTree([string]$Phase) {
         }
     } catch { Write-AxiomEvidence "Network $Phase TCP snapshot unavailable" }
 }
+function Invoke-AxiomRoute([string]$Target) {
+    # Scope the accessibility lookup to the installed test application's main window.
+    try {
+        Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+        $labels = @{Analytics='تحلیل عملکرد'; Knowledge='اطلس دانش'; Dashboard='مرکز فرمان'}
+        $window = [System.Windows.Automation.AutomationElement]::FromHandle($instance.MainWindowHandle)
+        $byName = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty,$labels[$Target])
+        $byRole = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::Hyperlink)
+        $link = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.AndCondition]::new($byName,$byRole))
+        if (!$link) { return $false }
+        $pattern = $link.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+        $instance.Refresh()
+        if ($instance.MainWindowTitle -eq "AXIOM | $Target") { return $false }
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        $pattern.Invoke()
+        do {
+            Start-Sleep -Milliseconds 20
+            $instance.Refresh()
+            if ($instance.MainWindowTitle -eq "AXIOM | $Target") {
+                Write-AxiomEvidence "Interaction $Target UIA invoke to paint $($timer.ElapsedMilliseconds) ms launch to response $($launchClock.ElapsedMilliseconds) ms" | Out-Host
+                Start-Sleep -Seconds 1
+                Measure-AxiomTree $Target | Out-Host
+                return $true
+            }
+        } while ($timer.Elapsed.TotalSeconds -lt 5)
+    } catch { Write-AxiomEvidence "Interaction $Target accessibility invocation unavailable" | Out-Host }
+    return $false
+}
 function Test-AxiomInteraction([string]$Key,[string]$Target) {
+    if (Invoke-AxiomRoute $Target) { return }
     try {
         $shell = New-Object -ComObject WScript.Shell
         if (!$shell.AppActivate($instance.Id)) { Write-AxiomEvidence "Interaction $Target foreground unavailable"; return }
