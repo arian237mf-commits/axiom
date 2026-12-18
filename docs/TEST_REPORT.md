@@ -1,3 +1,14 @@
+# QA4 verification
+
+One coordinated pass. Linux release service and Chromium results are in [Rust](evidence/qa4-rust.txt), [browser](evidence/qa4-browser.txt) and [performance](evidence/qa4-ui-benchmark.txt). These lists include the successful targeted repair. The Windows job builds its own assets from the same source and exercises the native installer. Prior QA3 records below are historical.
+
+- Rust 104 first-pass successes and one failure. The mirror test exposed Path prefix normalization of double slash to root. String prefix validation fixed it. Only mirror_failure_preserves_primary_and_retries was repeated and passed. Total 105, including A–J, migration, restore, transaction, scheduler, integrity and import cases.
+- Clippy rejected a cloned single-item slice in plans.rs. Replaced it with std::slice::from_ref and the affected Clippy check passed. Two targeted reruns in total. The browser harness does not expose native folder selection.
+- Prettier, ESLint, rustfmt, TypeScript and Vite passed. Eight Vitest cases and 42 Playwright workflows passed. pnpm audit --prod reported no known vulnerabilities. No new Rust advisory clearance.
+- The drift test covers persisted dismissal, stale-window rejection, reset and manual restoration. CAL-01 awaits full visual and timezone verification. No additional original acceptance scenario is claimed. See [Windows QA](WINDOWS_QA.md) for the native stage.
+
+---
+
 # AXIOM 1.0.0 QA3 verification
 
 **QA only.** Application, package-time tests, installer configuration and installed resources are from `69529e9d4463f13dddb995627a3bf8ee7827c0ce`. The QA2 audit baseline was 7b0e7b20940e683faf2a546ecea3a5ede330bfd2. The QA2 MSVC installer was built from 9b2d58aba94b48eef0f9ad60e01ef471305c91e8. Supplementary tests, documentation and verification tooling follow the build. Application code and bundled resources match the package checkout. The expanded portable test revision is 0b78bb09ca5dc8c488e82fa113bd51f2cd296866.

@@ -1,3 +1,9 @@
+# QA4 · migration 006_feedback
+
+Six indexes cover entity event lookup, event history by type, recurring templates, experiment dates, verified concept evidence and active-record flashcard matching. No table rewrites. The release-profile previous_releases_and_archives test opened schema 1–5 fixtures, verified ZIP imports and restored the preserved task at schema 6. mirror_failure_preserves_primary_and_retries verified a disconnected destination and same-day recovery. The test uses a renamed temporary directory. It does not simulate disk exhaustion or Windows reparse points.
+
+---
+
 # Database integrity and recovery
 
 ## Stored data

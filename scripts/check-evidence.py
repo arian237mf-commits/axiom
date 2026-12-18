@@ -33,8 +33,8 @@ def check():
         raise ValueError('Requirement sets disagree')
     if {f'AT-{i:02}' for i in range(1,41)} != {k for k in trace if k.startswith('AT-')}:
         raise ValueError('Acceptance case set differs from AT-01 through AT-40')
-    rust = (DOC / 'evidence/qa3-expanded-rust.txt').read_text(encoding='utf-8')
-    browser = (DOC / 'evidence/qa3-expanded-browser.txt').read_text(encoding='utf-8')
+    rust = (DOC / 'evidence/qa4-rust.txt').read_text(encoding='utf-8')
+    browser = (DOC / 'evidence/qa4-browser.txt').read_text(encoding='utf-8')
     cases = set(re.findall(r'^test ([^ ]+) \.\.\. ok$', rust, re.M))
     cases.update('B'+s for s in re.findall(r'✓\s+(\d+) tests/ui.spec.ts',browser))
     browser_rows = re.findall(r'✓\s+(\d+) tests/ui.spec.ts:(\d+):\d+ › (.*?) \(', browser)

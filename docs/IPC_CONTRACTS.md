@@ -1,3 +1,9 @@
+# QA4 additions
+
+Read calibration with an empty payload. corrective_review takes assessment id, title and minutes. dismiss_drift requires the current comparison period and accepts restore. change_tasks supports complete with confirm and reopen. Native archive_file accepts destination, mirror and unmirror. The native resource repair action requires attachment id and revision. Folder and file paths come from native selection.
+
+---
+
 # Webview boundary
 
 The shell registers dispatch, companion, resource, archive_file and native. Each checks the window label. The widget receives a narrow view and can request main-window navigation. Only the main webview may dispatch business operations or use pickers. Capability files grant event subscription, main dialog messaging and full-screen control. No webview SQL, command-line execution, or arbitrary filesystem interface is provided.

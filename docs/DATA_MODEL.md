@@ -1,3 +1,9 @@
+# Schema 6
+
+006_feedback.sql is additive. Six secondary indexes support history, recurrence, experiment, evidence and card lookup. Mirror configuration and delivery receipts stay in the profile config directory. They are excluded from restored databases.
+
+---
+
 # Storage and recovery
 
 App::open resolves the Tauri app-local directory. Typical Windows path is %LOCALAPPDATA%\app.axiom.navigator. It contains production and demo roots. The normal startup opens production. Each root contains database/main.sqlite, attachments/, backups/, config/, logs/ and exports/. Config holds the automatic archive marker. Some folders are reserved for future exports and diagnostics. The application has no cloud database or outbound sync. Do not put a live SQLite directory in a shared drive or a sync folder.

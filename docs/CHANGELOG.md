@@ -1,3 +1,9 @@
+# QA4 · schema 6
+
+Draft calibration and ordering, expanded impact preview, removed projection link handling, weekly reservation scoring, split metadata, task undo, calendar alignment, corrective review, reverse cards, skill summaries, project tasks, resource duplicate groups, drift dismissal, deadline revalidation, optional second local copies and managed repair. Six indexes. See RELEASE_READINESS.md for open gates.
+
+---
+
 # AXIOM 1.0.0 QA3
 
 Compared with the QA2 source at 7b0e7b20940e683faf2a546ecea3a5ede330bfd2. The application identifier is unchanged. A local backup precedes the schema 5 upgrade. Retain a separate older backup for rollback to QA2.

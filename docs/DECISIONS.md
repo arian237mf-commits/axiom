@@ -124,3 +124,11 @@ Allow a deliberate selection of up to four results across list pages. Resolve mi
 On an isolated temporary directory a forced process kill left one synthetic database. End-of-input returned status zero and left none. Close the browser service pipe on page close so the Rust harness can finish its cleanup. This change affects tests only. The installed application keeps its profile after uninstall.
 
 Preserve separate regression logs for the exact installer checkout and the supplemental test-only changes. Match named tests to source lines in the expanded suite. Check the published download digest, then the embedded application, Microsoft runtime, guide and notices with an explicitly selected local 7-Zip executable. The inspection path reads member bytes from a pipe and never launches an installer.
+
+## 032 • QA4 planning and history
+
+Draft calibration uses only logged dates in the preceding 14 complete local days. Seven or more dates enable a user-initiated transfer of 7 × mean daily minutes. This selection can bias the estimate upward. No assessment level is inferred. Weekly scoring uses the larger of recorded and reserved minutes for each day and area to avoid counting overlapping work twice. It may understate disjoint work. Hard capacity checks remain separate. New plans leave completed template tasks untouched.
+
+## 033 • Copies and restart
+
+Commit a local archive and marker first. Keep the secondary path outside the restorable database, separately per profile. Copy the latest eligible snapshot without overwriting another file. Record successful delivery locally. A disconnected disk can miss older snapshots if a newer day supersedes them. Retention is manual on that disk. Dashboard reads omit analytics-only aggregations and defer the settings and plan editors.

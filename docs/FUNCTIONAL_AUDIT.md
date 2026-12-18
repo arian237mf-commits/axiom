@@ -1,3 +1,9 @@
+# QA4 delta
+
+Use [the current ledger](REQUIREMENTS_TRACEABILITY.md) for status and [remaining work](FUNCTIONAL_BLOCKERS.md) for unresolved workflows. ANA-03 now has persistence and reset evidence. CAL-01 has aligned views pending visual verification. The scope below records the earlier audit.
+
+---
+
 # QA3 functional audit
 
 Baseline 7b0e7b20940e683faf2a546ecea3a5ede330bfd2 had 29 verified rows including 28 acceptance cases. The current release ledger covers all 156 identifiers. The source snapshot, installer inputs and verification revisions are documented in TEST_REPORT.md. The six classifications describe evidence at the named layer. An open gate can mean missing behavior, a defect, or a specific test still needed. Absence of a MISSING classification does not establish feature completeness.

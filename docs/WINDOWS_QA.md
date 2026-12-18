@@ -1,3 +1,11 @@
+# QA4 Windows Server 2025
+
+[Run 50355173353](https://github.com/arian237mf-commits/axiom/actions/runs/50355173353) built once, installed, launched, rejected a second instance, relaunched, uninstalled, reinstalled and preserved the empty synthetic profile. Schema 6, references, integrity and installed resource hashes passed. The installer includes the offline runtime payload. Five TCP snapshots showed no remote sockets. The Analytics interaction was unconfirmed. [Captured readings](evidence/qa4-windows.txt).
+
+For client qualification use the QA4 artifact and schema 6 in the procedures below. Repeat on disconnected Windows 10 and 11 with WebView2 absent, then with an existing runtime. Test upgrades on a disposable populated schema 5 profile, the secondary folder picker across disk removal and return, and managed file repair with wrong and correct bytes. Retain continuous traffic capture and UI timings. Previous results below refer to their respective builds.
+
+---
+
 # Windows release checklist
 
 **Production release blocked.** Use MSVC build 69529e9d4463f13dddb995627a3bf8ee7827c0ce for this matrix. Its [hosted Windows Server job](https://github.com/arian237mf-commits/axiom/actions/runs/50289681814) has a separate scope from Windows 10 and 11. TEST_REPORT.md records observed results. The previous QA2 package came from 9b2d58aba94b48eef0f9ad60e01ef471305c91e8. Earlier references to 8dba2c8 did not identify the package tested by that job.

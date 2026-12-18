@@ -1,0 +1,15 @@
+{
+  "revision": "7e8d97013b146cca902eb3487067ad26e2055cab",
+  "run": 50355173353,
+  "job": 155342520882,
+  "artifact": 17254590604,
+  "expires_at": "2026-12-25T18:10:19Z",
+  "zip": {
+    "bytes": 305517280,
+    "sha256": "66cd3c66051d5655bbfa5f8e7c6193d33d3c47eac76ddf00aa18eb42eb8c44c2"
+  },
+  "installer": {
+    "bytes": 305517116,
+    "sha256": "e5b9eef01e8aa247dfb627efa7d4a3a16fafe65e1d42a462b3bf12947a2625a7"
+  }
+}

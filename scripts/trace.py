@@ -241,7 +241,7 @@ for key,(classification,checks,observed,open_work) in json.loads((doc/'audit.jso
     row[4]=open_work
 preamble="""# AXIOM V1 implementation status
 
-QA3 migrates schemas 1 through 4 to schema 5. REQUIREMENTS_TRACEABILITY.md maps these rows to the requested audit classes and dependencies. RELEASE_READINESS.md lists every open item. Run python3 scripts/trace.py and python3 scripts/status.py after updating docs/audit.json.
+QA4 migrates schemas 1 through 5 to schema 6. REQUIREMENTS_TRACEABILITY.md maps these rows to the requested audit classes and dependencies. RELEASE_READINESS.md lists every open item. Run python3 scripts/trace.py and python3 scripts/status.py after updating docs/audit.json.
 
 **Release blocked.** No requirement has been waived. The specification in SPEC.md governs each row. A tested row means the named scenario passed at the stated layer. It does not certify packaged Windows behavior. Implemented means code exists and targeted verification is pending. In progress identifies partial implementation or partial evidence. Blocked identifies the next native check. Unlisted subcases remain unverified. No completion percentage is inferred.
 

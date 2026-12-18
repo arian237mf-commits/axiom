@@ -1,4 +1,4 @@
-# QA3 · environment-only qualification gaps
+# QA4 · environment-only qualification gaps
 
 These rows require an interactive Windows environment, controlled network, hardware or a native client test matrix beyond the hosted Server smoke test. The classification indicates the next blocking check. It cannot establish that the behavior will pass. See WINDOWS_QA.md for the manual procedure.
 

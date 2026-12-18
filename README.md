@@ -14,9 +14,9 @@
 
 ## Evaluate the unsigned installer
 
-[QA3 downloads and verified checksums](docs/QA3_ARTIFACTS.md) · [Release gates](docs/RELEASE_READINESS.md)
+[QA4 installer and checksums](docs/QA4_ARTIFACTS.md) · [Release gates](docs/RELEASE_READINESS.md)
 
-Compare the downloaded file to SHA256SUMS.txt before any test. A checksum alone cannot authenticate an unsigned publisher. Respect OS and organization security controls. The **QA3 MSVC** build uses NSIS, installs per user under %LOCALAPPDATA%\AXIOM and includes the x64 Microsoft Evergreen offline installer. It attempts local runtime setup if the runtime is absent. Use the Start menu entry AXIOM. The installer and app use different directories. A later release with the same application identifier may open the same data.
+Compare the downloaded file to SHA256SUMS.txt before any test. A checksum alone cannot authenticate an unsigned publisher. Respect OS and organization security controls. The **QA4 MSVC** build uses NSIS, installs per user under %LOCALAPPDATA%\AXIOM and includes the x64 Microsoft Evergreen offline installer. It attempts local runtime setup if the runtime is absent. Use the Start menu entry AXIOM. The installer and app use different directories. A later release with the same application identifier may open the same data.
 
 The Dashboard suggests a local zone. Confirm it, or use Settings. Verify the Persian or Gregorian calendar, first weekday and preferences. Create or import an annual draft in Goals. Editing and importing alone do not publish anything. Schedule a day, confirm a proposal, start Focus and explicitly finish. Periodic reviews are snapshots of recorded data. The optional demo workspace has separate storage. **Do not test restore or reset with personal data.** Archives are unencrypted and include journal entries and history. Linked files stay outside backups. Backup safety and local retention are described in docs/DATA_MODEL.md.
 
@@ -74,7 +74,7 @@ bash scripts/qa-package.sh
 
 For extracted distributions set NSISDIR, MAKENSIS and SEVENZIP to the NSIS data directory and full paths of the two executables. The packaging script tests the archive and compares the seven input payload hashes. Build timestamps, runtime revisions and tools can change the final hash. No bit-identical build guarantee is implied.
 
-## QA3 release controls
+## Historical QA3 release controls
 
 [Release status](docs/RELEASE_READINESS.md) lists each open row. See [changes](docs/CHANGELOG.md), [database checks](docs/DATABASE_INTEGRITY_REPORT.md), [measurements](docs/PERFORMANCE_REPORT.md), [security review](docs/SECURITY_REPORT.md) and [open limitations](docs/KNOWN_LIMITATIONS.md). The tracker is rebuilt with `python3 scripts/trace.py` followed by `python3 scripts/status.py`. The Windows QA workflow runs on manual dispatch or changes to the workflow or smoke script. Only an isolated GitHub-hosted runner may execute the installer smoke script. The workflow retains a passing binary for seven days.
 

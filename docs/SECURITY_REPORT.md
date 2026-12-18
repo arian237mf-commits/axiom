@@ -1,3 +1,9 @@
+# QA4 scope
+
+The production npm dependency audit found no known issues. The local Chromium interaction benchmark observed no external HTTP(S) requests. These checks do not qualify all WebView2 traffic. The secondary archive is plaintext and outside automatic pruning. The desktop picker configures its destination independently of restored data. Use a trusted local disk. Windows mapped drives, reparse points and replacement media still require qualification. Earlier Rust maintenance findings remain open.
+
+---
+
 # Privacy and security review · QA3
 
 ## Boundary and findings

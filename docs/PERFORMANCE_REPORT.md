@@ -1,3 +1,20 @@
+# QA4 measurements
+
+Windows Server 2025 hosted run [50355173353](https://github.com/arian237mf-commits/axiom/actions/runs/50355173353). Empty profile. Same paint and process-tree definitions. Single samples cannot isolate causation. NFR-03 remains defective.
+
+Metric | QA3 | QA4
+---|---:|---:
+Initial dashboard paint | 5970 ms | 6808 ms
+60 s dashboard tree | 346.67 MiB | 346.16 MiB
+60 s CPU, one logical processor | 0.182% | 0.078%
+Chromium warm knowledge p95 | 252.6 ms | 173.9 ms
+Chromium warm analytics p95 | 63.9 ms | 67 ms
+Chromium warm dashboard p95 | 72.7 ms | 72.8 ms
+
+At steady state the main process used 34.24 MiB and WebView2 used 311.92 MiB. Private and shareable totals were 73.44 and 272.71 MiB. Reinstall paint took 574 ms. Hosted knowledge response took 410 ms and dashboard response 53 ms. Analytics response was unconfirmed. The Linux release fixture measured dashboard p95 31.36 ms, annual report 47.97 ms, proposal 90.92 ms, backup 501 ms and restore with safety copy 1.47 s. Academic schedule median was 25.36 ms versus greedy 16.54 ms with one more fixed commitment in the planner result. See [service](evidence/qa4-rust.txt), [browser](evidence/qa4-ui-benchmark.txt) and [host](evidence/qa4-windows.txt) records. QA3 composition below is historical.
+
+---
+
 # QA3 performance and installer composition
 
 **NFR-03 fails.** The targets remain cold launch within 3 seconds, warm interaction p95 within 200 ms, roughly under 1% of one CPU over 60 seconds at idle and ordinary dashboard working set within 200 MB including app-owned WebView2 processes. The packaged client has no Windows 10 or 11 pass.

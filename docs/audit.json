@@ -103,9 +103,9 @@
   ],
   "ENG-03": [
     "PARTIAL",
-    "weekly_capacity_and_atomic_replan, rest_and_manual_slots, B11, planner_invariants_over_generated_inputs, fragmented_day, academic_week, split_preserves_dependencies, independent_reservations_and_release, retained_deadline_cannot_unlock_a_dependent_day, manual_pin_revalidated_after_new_prerequisite_and_longer_estimate, retained_card_and_pin_follow_current_availability_and_zone, week_chain_saturates_seven_days_without_claiming_completion, B35",
-    "Bounded search and fallback. A nine-step chain saturates seven days. An invalid retained commitment cannot unlock its dependent. Conflict includes source, reason and title",
-    "Verify scoring and explanation completeness across tied priorities, weekly allocation exceptions and simultaneous manual changes"
+    "weekly_capacity_and_atomic_replan, rest_and_manual_slots, B11, planner_invariants_over_generated_inputs, fragmented_day, academic_week, split_preserves_dependencies, independent_reservations_and_release, retained_deadline_cannot_unlock_a_dependent_day, manual_pin_revalidated_after_new_prerequisite_and_longer_estimate, retained_card_and_pin_follow_current_availability_and_zone, week_chain_saturates_seven_days_without_claiming_completion, B35, execution.rs",
+    "Bounded search and fallback. A nine-step chain saturates seven days. An invalid retained commitment cannot unlock its dependent. Conflict includes source, reason and title. Projected pressure includes latest active reservations on preceding speculative dates",
+    "Verify tied allocation scores and exception weeks with partial logs"
   ],
   "FOCUS-03": [
     "PARTIAL",
@@ -139,9 +139,9 @@
   ],
   "LANG-04": [
     "PARTIAL",
-    "languages_projects_and_focus_context, compatible_measurement_series",
-    "Per-skill measurements link to the previous compatible point only",
-    "Finish skill-level targets and integrated time, review and output trend drill-down"
+    "languages_projects_and_focus_context, compatible_measurement_series, Learning.tsx",
+    "Per-skill measurements link to the previous compatible point only. Per-skill objectives, practice count, assessment count and latest date",
+    "Integrate review, time and output trends per skill"
   ],
   "IDEA-02": [
     "PARTIAL",
@@ -151,9 +151,9 @@
   ],
   "RES-02": [
     "PARTIAL",
-    "relocated_external_files_and_detach",
-    "Same identity relink, stale rejection and confirmed detach preserving source",
-    "Native picker, missing managed copy repair and final content collection"
+    "relocated_external_files_and_detach, files.rs",
+    "Same identity relink, stale rejection and confirmed detach preserving source. Repair missing managed copy with matching hash and extension",
+    "Verify native repair, safe content collection and picker"
   ],
   "ANA-02": [
     "PARTIAL",
@@ -168,10 +168,10 @@
     "Verify the full risk narrative and guided strategic change proposal from a corrected historical review"
   ],
   "ANA-03": [
-    "PARTIAL",
+    "COMPLETE_VERIFIED",
     "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown, j_temporary_exception, h_uncertainty, B36, two_calendar_windows_keep_strategy_and_distinct_exception_targets",
-    "Adjusted drift remains distinct and no activity has no deviation value. Two publication dates and exceptions reproduced in three time zones",
-    "Provide a persistent dismissal for the proposed allocation review and check the next-period reset"
+    "Adjusted drift remains distinct and no activity has no deviation value. Two publication dates and exceptions reproduced in three time zones. Dismissal survives restart, resets on window change, rejects stale input and supports explicit restoration in drift",
+    "—"
   ],
   "ANA-04": [
     "PARTIAL",
@@ -205,9 +205,9 @@
   ],
   "DATA-02": [
     "PARTIAL",
-    "backup_while_writing, specified_volume, transient_directory_locks_and_permanent_failure",
-    "Consistent snapshot while SQLite transaction open and volume restore Windows directory rename retries are bounded. Permanent errors propagate and rollback tests pass.",
-    "External automatic target, progress and cancellation, full retention boundary tests"
+    "backup_while_writing, specified_volume, transient_directory_locks_and_permanent_failure, mirror_failure_preserves_primary_and_retries",
+    "Consistent snapshot while SQLite transaction open and volume restore Windows directory rename retries are bounded. Permanent errors propagate and rollback tests pass.. Machine-local secondary destination and retry from the same primary after disconnect",
+    "Progress, cancellation and full retention boundaries"
   ],
   "WIN-01": [
     "ENVIRONMENT_BLOCKED",
@@ -223,9 +223,9 @@
   ],
   "NFR-03": [
     "DEFECTIVE",
-    "qa3-windows.txt, qa3-ui-benchmark.txt, specified_volume",
-    "See PERFORMANCE_REPORT.md for the hosted working set, startup and 252.6 ms browser graph p95",
-    "Exceeds cold launch and memory targets. Improve graph interaction latency and verify on desktop clients."
+    "qa3-windows.txt, qa3-ui-benchmark.txt, specified_volume, qa4-windows.txt, qa4-ui-benchmark.txt",
+    "See PERFORMANCE_REPORT.md for the hosted working set, startup and 252.6 ms browser graph p95. Summary-only dashboard, lazy routes and six indexes",
+    "Meet both original budgets on Windows clients"
   ],
   "NFR-06": [
     "PARTIAL",
@@ -361,9 +361,9 @@
   ],
   "STUDY-05": [
     "PARTIAL",
-    "compatible_measurement_series, e_new_evidence_unlocks",
-    "Rubric and conditions isolate measurement history. Verified performance changes readiness",
-    "Verify external test attachments and corrective review generation together"
+    "compatible_measurement_series, e_new_evidence_unlocks, observed_calibration_and_corrective_work",
+    "Rubric and conditions isolate measurement history. Verified performance changes readiness. Linked corrective task and review in one transaction with rollback",
+    "External examination attachment and integrated correction UI evidence"
   ],
   "DAY-03": [
     "COMPLETE_VERIFIED",
@@ -373,9 +373,9 @@
   ],
   "DAY-04": [
     "PARTIAL",
-    "batch_undo_is_atomic_and_stale_safe, B15, split_preserves_dependencies",
-    "Guarded batch editing and undo, split links, repeated completion guard",
-    "Complete undo for all single-task lifecycle actions and verify manual ordering on a long list"
+    "batch_undo_is_atomic_and_stale_safe, B15, split_preserves_dependencies, lifecycle_undo_keeps_completion_clock",
+    "Guarded batch editing and undo, split links, repeated completion guard. Reversible completion, deferral and cancellation. Split preserves reason, description and manual order",
+    "Check reopen and long-list ordering through the UI, including older task history"
   ],
   "DAY-06": [
     "COMPLETE_VERIFIED",
@@ -427,9 +427,9 @@
   ],
   "NOT-02": [
     "PARTIAL",
-    "notification_wake_and_exclusions",
-    "Disabled category suppresses snoozes, expired items preserve attempt counts and timers have priority",
-    "Verify cap rollover, edited or cancelled reminders and pending digest ordering after long sleep"
+    "notification_wake_and_exclusions, notifications.rs",
+    "Disabled category suppresses snoozes, expired items preserve attempt counts and timers have priority. Timed reminders recheck task and deadline. Snoozed rows sorted by effective time",
+    "Verify edited deadlines, cap rollover and long-sleep ordering on client Windows"
   ],
   "NOT-03": [
     "ENVIRONMENT_BLOCKED",
@@ -538,5 +538,47 @@
     "qa3-windows.txt, qa2_problem_attempts_survive_schema_five",
     "Hosted checks opened the installed database read-only after first exit and uninstall. Schema 5, integrity, FKs, exercise index and empty business tables passed",
     "Windows client contention, locked files and previous installed version upgrade"
+  ],
+  "GOAL-02": [
+    "PARTIAL",
+    "observed_calibration_and_corrective_work",
+    "14 completed days, recorded-day equivalent, evidence count and draft-only transfer",
+    "Seasonal calibration and full proficiency intake"
+  ],
+  "CAL-01": [
+    "COMPLETE_UNVERIFIED",
+    "period.test.ts",
+    "Configured week start and Persian or Gregorian month boundary, cached per-event date formatting",
+    "Verify grid spillover, cross-zone and all-day navigation through the UI"
+  ],
+  "PROJ-04": [
+    "PARTIAL",
+    "Research.tsx",
+    "Create project task with next action, area and goal",
+    "Verify linked task entry and complete decomposition guidance across project states"
+  ],
+  "LANG-03": [
+    "PARTIAL",
+    "reciprocal_cards_and_duplicates",
+    "Reverse cards with independent schedules, duplicate suppression on exact language and sides",
+    "Verify CSV round trip including equivalent normalized entries"
+  ],
+  "RES-01": [
+    "PARTIAL",
+    "Learning.tsx",
+    "Duplicate groups by DOI, URI or normalized title and author",
+    "Complete grouped browsing and duplicate resolution"
+  ],
+  "SET-03": [
+    "PARTIAL",
+    "mirror_failure_preserves_primary_and_retries",
+    "Automatic copy to a chosen local folder",
+    "Progress, cancellation and native picker verification"
+  ],
+  "SET-04": [
+    "PARTIAL",
+    "Data.tsx",
+    "Local archive total in MiB",
+    "Managed file and database totals and full dependency details"
   ]
 }
