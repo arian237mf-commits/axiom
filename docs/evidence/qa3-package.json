@@ -1,0 +1,22 @@
+{
+  "revision": "f8106e417dd4f3af555788c8e21a874b2ff2b73a",
+  "run": 50194482299,
+  "job": 154799859010,
+  "artifact": 17183210273,
+  "expires_at": "2026-12-25T00:57:05Z",
+  "zip": {
+    "bytes": 305493264,
+    "sha256": "458b452b07ea53cc117a0809bd82b02f3b5bb0d4b13071cb8d25c4fb2f802b0f"
+  },
+  "installer": {
+    "bytes": 305493100,
+    "sha256": "bb17d38d2ba7f2edd71e8f76e5fa90bc3d43ba0a3b0a27b948899fe8db6afedb"
+  },
+  "executable": {
+    "bytes": 21661184,
+    "sha256": "a4e39c1167041d20338b3e581540b4c28daeca145a80d46fa3a9b85e752ccd66"
+  },
+  "rust_tests": 98,
+  "browser_tests": 35,
+  "frontend_tests": 8
+}

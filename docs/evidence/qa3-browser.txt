@@ -1,32 +1,47 @@
 $ playwright test
-[WebServer] (node:43789) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (node:68180) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 [WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
-[WebServer] $ vite --bypass-lock --host 127.0.0.1
-[WebServer] (node:43804) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (node:68199) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 [WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
 
-Running 19 tests using 1 worker
+Running 35 tests using 1 worker
 
-(node:43829) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:68224) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
-  ✓   1 tests/ui.spec.ts:50:1 › foundation (3.1s)
-  ✓   2 tests/ui.spec.ts:63:1 › annual draft (1.8s)
-  ✓   3 tests/ui.spec.ts:71:1 › task to persisted completion (2.3s)
-  ✓   4 tests/ui.spec.ts:81:1 › focus and quick capture (2.7s)
-  ✓   5 tests/ui.spec.ts:92:1 › empty dashboard and all routes (7.7s)
-  ✓   6 tests/ui.spec.ts:119:1 › keyboard Persian capture and search (2.4s)
-  ✓   7 tests/ui.spec.ts:132:1 › backup restore using typed confirmation (3.7s)
-  ✓   8 tests/ui.spec.ts:144:1 › graph renders with worker and a real node (6.1s)
-  ✓   9 tests/ui.spec.ts:152:1 › import, publish, accept and restart through JSON IPC (4.7s)
-  ✓  10 tests/ui.spec.ts:209:1 › dashboard confirms the local zone and persists it (4.2s)
-  ✓  11 tests/ui.spec.ts:222:1 › seven day proposal persists and retains accepted days (5.2s)
-  ✓  12 tests/ui.spec.ts:244:1 › annual JSON download can be reopened as an unpublished draft (5.9s)
-  ✓  13 tests/ui.spec.ts:323:1 › archived negative result exports its evidence reference (2.9s)
-  ✓  14 tests/ui.spec.ts:385:1 › navigation shortcuts and uncertainty on a clean workspace (2.8s)
-  ✓  15 tests/ui.spec.ts:402:1 › batch priority and undo through the task workspace (2.2s)
-  ✓  16 tests/ui.spec.ts:436:1 › Atlas follows a prerequisite across pages and preserves an unassessed root (6.1s)
-  ✓  17 tests/ui.spec.ts:468:1 › five review periods preview, save, reload and create exactly one follow-up (7.6s)
-  ✓  18 tests/ui.spec.ts:505:1 › recovery shows the entire overdue set without modifying the workspace (6.1s)
-  ✓  19 tests/ui.spec.ts:530:1 › publication validation waits for a pending draft transaction (2.7s)
+  ✓   1 tests/ui.spec.ts:50:1 › foundation (2.4s)
+  ✓   2 tests/ui.spec.ts:63:1 › annual draft (1.2s)
+  ✓   3 tests/ui.spec.ts:71:1 › task to persisted completion (1.6s)
+  ✓   4 tests/ui.spec.ts:81:1 › focus and quick capture (2.5s)
+  ✓   5 tests/ui.spec.ts:92:1 › empty dashboard and all routes (6.9s)
+  ✓   6 tests/ui.spec.ts:119:1 › keyboard Persian capture and search (1.2s)
+  ✓   7 tests/ui.spec.ts:132:1 › backup restore using typed confirmation (1.9s)
+  ✓   8 tests/ui.spec.ts:144:1 › graph renders with worker and a real node (2.2s)
+  ✓   9 tests/ui.spec.ts:152:1 › import, publish, accept and restart through JSON IPC (1.6s)
+  ✓  10 tests/ui.spec.ts:209:1 › dashboard confirms the local zone and persists it (1.4s)
+  ✓  11 tests/ui.spec.ts:222:1 › seven day proposal persists and retains accepted days (1.5s)
+  ✓  12 tests/ui.spec.ts:244:1 › annual JSON download can be reopened as an unpublished draft (1.8s)
+  ✓  13 tests/ui.spec.ts:323:1 › archived negative result exports its evidence reference (1.8s)
+  ✓  14 tests/ui.spec.ts:385:1 › navigation shortcuts and uncertainty on a clean workspace (1.2s)
+  ✓  15 tests/ui.spec.ts:402:1 › batch priority and undo through the task workspace (1.0s)
+  ✓  16 tests/ui.spec.ts:436:1 › Atlas follows a prerequisite across pages and preserves an unassessed root (2.2s)
+  ✓  17 tests/ui.spec.ts:468:1 › five review periods preview, save, reload and create exactly one follow-up (1.9s)
+  ✓  18 tests/ui.spec.ts:505:1 › recovery shows the entire overdue set without modifying the workspace (1.6s)
+  ✓  19 tests/ui.spec.ts:530:1 › publication validation waits for a pending draft transaction (769ms)
+  ✓  20 tests/ui.spec.ts:557:1 › daily task filters search beyond the first hundred and clear cleanly (1.4s)
+  ✓  21 tests/ui.spec.ts:595:1 › dashboard opens the actual deadline and changes the report range without writing (1.0s)
+  ✓  22 tests/ui.spec.ts:629:1 › Atlas filters the full ordered path and renders a bounded history window (1.9s)
+  ✓  23 tests/ui.spec.ts:663:1 › a persisted bilingual note renders safe offline math and exports its exact Markdown (1.8s)
+  ✓  24 tests/ui.spec.ts:703:1 › Atlas shows replacement mastery, self-report and dated review independently (2.0s)
+  ✓  25 tests/ui.spec.ts:761:1 › a solved problem can be retried twice without overwriting the earlier attempt (2.6s)
+  ✓  26 tests/ui.spec.ts:832:1 › Atlas template previews and cancels, edits and commits a new unassessed path (2.2s)
+  ✓  27 tests/ui.spec.ts:862:1 › Atlas downloads references and imports them into a distinct workspace only after mapping (3.4s)
+  ✓  28 tests/ui.spec.ts:928:1 › keyboard virtual table reaches both ends of a dense page and opens real evidence (2.2s)
+  ✓  29 tests/ui.spec.ts:975:1 › switching two multi-year scenarios opens source details without changing strategy (1.1s)
+  ✓  30 tests/ui.spec.ts:1037:1 › dashboard widget preferences survive reload and the latest backup indicator uses a real file (1.5s)
+  ✓  31 tests/ui.spec.ts:1064:1 › idea archive, search, explicit conversion and subsequent export preserve the source (2.5s)
+  ✓  32 tests/ui.spec.ts:1146:1 › custom eight-stage review settings cap the daily workload without losing overdue cards (2.9s)
+  ✓  33 tests/ui.spec.ts:1186:1 › a published synthetic mission starts its recommended task from a populated dashboard (1.1s)
+  ✓  34 tests/ui.spec.ts:1263:1 › Atlas zoom, collapse and persisted drag apply to the selected real node (2.0s)
+  ✓  35 tests/ui.spec.ts:1330:1 › weekly preview identifies the original commitment after its fixed cutoff moves (1.1s)
 
-  19 passed (1.4m)
+  35 passed (1.2m)

@@ -1,71 +1,71 @@
 Compiling axiom v1.0.0 (<source>/src-tauri)
-    Finished `release` profile [optimized] target(s) in 31.11s
+    Finished `release` profile [optimized] target(s) in 12.61s
      Running tests/optimizer.rs (<target>/release/build/axiom/a796103766b274cc/out/optimizer-a796103766b274cc)
 
 running 3 tests
-test academic_week ... academic greedy total=210 strategy="greedy" trials=[{"result":[0,0,7,210],"strategy":"greedy"}] median=7500us max=9062us
-academic auto total=210 strategy="unlock" trials=[{"result":[0,0,7,210],"strategy":"greedy"},{"result":[0,0,7,210],"strategy":"beam"},{"result":[1,1,7,210],"strategy":"unlock"}] median=24443us max=54494us
+test academic_week ... academic greedy total=210 strategy="greedy" trials=[{"result":[0,0,7,210],"strategy":"greedy"}] median=8319us max=8981us
+academic auto total=210 strategy="unlock" trials=[{"result":[0,0,7,210],"strategy":"greedy"},{"result":[0,0,7,210],"strategy":"beam"},{"result":[1,1,7,210],"strategy":"unlock"}] median=21907us max=28900us
 ok
-test fragmented_day ... fragmented greedy total=30 strategy="first-fit" trials=null median=1427us max=2102us
-fragmented auto total=70 strategy="beam" trials=null median=1452us max=1855us
+test fragmented_day ... fragmented greedy total=30 strategy="first-fit" trials=null median=1512us max=3105us
+fragmented auto total=70 strategy="beam" trials=null median=1461us max=1668us
 ok
 test split_preserves_dependencies ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.56s
 
      Running tests/stress.rs (<target>/release/build/axiom/5b21a430be62ad09/out/stress-5b21a430be62ad09)
 
 running 1 test
-test specified_volume ... Rust fixture · reopen 1.307577ms · dashboard n=40 p50=25421us p95=173005us · knowledge DTO 140.201835ms · search 15.164311ms
-annual report 40.479062ms · proposal 80.851955ms · verified backup 535.133194ms · restore with safety copy 2.31696475s · integrity 348.45753ms
+test specified_volume ... Rust fixture · reopen 1.72351ms · dashboard n=40 p50=21725us p95=23748us · knowledge DTO 92.504424ms · search 15.096535ms
+annual report 33.957649ms · proposal 61.733702ms · verified backup 452.6558ms · restore with safety copy 1.339207903s · integrity 257.512622ms
 ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.74s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.65s
 
 
     Finished `release` profile [optimized] target(s) in 0.20s
      Running tests/optimizer.rs (<target>/release/build/axiom/a796103766b274cc/out/optimizer-a796103766b274cc)
 
 running 3 tests
-test academic_week ... academic greedy total=210 strategy="greedy" trials=[{"result":[0,0,7,210],"strategy":"greedy"}] median=9168us max=11070us
-academic auto total=210 strategy="unlock" trials=[{"result":[0,0,7,210],"strategy":"greedy"},{"result":[0,0,7,210],"strategy":"beam"},{"result":[1,1,7,210],"strategy":"unlock"}] median=26888us max=94934us
+test academic_week ... academic greedy total=210 strategy="greedy" trials=[{"result":[0,0,7,210],"strategy":"greedy"}] median=7854us max=8297us
+academic auto total=210 strategy="unlock" trials=[{"result":[0,0,7,210],"strategy":"greedy"},{"result":[0,0,7,210],"strategy":"beam"},{"result":[1,1,7,210],"strategy":"unlock"}] median=20421us max=21063us
 ok
-test fragmented_day ... fragmented greedy total=30 strategy="first-fit" trials=null median=1800us max=2147us
-fragmented auto total=70 strategy="beam" trials=null median=1925us max=2706us
+test fragmented_day ... fragmented greedy total=30 strategy="first-fit" trials=null median=1475us max=1766us
+fragmented auto total=70 strategy="beam" trials=null median=1445us max=1492us
 ok
 test split_preserves_dependencies ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
 
      Running tests/stress.rs (<target>/release/build/axiom/5b21a430be62ad09/out/stress-5b21a430be62ad09)
 
 running 1 test
-test specified_volume ... Rust fixture · reopen 1.294027ms · dashboard n=40 p50=25400us p95=36154us · knowledge DTO 209.162682ms · search 253.670693ms
-annual report 124.522822ms · proposal 104.44567ms · verified backup 602.832269ms · restore with safety copy 2.045790696s · integrity 348.617097ms
+test specified_volume ... Rust fixture · reopen 1.381805ms · dashboard n=40 p50=23541us p95=33226us · knowledge DTO 102.316576ms · search 14.136187ms
+annual report 34.360821ms · proposal 63.052988ms · verified backup 480.578528ms · restore with safety copy 1.245423487s · integrity 267.982999ms
 ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.34s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.82s
 
 
-    Finished `release` profile [optimized] target(s) in 0.22s
+    Finished `release` profile [optimized] target(s) in 0.17s
      Running tests/optimizer.rs (<target>/release/build/axiom/a796103766b274cc/out/optimizer-a796103766b274cc)
 
 running 3 tests
-test academic_week ... academic greedy total=210 strategy="greedy" trials=[{"result":[0,0,7,210],"strategy":"greedy"}] median=7605us max=15100us
-academic auto total=210 strategy="unlock" trials=[{"result":[0,0,7,210],"strategy":"greedy"},{"result":[0,0,7,210],"strategy":"beam"},{"result":[1,1,7,210],"strategy":"unlock"}] median=22684us max=32802us
+test academic_week ... academic greedy total=210 strategy="greedy" trials=[{"result":[0,0,7,210],"strategy":"greedy"}] median=8114us max=10191us
+academic auto total=210 strategy="unlock" trials=[{"result":[0,0,7,210],"strategy":"greedy"},{"result":[0,0,7,210],"strategy":"beam"},{"result":[1,1,7,210],"strategy":"unlock"}] median=19495us max=75731us
 ok
-test fragmented_day ... fragmented greedy total=30 strategy="first-fit" trials=null median=1760us max=6088us
-fragmented auto total=70 strategy="beam" trials=null median=1719us max=2724us
+test fragmented_day ... fragmented greedy total=30 strategy="first-fit" trials=null median=1640us max=1906us
+fragmented auto total=70 strategy="beam" trials=null median=1560us max=3458us
 ok
 test split_preserves_dependencies ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
 
      Running tests/stress.rs (<target>/release/build/axiom/5b21a430be62ad09/out/stress-5b21a430be62ad09)
 
 running 1 test
-test specified_volume ... Rust fixture · reopen 2.079288ms · dashboard n=40 p50=29836us p95=41958us · knowledge DTO 140.816974ms · search 29.709112ms
-annual report 57.632048ms · proposal 123.221941ms · verified backup 1.076458332s · restore with safety copy 3.573849884s · integrity 684.343502ms
+test specified_volume ... Rust fixture · reopen 1.6172ms · dashboard n=40 p50=21871us p95=24587us · knowledge DTO 108.930244ms · search 15.496068ms
+annual report 41.041156ms · proposal 82.613053ms · verified backup 451.256019ms · restore with safety copy 1.366251863s · integrity 272.93389ms
 ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.06s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.69s

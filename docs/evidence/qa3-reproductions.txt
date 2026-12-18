@@ -83,3 +83,42 @@ failures:
 test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s
 
 error: test failed, to rerun pass `--test horizons`
+
+   Compiling axiom v1.0.0 (<source>/src-tauri)
+    Finished `test` profile [unoptimized] target(s) in 4.28s
+     Running tests/commitments.rs (<target>/debug/build/axiom/437e961759ebf766/out/commitments-437e961759ebf766)
+
+running 3 tests
+test manual_pin_revalidated_after_new_prerequisite_and_longer_estimate ... FAILED
+test retained_deadline_cannot_unlock_a_dependent_day ... FAILED
+test week_chain_saturates_seven_days_without_claiming_completion ... ok
+
+failures:
+
+---- manual_pin_revalidated_after_new_prerequisite_and_longer_estimate stdout ----
+
+thread 'manual_pin_revalidated_after_new_prerequisite_and_longer_estimate' (66541) panicked at tests/commitments.rs:64:5:
+assertion `left == right` failed
+  left: Null
+ right: "estimate_changed"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- retained_deadline_cannot_unlock_a_dependent_day stdout ----
+
+thread 'retained_deadline_cannot_unlock_a_dependent_day' (66542) panicked at tests/commitments.rs:31:5:
+assertion `left == right` failed
+  left: Bool(true)
+ right: false
+
+
+failures:
+    manual_pin_revalidated_after_new_prerequisite_and_longer_estimate
+    retained_deadline_cannot_unlock_a_dependent_day
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+error: test failed, to rerun pass `--test commitments`
+
+Attempt 1 stored
+Attempt 2 stored
+Attempt 3 {'code': 'CONSTRAINT', 'message_key': 'CONSTRAINT', 'details': '', 'retryable': False}
