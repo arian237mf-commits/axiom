@@ -971,3 +971,411 @@ test("keyboard virtual table reaches both ends of a dense page and opens real ev
   );
   expect((await requestService(page, "health")).revision).toBe(rev);
 });
+
+test("switching two multi-year scenarios opens source details without changing strategy", async ({
+  page,
+}) => {
+  await boot(page, "roadmap");
+  const save = (data: object) =>
+    requestService(page, "save", { table: "visions", data });
+  const a = await save({
+    title: "Foundation",
+    horizon_start: "2027-02-03",
+    status: "confirmed",
+    scenario: "Graduate",
+  });
+  const b = await save({
+    title: "Research",
+    horizon_start: "2030-02-03",
+    horizon_end: "2031-02-03",
+    why: "Compare results",
+    outputs: "Data export",
+    risk: "Incomplete samples",
+    next_action: "Read papers",
+    prerequisite: a,
+    status: "possible",
+    scenario: "Alternative",
+  });
+  const open = await save({
+    title: "Deferred",
+    status: "deferred",
+    scenario: "Alternative",
+  });
+  const rev = (await requestService(page, "health")).revision;
+  await page.reload();
+  const scenarios = page.getByRole("combobox", { name: "سناریو", exact: true });
+  const item = (id: string) => page.locator('details[id="vision-' + id + '"]');
+  await expect(item(open)).toContainText("TBD");
+  for (const name of ["ماه", "فصل", "سال"]) {
+    const zoom = page.getByRole("button", { name, exact: true });
+    await zoom.click();
+    await expect(zoom).toHaveClass(/chosen/);
+    await expect(
+      page.getByRole("button", { name: /Research ·/ }),
+    ).toBeVisible();
+  }
+  await scenarios.selectOption("Graduate");
+  await expect(item(a)).toBeVisible();
+  await expect(item(b)).toHaveCount(0);
+  await scenarios.selectOption("Alternative");
+  await expect(item(a)).toHaveCount(0);
+  await page.getByRole("button", { name: /Research ·/ }).click();
+  await expect(item(b)).toHaveAttribute("open", "");
+  for (const field of [
+    "Compare results",
+    "Data export",
+    "Incomplete samples",
+    "Read papers",
+    "Foundation",
+  ])
+    await expect(item(b).getByText(field, { exact: false })).toBeVisible();
+  await item(b).getByRole("button", { name: "اهداف", exact: true }).click();
+  await expect(page).toHaveURL(/#\/goals$/);
+  expect((await requestService(page, "health")).revision).toBe(rev);
+});
+
+test("dashboard widget preferences survive reload and the latest backup indicator uses a real file", async ({
+  page,
+}) => {
+  await boot(page, "dashboard");
+  const headings = page.locator(".widgets h2");
+  const stamp = page.getByText(/آخرین فایل پشتیبان/);
+  await expect(headings).toHaveCount(4);
+  const original = await headings.allTextContents();
+  await expect(stamp).toContainText("—");
+  await requestService(page, "backup");
+  await page.reload();
+  await expect(stamp).toBeVisible();
+  await expect(stamp).not.toContainText("—");
+  await page.locator('a[href="#/settings"]').click();
+  await page.getByLabel("ترتیب معکوس کارت‌ها").check();
+  await page.getByLabel("پنهان کردن حوزه‌ها").check();
+  await page.getByText("ذخیره", { exact: true }).click();
+  await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
+  await page.locator('a[href="#/dashboard"]').click();
+  await expect(headings).toHaveCount(3);
+  await page.reload();
+  await expect(headings).toHaveText(
+    original.filter((title) => title !== "حوزه‌ها").reverse(),
+  );
+  await expect(stamp).not.toContainText("—");
+});
+
+test("idea archive, search, explicit conversion and subsequent export preserve the source", async ({
+  page,
+}) => {
+  await boot(page, "ideas");
+  const save = (title: string) =>
+    requestService(page, "save", {
+      table: "ideas",
+      data: { title, status: "inbox" },
+    });
+  const archive = await save("Archive test");
+  const convert = await save("Candidate test");
+  await page.reload();
+  const row = (title: string) =>
+    page
+      .locator("article")
+      .filter({ has: page.getByText(title, { exact: true }) })
+      .first();
+  await row("Archive test")
+    .getByRole("button", { name: "ویرایش", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByRole("combobox", { name: "وضعیت *", exact: true })
+    .selectOption("archived");
+  await dialog.getByRole("button", { name: "ذخیره", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(
+    (await requestService(page, "record", { table: "ideas", id: archive }))
+      .status,
+  ).toBe("archived");
+  await page.keyboard.press("Control+k");
+  await dialog.getByLabel("عنوان").fill("Archive test");
+  await expect(dialog.getByText(/Archive test/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  const action = row("Candidate test").getByRole("button", {
+    name: "تبدیل به پروژه",
+  });
+  page.once("dialog", (d) => d.dismiss());
+  await action.click();
+  expect(
+    (await requestService(page, "list", { table: "projects" })).items,
+  ).toHaveLength(0);
+  const decisions: string[] = [];
+  page.on("dialog", async (d) => {
+    decisions.push(d.message());
+    if (d.message().includes("اکنون فعال")) await d.dismiss();
+    else await d.accept();
+  });
+  await action.click();
+  await expect(action).toHaveCount(0);
+  expect(decisions.some((text) => text.includes("این ایده"))).toBe(true);
+  expect(decisions.some((text) => text.includes("اکنون فعال"))).toBe(true);
+  await page.reload();
+  const source = await requestService(page, "record", {
+    table: "ideas",
+    id: convert,
+  });
+  expect(source.status).toBe("converted");
+  const projects = (await requestService(page, "list", { table: "projects" }))
+    .items;
+  expect(projects).toEqual([
+    expect.objectContaining({
+      id: source.converted_project_id,
+      status: "draft",
+    }),
+  ]);
+  const down = page.waitForEvent("download");
+  await page.getByText("JSON ↓", { exact: true }).click();
+  const stream = await (await down).createReadStream();
+  const parts: Buffer[] = [];
+  for await (const chunk of stream) parts.push(Buffer.from(chunk));
+  expect(JSON.parse(Buffer.concat(parts).toString())).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: convert,
+        converted_project_id: projects[0].id,
+      }),
+      expect.objectContaining({ id: archive, status: "archived" }),
+    ]),
+  );
+});
+
+test("custom eight-stage review settings cap the daily workload without losing overdue cards", async ({
+  page,
+}) => {
+  await boot(page, "settings");
+  const days = "2,5,9,17,35,66,98,190";
+  await page.getByLabel("فاصله مرور (۸ عدد با ویرگول)").fill(days);
+  await page.getByLabel("سقف مرور روزانه").fill("1");
+  await page.getByText("ذخیره", { exact: true }).click();
+  await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
+  await page.reload();
+  await expect(page.getByLabel("فاصله مرور (۸ عدد با ویرگول)")).toHaveValue(
+    days,
+  );
+  const today = (await requestService(page, "state", { route: "study" })).today;
+  for (const front of ["سُؤال", "پرسش"])
+    await requestService(page, "save", {
+      table: "review_items",
+      data: { front, due_date: "2025-01-01" },
+    });
+  await page.locator('a[href="#/study"]').click();
+  const tab = page.getByRole("button", { name: "مرور فاصله‌دار", exact: true });
+  await tab.click();
+  await page.getByRole("button", { name: "نمایش پاسخ", exact: true }).click();
+  await page.getByRole("button", { name: "خوب", exact: true }).click();
+  await expect(page.getByText(/سقف مرور امروز پر شده/)).toBeVisible();
+  await page.reload();
+  await tab.click();
+  await expect(page.getByText(/سقف مرور امروز پر شده/)).toBeVisible();
+  const rows = (await requestService(page, "list", { table: "review_items" }))
+    .items;
+  expect(rows).toHaveLength(2);
+  const next = new Date(Date.parse(today + "T00:00:00Z") + 2 * 86400000)
+    .toISOString()
+    .slice(0, 10);
+  expect(rows.find((r: any) => r.stage === 1)).toEqual(
+    expect.objectContaining({ due_date: next, policy_version: 2 }),
+  );
+  expect(rows.find((r: any) => r.stage === 0).due_date).toBe("2025-01-01");
+});
+
+test("a published synthetic mission starts its recommended task from a populated dashboard", async ({
+  page,
+}) => {
+  await boot(page, "dashboard");
+  const now = new Date(
+    (await requestService(page, "state", { route: "dashboard" })).now,
+  );
+  await requestService(page, "settings", {
+    locale: "fa",
+    timezone: now.getUTCHours() < 10 ? "UTC" : "Pacific/Honolulu",
+  });
+  const today = (await requestService(page, "state", { route: "dashboard" }))
+    .today;
+  const year = today.slice(0, 4);
+  const bounds = { start_date: year + "-01-01", end_date: year + "-12-31" };
+  const doc = {
+    schema_version: 1,
+    kind: "axiom.plan",
+    plan: { title: "Fixture mission", ...bounds, status: "draft" },
+    areas: [{ key: "one", title: "Fixture area", allocation_bp: 10000 }],
+    seasons: [{ key: "phase", title: "Fixture phase", ...bounds }],
+    goals: [
+      {
+        key: "g",
+        area_key: "one",
+        title: "Fixture goal",
+        why: "Show evidence",
+      },
+    ],
+    milestones: [],
+    knowledge_nodes: [],
+    knowledge_edges: [],
+    resources: [],
+    capacity_profiles: [],
+    calendar_events: [],
+    task_templates: [
+      {
+        key: "t",
+        area_key: "one",
+        goal_key: "g",
+        title: "Solve fixture",
+        estimated_minutes: 20,
+        next_action: "Write lemma",
+      },
+    ],
+  };
+  await requestService(page, "draft", { doc });
+  const version = await requestService(page, "publish");
+  const input = {
+    date: today,
+    start: "15:00",
+    end: "16:00",
+    reserve: 0,
+    mode: "standard",
+  };
+  const proposal = await requestService(page, "proposal", input);
+  await requestService(page, "accept", { input, proposal });
+  const data = await requestService(page, "dashboard");
+  expect(data.mission.title).toBe("Fixture mission");
+  expect(data.navigation.version).toBe(version);
+  expect(data.tasks).toHaveLength(1);
+  expect(data.navigation.recommended.id).toBe(data.tasks[0].id);
+  await page.reload();
+  await expect(page.locator(".hero")).toContainText("Fixture phase");
+  await expect(page.locator(".hero")).toContainText("Write lemma");
+  await expect(page.locator(".widgets")).toContainText("Fixture area");
+  await page
+    .getByRole("button", { name: "شروع گام پیشنهادی", exact: true })
+    .click();
+  await expect(page).toHaveURL(/#\/focus$/);
+  const state = await requestService(page, "state", { route: "focus" });
+  expect(state.focus.task_id).toBe(data.tasks[0].id);
+  expect((await requestService(page, "dashboard")).navigation.version).toBe(
+    version,
+  );
+});
+
+test("Atlas zoom, collapse and persisted drag apply to the selected real node", async ({
+  page,
+}) => {
+  await boot(page, "knowledge");
+  await requestService(page, "bulk", {
+    entries: [
+      {
+        table: "knowledge_nodes",
+        key: "$src",
+        data: { title: "Ancestor", x: 0, y: 0, sort_order: 1 },
+      },
+      {
+        table: "knowledge_nodes",
+        key: "$dst",
+        data: { title: "Descendant", x: 0, y: 150, sort_order: 2 },
+      },
+      {
+        table: "knowledge_edges",
+        data: {
+          from_node_id: "$src",
+          to_node_id: "$dst",
+          edge_type: "prerequisite",
+        },
+      },
+    ],
+  });
+  const id = (await requestService(page, "atlas_page")).nodes[0].id;
+  await page.reload();
+  const src = page.locator(".react-flow__node").filter({ hasText: "Ancestor" });
+  const dst = page
+    .locator(".react-flow__node")
+    .filter({ hasText: "Descendant" });
+  await expect(dst).toBeVisible();
+  await expect(page.locator(".react-flow__minimap")).toBeVisible();
+  const viewport = page.locator(".react-flow__viewport");
+  const old = await viewport.getAttribute("style");
+  await page.locator(".react-flow__controls-zoomout").press("Enter");
+  await expect(viewport).not.toHaveAttribute("style", old!);
+  await src.dblclick();
+  await expect(dst).toHaveCount(0);
+  await src.dblclick();
+  await expect(dst).toBeVisible();
+  const point = (await src.boundingBox())!;
+  await page.mouse.move(point.x + 30, point.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(point.x + 95, point.y + 20, { steps: 8 });
+  await page.mouse.up();
+  await expect
+    .poll(
+      async () =>
+        (await requestService(page, "record", { table: "knowledge_nodes", id }))
+          .x,
+    )
+    .toBeGreaterThan(0);
+  const after = await requestService(page, "record", {
+    table: "knowledge_nodes",
+    id,
+  });
+  await page.reload();
+  await expect(src).toBeVisible();
+  expect((await requestService(page, "atlas_page")).nodes[0]).toMatchObject({
+    id,
+    x: after.x,
+    y: after.y,
+  });
+});
+
+test("weekly preview identifies the original commitment after its fixed cutoff moves", async ({
+  page,
+}) => {
+  await boot(page, "today");
+  const today = (await requestService(page, "state", { route: "today" })).today;
+  const date = new Date(Date.parse(today + "T00:00:00Z") + 86400000)
+    .toISOString()
+    .slice(0, 10);
+  const input = {
+    date,
+    start: "09:00",
+    end: "10:00",
+    mode: "standard",
+    reserve: 0,
+  };
+  const id = await requestService(page, "save", {
+    table: "tasks",
+    data: {
+      title: "Submission",
+      status: "todo",
+      estimated_minutes: 15,
+      fixed: 1,
+      due_date: date,
+      due_time: "09:30",
+    },
+  });
+  const proposal = await requestService(page, "proposal", input);
+  await requestService(page, "accept", { input, proposal });
+  await requestService(page, "save", {
+    table: "tasks",
+    id,
+    data: { due_time: "08:30" },
+  });
+  const rev = (await requestService(page, "health")).revision;
+  await page.reload();
+  await page.getByText("پیشنهاد روز", { exact: true }).click();
+  await page.getByLabel("پیشنهاد هفت روزه").check();
+  const times = page.locator('main input[type="time"]');
+  await times.nth(0).fill("09:00");
+  await times.nth(1).fill("10:00");
+  await page.getByText("پیشنهاد", { exact: true }).click();
+  await page
+    .locator("main details summary")
+    .filter({ hasText: "حفظ برنامه" })
+    .click();
+  const conflict = page
+    .locator("main details .danger")
+    .filter({ hasText: "Submission" });
+  await expect(conflict).toContainText(id);
+  await expect(conflict).toContainText("موعد زودتر از پایان کار");
+  expect((await requestService(page, "health")).revision).toBe(rev);
+});

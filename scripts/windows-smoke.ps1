@@ -195,6 +195,9 @@ if ($initial.Members -eq $final.Members -and $final.Ticks -ge $initial.Ticks) {
 }
 Measure-AxiomTree 'Idle'
 if (!$instance.CloseMainWindow() -or !$instance.WaitForExit(15000)) { throw 'Window close failed' }
+python scripts/check-profile.py $db
+if ($LASTEXITCODE -ne 0) { throw 'Initial database validation failed' }
+Write-AxiomEvidence 'Database after first launch passed schema, index, integrity and empty workspace checks'
 $digest = (Get-FileHash $db).Hash
 Invoke-AxiomPackage $installer[0].FullName
 if ((Get-FileHash $db).Hash -ne $digest) { throw 'Reinstall changed DB' }

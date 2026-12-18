@@ -15,7 +15,7 @@ export default defineConfig({
   webServer: {
     reuseExistingServer: !built,
     command: built
-      ? "pnpm exec vite preview --host 127.0.0.1 --port 5173 --strictPort"
+      ? "pnpm exec vite preview --bypass-lock --host 127.0.0.1 --port 5173 --strictPort"
       : "pnpm dev --bypass-lock --host 127.0.0.1",
     url: "http://127.0.0.1:5173",
   },
