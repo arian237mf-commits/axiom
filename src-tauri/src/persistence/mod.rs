@@ -2,7 +2,7 @@ use super::*;
 pub(crate) static CATALOG: LazyLock<V> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../src/contracts/catalog.json")).unwrap()
 });
-pub(crate) const MIGRATIONS: [&str; 7] = [
+pub(crate) const MIGRATIONS: [&str; 8] = [
     include_str!("../../migrations/001_base.sql"),
     include_str!("../../migrations/002_indexes.sql"),
     include_str!("../../migrations/003_coverage.sql"),
@@ -10,6 +10,7 @@ pub(crate) const MIGRATIONS: [&str; 7] = [
     include_str!("../../migrations/005_problem_attempts.sql"),
     include_str!("../../migrations/006_feedback.sql"),
     include_str!("../../migrations/007_planning.sql"),
+    include_str!("../../migrations/008_academic.sql"),
 ];
 pub(crate) fn scalar(db: &Db, sql: &str) -> R<i64> {
     Ok(db.query_row(sql, [], |r| r.get(0))?)
@@ -37,6 +38,15 @@ pub(crate) fn migrate_to(db: &mut Db, root: &Path, target: usize) -> R<()> {
         1,
         rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
         |ctx| Ok(application::dashboard::normalize(&ctx.get::<String>(0)?)),
+    )?;
+    db.create_scalar_function(
+        "nfc",
+        1,
+        rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
+        |ctx| {
+            use unicode_normalization::UnicodeNormalization;
+            Ok(ctx.get::<String>(0)?.nfc().collect::<String>())
+        },
     )?;
     db.busy_timeout(std::time::Duration::from_secs(5))?;
     db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL;")?;
@@ -174,7 +184,22 @@ impl Service<'_> {
             base = n(&old["revision"]);
             check(base > 0, "MISSING")?;
         }
-        if !new && matches!(t, "tasks" | "metric_observations") {
+        if !new
+            && matches!(
+                t,
+                "tasks"
+                    | "metric_observations"
+                    | "study_sessions"
+                    | "assessments"
+                    | "language_skills"
+                    | "language_records"
+                    | "projects"
+                    | "ideas"
+                    | "flashcards"
+                    | "resources"
+                    | "experiment_results"
+            )
+        {
             let before = self.one(
                 &format!("SELECT * FROM {t} WHERE id=?"),
                 std::slice::from_ref(id),

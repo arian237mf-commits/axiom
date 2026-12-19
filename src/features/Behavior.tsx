@@ -8,6 +8,7 @@ import { printableReview } from "../contracts/review";
 import { download } from "../components/Files";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { SessionTools } from "./Academic";
 export function Timer() {
   const { state, run, tr, l, edit, rows, notify } = useApp(),
     focus = state.focus;
@@ -145,6 +146,14 @@ export function Timer() {
                     "Resume checkpoint and optional checklist",
                   )}
                 </summary>
+                <Field
+                  name="continuation"
+                  kind="continue|paused|finished"
+                  value={checkpoint.continuation ?? "continue"}
+                  onChange={(v) =>
+                    updateCheckpoint({ ...checkpoint, continuation: v })
+                  }
+                />
                 {["bookmark", "next_action"].map((key) => (
                   <Field
                     key={key}
@@ -232,6 +241,7 @@ export function Timer() {
               task_id: "@tasks",
               project_id: "@projects",
               language_id: "@languages",
+              skill_id: "@language_skills",
               area_id: "@life_areas",
               node_id: "@knowledge_nodes",
               resource_id: "@resources",
@@ -257,7 +267,10 @@ export function Focus() {
   return (
     <>
       <Timer />
-      <Records t="study_sessions" />
+      <Records
+        t="study_sessions"
+        custom={(row) => <SessionTools row={row} />}
+      />
     </>
   );
 }

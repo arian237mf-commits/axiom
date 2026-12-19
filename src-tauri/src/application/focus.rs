@@ -103,8 +103,14 @@ impl Service<'_> {
                     area = t["area_id"].clone();
                 }
             }
+            let language = if p["skill_id"].is_string() && p["language_id"].is_null() {
+                self.get("language_skills", &p["skill_id"])?["language_id"].clone()
+            } else {
+                p["language_id"].clone()
+            };
+            self.validate_skill(&p["skill_id"], &language)?;
             let id=self.put("focus_sessions",&V::Null,json!({"task_id":p["task_id"],"area_id":area,"node_id":p["node_id"],"resource_id":resource,"mode":mode,"state":"running","started_at_ms":self.now,"confirmed_seconds":0,"unconfirmed_seconds":0,"heartbeat_at_ms":self.now,"start_request_id":self.req,"limit_seconds":limit}),"FocusStarted")?;
-            self.put("focus_contexts",&V::Null,json!({"session_id":id,"project_id":project,"language_id":p["language_id"],"timezone":self.tz.to_string()}),"FocusContext")?;
+            self.put("focus_contexts",&V::Null,json!({"session_id":id,"project_id":project,"language_id":language,"skill_id":p["skill_id"],"timezone":self.tz.to_string()}),"FocusContext")?;
             self.segment(&id, "running", 0, p)?;
             return Ok(id);
         }
@@ -161,7 +167,7 @@ impl Service<'_> {
                         let start = n(&row["started_at_ms"]);
                         self.check_session(start, self.now, &V::Null)?;
                         let context = self.one(
-                            "SELECT timezone,language_id FROM focus_contexts WHERE session_id=?",
+                            "SELECT timezone,language_id,project_id,skill_id FROM focus_contexts WHERE session_id=?",
                             std::slice::from_ref(id),
                         )?;
                         let tz = if context.is_null() {
@@ -180,7 +186,7 @@ impl Service<'_> {
                             .filter(|x| !x.trim().is_empty())
                             .or(task["title"].as_str())
                             .unwrap_or("Focus");
-                        self.put("study_sessions",&V::Null,json!({"title":title,"goal_id":task["goal_id"],"task_id":row["task_id"],"node_id":row["node_id"],"area_id":row["area_id"],"resource_id":row["resource_id"],"focus_session_id":id,"local_date":dt.date_naive(),"start":dt.format("%H:%M").to_string(),"start_at_ms":start,"end_at_ms":self.now,"duration_seconds":total,"timezone":tz.to_string(),"language_id":context["language_id"],"outcome":p["outcome"],"next_action":p["next_action"],"bookmark":p["bookmark"],"checklist":p["checklist"]}),"StudySessionFinished")?;
+                        self.put("study_sessions",&V::Null,json!({"title":title,"goal_id":task["goal_id"],"task_id":row["task_id"],"node_id":row["node_id"],"area_id":row["area_id"],"resource_id":row["resource_id"],"focus_session_id":id,"local_date":dt.date_naive(),"start":dt.format("%H:%M").to_string(),"start_at_ms":start,"end_at_ms":self.now,"duration_seconds":total,"timezone":tz.to_string(),"language_id":context["language_id"],"project_id":context["project_id"],"skill_id":context["skill_id"],"continuation":if p["complete"]==true{"finished"}else{p["continuation"].as_str().unwrap_or("continue")},"outcome":p["outcome"],"next_action":p["next_action"],"bookmark":p["bookmark"],"checklist":p["checklist"]}),"StudySessionFinished")?;
                         if !row["resource_id"].is_null() && !p["bookmark"].is_null() {
                             self.put(
                                 "resources",

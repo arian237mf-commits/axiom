@@ -1,10 +1,13 @@
 pub(crate) mod files;
 use super::*;
+mod academic;
 mod allocation;
 pub(crate) mod dashboard;
 mod execution;
 mod focus;
+mod language;
 mod learning;
+mod library;
 mod navigation;
 mod notifications;
 pub(crate) mod plans;
@@ -14,6 +17,7 @@ mod series;
 mod strategy;
 mod workload;
 const HIDDEN: &[&str] = &[
+    "execution_state",
     "due_at_ms",
     "completed_at_ms",
     "occurrence_key",
@@ -123,6 +127,10 @@ impl Service<'_> {
                 .into_iter()
                 .find(|&x| !fields[x].is_null())
                 .unwrap_or("id");
+            if name == "language_skills" {
+                result["options"][name]=json!(self.query("SELECT s.id,l.title||' · '||s.title AS title FROM language_skills s JOIN languages l ON l.id=s.language_id WHERE s.deleted_at_ms IS NULL AND l.deleted_at_ms IS NULL ORDER BY l.title,s.title,s.id LIMIT 500",&[])?);
+                continue;
+            }
             result["options"][name]=json!(self.query(&format!("SELECT id,{label} AS title FROM {name} WHERE deleted_at_ms IS NULL ORDER BY updated_at_ms DESC,id LIMIT 500"),&[])?);
         }
         if p["route"] == "goals" {
@@ -147,6 +155,9 @@ impl Service<'_> {
             result["overdue"] = json!(self.backlog()?);
             result["recoveries"]=json!(self.query("SELECT r.id,r.accepted_at_ms,json_extract(r.proposal_json,'$.input.date') day,json_array_length(r.input_snapshot_json) changes,count(i.id) committed,sum(t.status='done') completed FROM recovery_runs r LEFT JOIN daily_plan_items i ON i.daily_plan_id=json_extract(r.outcome_json,'$.day') AND i.task_id IS NOT NULL LEFT JOIN tasks t ON t.id=i.task_id GROUP BY r.id ORDER BY r.accepted_at_ms DESC,r.rowid DESC",&[])?);
         }
+        if p["route"] == "ideas" {
+            result["idea_queue"] = self.idea_queue()?;
+        }
         if p["route"] == "resources" {
             result["duplicates"]=json!(self.query("WITH entries AS (SELECT id,title,CASE WHEN trim(coalesce(doi,''))!='' THEN lower(trim(doi)) WHEN trim(coalesce(uri,''))!='' THEN trim(uri) ELSE normalize(trim(title)||'/'||trim(coalesce(author,''))) END signature FROM resources WHERE deleted_at_ms IS NULL) SELECT signature,group_concat(title,' · ') titles,count(*) copies FROM entries GROUP BY signature HAVING count(*)>1 ORDER BY copies DESC,signature LIMIT 100",&[])?);
         }
@@ -155,7 +166,7 @@ impl Service<'_> {
             result["tracks"]=json!(self.query("SELECT l.id,l.title,l.active,
           (SELECT sum(s.duration_seconds) FROM study_sessions s WHERE s.language_id=l.id AND s.deleted_at_ms IS NULL) seconds,
           (SELECT count(*) FROM language_records r WHERE r.language_id=l.id AND r.deleted_at_ms IS NULL) practice,
-          (SELECT count(*) FROM review_logs r JOIN review_items i ON i.id=r.review_item_id JOIN flashcards f ON f.id=i.flashcard_id WHERE f.language_id=l.id) reviews,
+          (SELECT count(*) FROM review_logs r JOIN review_items i ON i.id=r.review_item_id JOIN flashcards f ON f.id=i.flashcard_id WHERE coalesce(r.language_id,f.language_id)=l.id) reviews,
           (SELECT count(*) FROM assessments a JOIN language_skills s ON s.id=a.language_skill_id WHERE s.language_id=l.id AND a.deleted_at_ms IS NULL) assessed
           FROM languages l WHERE l.deleted_at_ms IS NULL ORDER BY l.title,l.id",&[])?);
         }
@@ -262,6 +273,17 @@ impl Service<'_> {
         if event == "CalendarConflictOverride" && p["override"] != true {
             return Err(err("CONFLICT"));
         }
+        if matches!(
+            t,
+            "study_sessions"
+                | "problem_records"
+                | "language_records"
+                | "assessments"
+                | "flashcards"
+                | "language_skills"
+        ) {
+            self.academic_fields(t, id, &mut d, &old)?;
+        }
         self.learning(t, id, &mut d, &old, &mut event)?;
         self.research(t, p, &mut d, &old, &mut event)?;
 
@@ -273,8 +295,45 @@ impl Service<'_> {
             }
             self.apply_exception(&merged, p["override"] == true)?;
         }
-        let active = d["active"] != 0;
-        let saved = self.put(t, id, d, event)?;
+        let active = d.get("active").unwrap_or(&old["active"]) != 0;
+        let corrected = t == "assessments"
+            && !old.is_null()
+            && [
+                "raw_score",
+                "max_score",
+                "exam_scope",
+                "difficulty",
+                "scoring_system",
+                "conditions",
+                "rubric",
+                "node_id",
+                "result",
+                "assessed_date",
+                "language_skill_id",
+                "cefr",
+                "type",
+            ]
+            .iter()
+            .any(|&k| {
+                d.get(k).is_some_and(|v| {
+                    v != &old[k] && !(v.is_number() && v.as_f64() == old[k].as_f64())
+                })
+            });
+        if corrected {
+            event = "AssessmentCorrected";
+            if d["result"] == "pass" && old["result"] != "pass" {
+                self.withdraw_remediation(id)?;
+            }
+            for evidence in self.query("SELECT id FROM mastery_evidence WHERE assessment_id=? AND verified=1 AND deleted_at_ms IS NULL",std::slice::from_ref(id))?{
+                self.put("mastery_evidence",&evidence["id"],json!({"verified":0}),"ReverificationRequired")?;
+            }
+        }
+        let saved = self.put_context(t, id, d, event, json!({"reason":p["correction_reason"]}))?;
+        if !id.is_null() && t == "flashcards" && active && old["active"] == 0 {
+            for r in self.query("SELECT id FROM review_items WHERE flashcard_id=? AND active=0 AND deleted_at_ms IS NULL",std::slice::from_ref(id))?{
+                self.put("review_items",&r["id"],json!({"active":1}),"ReviewReactivated")?;
+            }
+        }
         if id.is_null() && t == "flashcards" {
             self.put("review_items",&V::Null,json!({"flashcard_id":saved,"stage":0,"policy_version":1,"active":active as i64,"due_date":self.today}),"ReviewScheduled")?;
         }
@@ -377,20 +436,17 @@ impl Service<'_> {
                     "AlignmentDecision",
                 )
             }
-            "corrective_review" => {
-                let exam = self.get("assessments", &p["id"])?;
-                check(
-                    exam["node_id"].is_string() && !s(&p["title"]).trim().is_empty(),
-                    "ASSESSMENT",
-                )?;
-                let existing=self.one("SELECT id FROM review_items WHERE node_id=? AND deleted_at_ms IS NULL AND active IS NOT 0 ORDER BY due_date,id LIMIT 1",&[exam["node_id"].clone()])?;
-                if existing.is_null() {
-                    self.save(&json!({"table":"review_items","data":{"node_id":exam["node_id"],"due_date":self.today,"active":1}}))?;
-                }
-                let task=self.save(&json!({"table":"tasks","data":{"title":p["title"],"status":"todo","next_action":p["title"],"description":format!("{} · {}",s(&exam["title"]),s(&exam["id"])),"area_id":exam["area_id"],"estimated_minutes":p["minutes"]}}))?;
-                self.save(&json!({"table":"task_knowledge_links","data":{"task_id":task,"node_id":exam["node_id"],"hard":0}}))?;
-                Ok(task)
+            "corrective_review" => self.corrective_review(p),
+            "correct_duration" => self.correct_duration(p),
+            "session_review" => {
+                let session = self.get("study_sessions", &p["id"])?;
+                Ok(self.topic_review(&session["node_id"])?.0)
             }
+            "card_import" => self.card_import(p, true),
+            "resolve_resource" => self.resolve_resource(p),
+            "project_step" => self.project_step(p),
+            "failure" => self.failure(p),
+            "defer_idea" => self.defer_idea(p),
             "detach" => {
                 check(p["confirm"] == true, "CONFIRM")?;
                 self.get("attachments", &p["id"])?;
@@ -555,7 +611,9 @@ impl Service<'_> {
                             check(!v.is_null(), "REFERENCE")?;
                         }
                     }
-                    if t=="flashcards" && self.one("SELECT id FROM flashcards WHERE front=? AND back=? AND language_id IS ? AND deleted_at_ms IS NULL LIMIT 1",&[data["front"].clone(),data["back"].clone(),data["language_id"].clone()])?.is_object(){continue;}
+                    if t == "flashcards" && self.card_duplicate(&data, &V::Null)?.is_object() {
+                        continue;
+                    }
                     let id = if t == "recurrence_exceptions" && item["dormant"] == true {
                         let mut rule = self.get("recurrence_rules", &data["rule_id"])?;
                         check(rule["event_id"].is_string(), "OCCURRENCE")?;
@@ -637,6 +695,12 @@ impl Service<'_> {
                         check(self.active()?[col] != *id, "ACTIVE")?;
                     }
                 }
+                if op == "trash" && t == "language_skills" {
+                    check(self.one("SELECT 1 FROM focus_contexts c JOIN focus_sessions f ON f.id=c.session_id WHERE c.skill_id=? AND f.state IN ('running','paused')",std::slice::from_ref(id))?.is_null(),"ACTIVE")?;
+                }
+                if op == "trash" && t == "projects" {
+                    self.suspend_project(id)?;
+                }
                 if op == "trash" && matches!(t, "projects" | "languages") {
                     let linked=self.one("SELECT c.project_id,c.language_id FROM focus_contexts c JOIN focus_sessions f ON f.id=c.session_id WHERE f.state IN ('paused','running') LIMIT 1",&[])?;
                     check(
@@ -651,6 +715,22 @@ impl Service<'_> {
                 if t == "recurrence_rules" && op == "trash" {
                     check(self.one("SELECT 1 FROM tasks WHERE substr(occurrence_key,1,36)=?1 UNION ALL SELECT 1 FROM recurrence_exceptions WHERE rule_id=?1 UNION ALL SELECT 1 FROM recurrence_rules WHERE event_id=?2 AND id<>?1 AND deleted_at_ms IS NULL LIMIT 1",&[id.clone(),old["event_id"].clone()])?.is_null(),"SERIES_EDIT")?;
                 }
+                if op == "trash" && t == "assessments" {
+                    self.withdraw_remediation(id)?;
+                }
+                if op == "restore" && t == "flashcards" {
+                    check(self.card_duplicate(&old, id)?.is_null(), "CARD_DUPLICATE")?;
+                }
+                if op == "restore" && t == "resources" {
+                    check(
+                        self.one(
+                            "SELECT id FROM resource_merges WHERE source_id=?",
+                            std::slice::from_ref(id),
+                        )?
+                        .is_null(),
+                        "MERGED",
+                    )?;
+                }
                 if op == "restore" && t == "tasks" {
                     check(self.one("SELECT id FROM audit_log WHERE entity_type='tasks' AND entity_id=? AND action='SplitReversed' LIMIT 1",std::slice::from_ref(id))?.is_null(),"SPLIT_REVERSED")?;
                 }
@@ -664,6 +744,12 @@ impl Service<'_> {
                     }
                     let mut event = "";
                     self.validate_execution(t, id, &mut json!({}), &old, &mut event)?;
+                    if matches!(
+                        t,
+                        "language_records" | "assessments" | "study_sessions" | "problem_records"
+                    ) {
+                        self.academic_fields(t, id, &mut json!({}), &old)?;
+                    }
                     if matches!(t, "language_records" | "mastery_evidence" | "assessments") {
                         self.learning(t, id, &mut json!({}), &old, &mut event)?;
                     }

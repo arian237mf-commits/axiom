@@ -172,6 +172,13 @@ impl App {
                 )?;
                 self.backup("manual")?;
             }
+            "owner_files" => return self.owner_files(s(&r.payload["owner"]), s(&r.payload["id"])),
+            "collect_managed" => {
+                return self.collect_managed(
+                    r.expected_revision.ok_or(err("STALE"))?,
+                    r.payload["confirm"] == true,
+                );
+            }
             "backup" => return self.backup("manual"),
             "backups" => return Ok(json!(self.backups()?)),
             "verify" => return self.verify(s(&r.payload["name"])),
@@ -242,7 +249,15 @@ impl App {
  "review_summary"=>a.review_summary(p)?,
  "list"=>a.page(p)?,"search"=>a.search(p)?,"record"=>{let t=s(&p["table"]);check(CATALOG[t]["internal"]==false,"TABLE")?;a.get(t,&p["id"])?},"dashboard"=>a.dashboard(p)?,
  "health"=>health(&tx)?,
- "history"=>{let t=s(&p["table"]);check(matches!(t,"projects"|"ideas"|"experiments"),"TABLE")?;a.get(t,&p["id"])?;json!(a.query("SELECT a.action,a.at_ms,a.revision_after,coalesce(e.payload_json,a.diff_json) diff_json FROM audit_log a LEFT JOIN sync_events e ON e.event_id=a.id WHERE a.entity_type=? AND a.entity_id=? ORDER BY a.revision_after DESC,a.at_ms DESC,a.id",&[p["table"].clone(),p["id"].clone()])?)},
+ "history"=>a.record_history(p)?,
+ "card_preview"=>a.card_import(p,false)?,
+ "card_export"=>a.export_cards()?,
+ "skill_report"=>a.skills_report(p)?,
+ "assessment_history"=>json!(a.assessment_history(&[p["from"].clone(),p["to"].clone()])?),
+ "project_report"=>a.project_report(&p["id"])?,
+ "idea_queue"=>a.idea_queue()?,
+ "library"=>a.library(p)?,
+
  "audit"=>json!(a.query("SELECT entity_type,action,at_ms,revision_after FROM audit_log ORDER BY at_ms DESC,id LIMIT 100",&[])?),
  "trash_list"=>{let mut data=vec![];for(t,fields)in CATALOG.as_object().unwrap(){if fields["internal"]==false{let label=if !fields["fields"]["title"].is_null(){"title"}else{"id"};data.extend(a.query(&format!("SELECT '{t}' AS entity,id,{label} title FROM {t} WHERE deleted_at_ms IS NOT NULL LIMIT 100"),&[])?);}}json!(data)},
  "version_scores"=>json!(a.version_scores(&p["id"],if p["as_of"].is_null(){a.today}else{date(&p["as_of"])?})?),

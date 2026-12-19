@@ -1,3 +1,9 @@
+# Schema 8
+
+008_academic.sql adds optional session, language, exam, project and attachment fields. Only project action state is backfilled, from existing next-action text. Older study and proficiency fields remain unknown. The database enforces one live remediation per exam, one active idea-to-goal edge per pair and an ordered pair for distinct resource editions. Resource merges keep source metadata and move operational links in one transaction. Backups include each live managed file once.
+
+---
+
 # Schema 6
 
 006_feedback.sql is additive. Six secondary indexes support history, recurrence, experiment, evidence and card lookup. Mirror configuration and delivery receipts stay in the profile config directory. They are excluded from restored databases.

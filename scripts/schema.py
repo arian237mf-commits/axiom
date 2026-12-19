@@ -92,8 +92,6 @@ for name in ['audit_log','domain_events','sync_events','plan_versions','review_l
 indexes=['tasks(status,due_date,area_id)','calendar_events(start_date,end_date)','study_sessions(local_date,area_id)','review_items(active,due_date)','knowledge_edges(to_node_id,from_node_id)','goals(series_id,parent_goal_id)','audit_log(entity_type,entity_id,at_ms)','reminders(status,due_at_ms)','sync_events(device_id,device_seq)','plan_series(active_version_id)','study_sessions(start_at_ms,end_at_ms)','mastery_evidence(node_id,effective_date)']
 Path('src-tauri/migrations/001_base.sql').write_text('\n'.join(sql)+'CREATE TABLE plan_keys(key TEXT PRIMARY KEY,kind TEXT NOT NULL,row_id TEXT UNIQUE NOT NULL);\n')
 Path('src-tauri/migrations/002_indexes.sql').write_text('\n'.join(f'CREATE INDEX idx_{i} ON {v};' for i,v in enumerate(indexes)))
-Path('src/contracts/catalog.json').write_text(json.dumps(catalog,indent=2))
-
 # Additive upgrade. Earlier SQL and its checksums must remain byte-identical.
 sql=[]
 table('project_dependencies','prerequisite_id!:@projects project_id!:@projects reason', 'CHECK(prerequisite_id<>project_id)',unique='prerequisite_id,project_id')
@@ -122,7 +120,43 @@ Path('src-tauri/migrations/005_problem_attempts.sql').write_text(
     'CREATE INDEX problem_attempts_by_key ON problem_records(unique_problem_key) WHERE deleted_at_ms IS NULL;\n'
 )
 # Migration 007 extends the runtime catalog without rewriting the v1 schema.
-for table, additions in {'recurrence_rules': {'span_days': 'int', 'end_clock': 'time', 'paused_anchor': 'date'}, 'recurrence_exceptions': {'span_days': 'int'}, 'plan_versions': {'effective_date': 'date', 'publication_timezone': 'text'}, 'review_logs': {'policy_json': 'json'}}.items():
+for table_name, additions in {'recurrence_rules': {'span_days': 'int', 'end_clock': 'time', 'paused_anchor': 'date'}, 'recurrence_exceptions': {'span_days': 'int'}, 'plan_versions': {'effective_date': 'date', 'publication_timezone': 'text'}, 'review_logs': {'policy_json': 'json'}}.items():
     for field, kind in additions.items():
-        catalog[table]['fields'][field] = {'kind': kind, 'required': False}
+        catalog[table_name]['fields'][field] = {'kind': kind, 'required': False}
+# Migration 008 is additive. Legacy rows stay unclassified until edited.
+sql=[]
+for owner, extras in {
+ 'study_sessions':'continuation:continue|finished|paused project_id:@projects skill_id:@language_skills',
+ 'focus_contexts':'skill_id:@language_skills',
+ 'problem_records':'session_id:@study_sessions',
+ 'assessments':'exam_scope difficulty scoring_system cefr:A1|A2|B1|B2|C1|C2 session_id:@study_sessions',
+ 'language_records':'session_id:@study_sessions',
+ 'flashcards':'skill_id:@language_skills',
+ 'review_logs':'skill_id:@language_skills language_id:@languages',
+ 'projects':'execution_state:actionable|needs_decomposition',
+ 'ideas':'priority:low|normal|high|critical',
+ 'experiments':'expected_outcome:long',
+ 'experiment_results':'stop_reason:long',
+ 'resources':'edition translation',
+ 'attachments':'project_id:@projects assessment_id:@assessments skill_id:@language_skills language_record_id:@language_records session_id:@study_sessions',
+}.items():
+ # Reuse the same field type and foreign key rules as the original tables.
+ private('_columns',extras)
+ columns=sql.pop().splitlines()[6:-1]
+ catalog[owner]['fields'].update(catalog.pop('_columns')['fields'])
+ for column in columns:sql.append(f"ALTER TABLE {owner} ADD COLUMN {column.strip().rstrip(',')};")
+private('remediations','assessment_id!:@assessments task_id!:@tasks review_item_id!:@review_items owns_review!:bool',unique='assessment_id')
+private('resource_merges','source_id!:@resources target_id!:@resources reason!', 'CHECK(source_id<>target_id)',unique='source_id')
+private('resource_distinctions','first_id!:@resources second_id!:@resources', 'CHECK(first_id<second_id)',unique='first_id,second_id')
+table('idea_goals','idea_id!:@ideas goal_id!:@goals reason',unique='idea_id,goal_id')
+sql.extend([
+ "UPDATE projects SET execution_state=CASE WHEN trim(coalesce(next_action,''))='' THEN 'needs_decomposition' ELSE 'actionable' END;",
+ "CREATE INDEX skill_sessions ON study_sessions(skill_id,local_date) WHERE deleted_at_ms IS NULL;",
+ "CREATE INDEX skill_activity ON language_records(skill_id,local_date) WHERE deleted_at_ms IS NULL;",
+ "CREATE INDEX attachment_references ON attachments(relative_path) WHERE deleted_at_ms IS NULL;",
+ "CREATE INDEX corrective_review_lookup ON remediations(review_item_id);",
+ "CREATE INDEX skill_assessments ON assessments(language_skill_id,assessed_date) WHERE deleted_at_ms IS NULL;",
+ "CREATE INDEX live_cards_by_language ON flashcards(language_id) WHERE deleted_at_ms IS NULL;"
+])
+Path('src-tauri/migrations/008_academic.sql').write_text('\n'.join(sql)+'\n')
 Path('src/contracts/catalog.json').write_text(json.dumps(catalog,indent=2)+'\n')

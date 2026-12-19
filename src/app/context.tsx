@@ -105,6 +105,33 @@ export function Field({
       >,
     ) => onChange(e.target.value === "" ? null : e.target.value),
   };
+  if (name === "checklist") {
+    const items: string[] = value?.split(",").filter(Boolean) ?? [];
+    return (
+      <fieldset className="full">
+        <legend>{l(name)}</legend>
+        {["prerequisite", "concept", "example", "independent", "summary"].map(
+          (k) => (
+            <label key={k}>
+              <input
+                type="checkbox"
+                checked={items.includes(k)}
+                onChange={(e) =>
+                  onChange(
+                    (e.target.checked
+                      ? [...items, k]
+                      : items.filter((item) => item !== k)
+                    ).join(",") || null,
+                  )
+                }
+              />
+              {l(k)}
+            </label>
+          ),
+        )}
+      </fieldset>
+    );
+  }
   const numeric = ["positive", "bp", "level", "int", "number"].includes(kind);
   return (
     <label className={["long", "json"].includes(kind) ? "full" : ""}>
@@ -177,6 +204,7 @@ export function Field({
   );
 }
 export const internal = [
+  "execution_state",
   "start_at_ms",
   "end_at_ms",
   "focus_session_id",

@@ -1,4 +1,24 @@
 const errors: Record<string, [string, string]> = {
+  CARD_DUPLICATE: [
+    "کارت تکراری است. برای ویرایش، کارت موجود را انتخاب کنید.",
+    "Duplicate card. Edit the existing entry or choose an import policy.",
+  ],
+  CARD_LINK: [
+    "پیوند یکتا پیدا نشد. زبان، مهارت و منبع را بررسی کنید.",
+    "Check the language, skill and source. Each reference must match exactly one record.",
+  ],
+  ASSESSMENT_LINK: [
+    "برای آزمون دارای تمرین اصلاحی، موضوع تغییر نمی‌کند.",
+    "This assessment has linked remediation. Record a separate exam for another topic.",
+  ],
+  MERGED: [
+    "پیوندها به منبع نگه‌داشته‌شده منتقل شده‌اند.",
+    "This duplicate has already been merged.",
+  ],
+  FOCUS_TIME: [
+    "زمان تأییدشدهٔ تمرکز را بررسی کنید.",
+    "Use Correct duration within the verified focus time.",
+  ],
   SPLIT_CHANGED: [
     "یکی از کارها تغییر کرده است.",
     "The original or split task was edited. Reversal is unsafe.",

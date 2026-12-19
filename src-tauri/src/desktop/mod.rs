@@ -196,19 +196,32 @@ async fn native(window: WebviewWindow, action: String) -> ResultV {
     )
 }
 #[tauri::command]
-async fn resource(window: WebviewWindow, id: String, action: String, revision: i64) -> ResultV {
+async fn resource(
+    window: WebviewWindow,
+    id: String,
+    action: String,
+    revision: i64,
+    owner: Option<String>,
+) -> ResultV {
     main_only(&window)?;
     let store = window.state::<Store>().inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        if matches!(action.as_str(), "copy" | "link" | "relink" | "repair") {
-            let chosen = window
-                .dialog()
-                .file()
-                .add_filter(
-                    "Document / media",
-                    &["pdf", "txt", "png", "jpg", "jpeg", "mp3", "mp4", "wav"],
-                )
-                .blocking_pick_file();
+        if matches!(
+            action.as_str(),
+            "copy" | "link" | "relink" | "repair" | "folder" | "refolder"
+        ) {
+            let chosen = if matches!(action.as_str(), "folder" | "refolder") {
+                window.dialog().file().blocking_pick_folder()
+            } else {
+                window
+                    .dialog()
+                    .file()
+                    .add_filter(
+                        "Document / media",
+                        &["pdf", "txt", "png", "jpg", "jpeg", "mp3", "mp4", "wav"],
+                    )
+                    .blocking_pick_file()
+            };
             let Some(file) = chosen else {
                 return Ok(Value::Null);
             };
@@ -216,10 +229,16 @@ async fn resource(window: WebviewWindow, id: String, action: String, revision: i
             let mut app = store.lock().map_err(|_| err())?;
             return if action == "repair" {
                 app.repair_copy(&id, &path, revision)
-            } else if action == "relink" {
+            } else if action == "relink" || action == "refolder" {
                 app.relink(&id, &path, revision)
             } else {
-                app.attach(&id, &path, action == "copy", revision)
+                app.attach_to(
+                    owner.as_deref().unwrap_or("resources"),
+                    &id,
+                    &path,
+                    action == "copy",
+                    revision,
+                )
             }
             .map_err(|e| json!(e));
         }

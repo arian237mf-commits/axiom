@@ -1,12 +1,12 @@
-# QA5.1 · release blocked
+# QA6 · release blocked
 
 NFR-03 remains open. See PERFORMANCE_REPORT.md for the hosted sample. TCP snapshots cannot establish offline compliance. The following register covers every unverified, partial, blocked or defective identifier.
 
-- COMPLETE_VERIFIED · 76
+- COMPLETE_VERIFIED · 84
 - COMPLETE_UNVERIFIED · 6
-- PARTIAL · 39
+- PARTIAL · 29
 - MISSING · 0
-- ENVIRONMENT_BLOCKED · 34
+- ENVIRONMENT_BLOCKED · 36
 - DEFECTIVE · 1
 
 Verified original acceptance scenarios · 31 of 40. The ten additional persisted cases are recorded separately in SYSTEM_SCENARIOS.md.
@@ -20,8 +20,6 @@ Requirement | Audit class | Dependencies | Module | Evidence source | Observed s
 | UI-03 | PARTIAL | DATA-01 | app/main.tsx, Home, styles/main.css | B6, V1 | Keyboard capture, search and named modal | Undo coverage, screen readers and keyboard audit |
 | UI-04 | COMPLETE_UNVERIFIED | DATA-01 | app/main.tsx, Home, styles/main.css | B3–5 | Navigation groups and dedicated execution pages | Verify distraction-free flows on Windows |
 | UI-05 | PARTIAL | DATA-01 | app/main.tsx, Home, styles/main.css | B6, search_dashboard | Normalized search plus route links | Saved views, full breadcrumb and deep links |
-| STUDY-03 | PARTIAL | KNOW-04, ENG-06 | Learning, learning.rs, Records | annual_to_backup, focus_checkpoint_and_distinct_exercises | Outcome and task completion from focus · Optional checklist and short outcome survive restart | Verify editing details after a quick finish, all five checklist controls and ten-second usability |
-| STUDY-05 | PARTIAL | KNOW-04, ENG-06 | Learning, learning.rs, Records | knowledge_and_dags, compatible_measurement_series, e_new_evidence_unlocks, observed_calibration_and_corrective_work | Assessment, rubric and explicit evidence · Rubric and conditions isolate measurement history. Verified performance changes readiness. Linked corrective task and review in one transaction with rollback | External examination attachment and integrated correction UI evidence |
 | STUDY-06 | ENVIRONMENT_BLOCKED | KNOW-04, ENG-06 | Learning, learning.rs, Records | V2, search_dashboard, B23 | Sanitized math preview and normalized note search · Real note, linked concept and book, RTL content, LTR equation, inert hostile HTML and exact Markdown download | Verify file saving, fonts and mixed-direction layout in the packaged WebView on Windows clients |
 | CAL-02 | ENVIRONMENT_BLOCKED | ENG-02 | Execution, execution.rs, contracts/ics.ts | recurrence, explicit_deadline_and_all_day, period_overlap_invalid_and_foreign_zone_conflict, cj_exam_displaces_work_without_double_booking, qa51_e_overnight_transfer, B45 | Occurrence move, all-day bounds and capacity · Cross-zone collision, confirmed overlap, affected work and replanning. Drag end opens an editable proposal · Cross-date pointer resize in Chromium, future segment duration, individual override and conflict checks | Confirm pointer capture and conflict confirmation with Windows 10 and 11 WebView2. Chromium is portable evidence only |
 | CAL-04 | ENVIRONMENT_BLOCKED | ENG-02 | Execution, execution.rs, contracts/ics.ts | recurrence, dst_fold_gap_and_month_end | DST interval and stable keys | Native sleep and countdown rollover |
@@ -29,15 +27,9 @@ Requirement | Audit class | Dependencies | Module | Evidence source | Observed s
 | FOCUS-02 | ENVIRONMENT_BLOCKED | ENG-09 | Behavior, focus.rs, app/native.tsx | B4, PE | Quick capture and full-screen command | Windows widget, resource launch and topmost behavior |
 | FOCUS-03 | PARTIAL | ENG-09 | Behavior, focus.rs, app/native.tsx | interrupted, languages_projects_and_focus_context, invalid_duration_and_overstatement | Reopen, gap and clock rollback require reconciliation · Frozen starting zone and guarded timer corrections | Suspend and automatic wake handling on Windows 10 and 11 |
 | FOCUS-04 | COMPLETE_UNVERIFIED | ENG-09 | Behavior, focus.rs, app/native.tsx | focus_unique_pause_and_capture, annual_to_backup | Retry-safe finish and one ledger entry | Verify timed rest and continue workflow |
-| PROJ-04 | PARTIAL | DATA-01 | Research, ExperimentComparison, research.rs | conversion_archive, Research.tsx | Negative result requires lesson and next action · Create project task with next action, area and goal | Verify linked task entry and complete decomposition guidance across project states |
-| PROJ-05 | PARTIAL | DATA-01 | Research, ExperimentComparison, research.rs | managed, PE | Resource link and restricted file selection | Folder links, Git metadata and Windows opening |
-| LANG-02 | PARTIAL | STUDY-05, ENG-06 | Learning, learning.rs | knowledge_and_dags | Shared assessment service | Language-specific samples and CEFR evidence controls |
-| LANG-03 | PARTIAL | STUDY-05, ENG-06 | Learning, learning.rs | intervals_and_atomic_import, V6, reciprocal_cards_and_duplicates | Arabic card persisted, grading and formula escaping · Reverse cards with independent schedules, duplicate suppression on exact language and sides | Verify CSV round trip including equivalent normalized entries |
-| LANG-04 | PARTIAL | STUDY-05, ENG-06 | Learning, learning.rs | B5, languages_projects_and_focus_context, compatible_measurement_series, Learning.tsx | Language-linked session and skill records · Per-skill measurements link to the previous compatible point only. Per-skill objectives, practice count, assessment count and latest date | Integrate review, time and output trends per skill |
+| PROJ-05 | ENVIRONMENT_BLOCKED | DATA-01 | Research, ExperimentComparison, research.rs, files.rs, desktop/mod.rs | managed, PE, qa6_f_failed_research_and_archive, B49 | Resource link and restricted file selection · Project file and directory links, Git text and linked Markdown and CSV reports | Exercise the project file and directory pickers, relink and confirmed opener on Windows 10 and 11 |
 | IDEA-01 | ENVIRONMENT_BLOCKED | PROJ-01 | Research, Home, research.rs | B4, B6 | Keyboard capture and focus preservation | Windows tray and hotkey checks |
-| IDEA-02 | PARTIAL | PROJ-01 | Research, Home, research.rs | conversion_archive, conversion_archive, B5 | Eligibility date and explicit early override · Editable relationships and per-record history | Incubation prompts, prioritization and all goal links |
-| RES-01 | PARTIAL | DATA-01, SEC-01 | Learning, files.rs, desktop/mod.rs | B5, Learning.tsx | Resource and relation forms · Duplicate groups by DOI, URI or normalized title and author | Complete grouped browsing and duplicate resolution |
-| RES-02 | PARTIAL | DATA-01, SEC-01 | Learning, files.rs, desktop/mod.rs | managed, archive_roundtrip, relocated_external_files_and_detach, files.rs | Managed hash verified and linked file excluded · Same identity relink, stale rejection and confirmed detach preserving source. Repair missing managed copy with matching hash and extension | Verify native repair, safe content collection and picker |
+| RES-02 | ENVIRONMENT_BLOCKED | DATA-01, SEC-01 | Learning, files.rs, desktop/mod.rs, Academic, backup/mod.rs | managed, archive_roundtrip, relocated_external_files_and_detach, qa6_i_shared_files_and_repair, qa6_b_external_correction, qa6_e_skill_evidence | Managed hash verified and linked file excluded · Same identity relink, stale rejection and confirmed detach preserving source. Repair missing managed copy with matching hash and extension · Owner links, missing detection, hash repair, shared copy retention, confirmed cleanup and restored archive | Exercise Windows file selection, cancelled picker, native repair and reparse-point rejection on Windows 10 and 11 |
 | RES-03 | ENVIRONMENT_BLOCKED | DATA-01, SEC-01 | Learning, files.rs, desktop/mod.rs | intervals_and_atomic_import, managed | Bad URL rejected and modified managed file blocked | Windows picker, reparse and browser checks |
 | ANA-01 | PARTIAL | ENG-05, ENG-07 | Home, Behavior, reports.rs, allocation.rs | annual_to_backup, complete_weeks_require_evidence, compatible_measurement_series, g_shared_evidence | Scoped session time and outputs, other totals labeled global · Independent time, outcome and evidence series and shared-source rollups | Align all linked goal filters with workspace-level denominators and exports |
 | ANA-02 | PARTIAL | ENG-05, ENG-07 | Home, Behavior, reports.rs, allocation.rs | B5, outcome_trends_and_immutable_review, compatible_measurement_series, c_chapter_imbalance, f_versioned_restoration | Cumulative SVG, heatmap, allocation bars and tables · Compatible score and experiment trends, chapter imbalance and historical goals | Complete milestone and chapter timelines with equivalent CSV and accessible tabular views |

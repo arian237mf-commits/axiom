@@ -5,7 +5,7 @@ use serde_json::json;
 #[test]
 fn empty_isolated_restart() {
     let mut a = Case::default();
-    assert_eq!(a.go("health", json!({}))["schema"], 7);
+    assert_eq!(a.go("health", json!({}))["schema"], 8);
     assert_eq!(a.list("tasks"), json!([]));
     let mut demo = App::open(a.root.path(), true).unwrap();
     assert_eq!(
@@ -53,6 +53,44 @@ fn upgrade_then_corrupt_checksum() {
     let mut a = Case::default();
     a.save("life_areas", json!({"title":"safe"}));
     let db = a.db();
+    db.execute_batch(
+        "DROP INDEX live_cards_by_language;
+DROP INDEX skill_assessments;
+DROP INDEX corrective_review_lookup;
+DROP INDEX attachment_references;
+DROP INDEX skill_activity;
+DROP INDEX skill_sessions;
+DROP TABLE idea_goals;
+DROP TABLE resource_distinctions;
+DROP TABLE resource_merges;
+DROP TABLE remediations;
+ALTER TABLE attachments DROP COLUMN session_id;
+ALTER TABLE attachments DROP COLUMN language_record_id;
+ALTER TABLE attachments DROP COLUMN skill_id;
+ALTER TABLE attachments DROP COLUMN assessment_id;
+ALTER TABLE attachments DROP COLUMN project_id;
+ALTER TABLE resources DROP COLUMN translation;
+ALTER TABLE resources DROP COLUMN edition;
+ALTER TABLE experiment_results DROP COLUMN stop_reason;
+ALTER TABLE experiments DROP COLUMN expected_outcome;
+ALTER TABLE ideas DROP COLUMN priority;
+ALTER TABLE projects DROP COLUMN execution_state;
+ALTER TABLE review_logs DROP COLUMN language_id;
+ALTER TABLE review_logs DROP COLUMN skill_id;
+ALTER TABLE flashcards DROP COLUMN skill_id;
+ALTER TABLE language_records DROP COLUMN session_id;
+ALTER TABLE assessments DROP COLUMN session_id;
+ALTER TABLE assessments DROP COLUMN cefr;
+ALTER TABLE assessments DROP COLUMN scoring_system;
+ALTER TABLE assessments DROP COLUMN difficulty;
+ALTER TABLE assessments DROP COLUMN exam_scope;
+ALTER TABLE problem_records DROP COLUMN session_id;
+ALTER TABLE focus_contexts DROP COLUMN skill_id;
+ALTER TABLE study_sessions DROP COLUMN skill_id;
+ALTER TABLE study_sessions DROP COLUMN project_id;
+ALTER TABLE study_sessions DROP COLUMN continuation;",
+    )
+    .unwrap();
     db.execute_batch("ALTER TABLE recurrence_rules DROP COLUMN paused_anchor; ALTER TABLE review_logs DROP COLUMN policy_json; ALTER TABLE plan_versions DROP COLUMN publication_timezone; ALTER TABLE plan_versions DROP COLUMN effective_date; ALTER TABLE recurrence_exceptions DROP COLUMN span_days; ALTER TABLE recurrence_rules DROP COLUMN end_clock; ALTER TABLE recurrence_rules DROP COLUMN span_days;").unwrap();
     for name in [
         "history_entity",
@@ -100,7 +138,7 @@ fn upgrade_then_corrupt_checksum() {
     db.execute_batch("delete from migrations where version>=2;pragma user_version=1")
         .unwrap();
     a.restart();
-    assert_eq!(a.go("health", json!({}))["schema"], 7);
+    assert_eq!(a.go("health", json!({}))["schema"], 8);
     assert!(
         a.root
             .path()

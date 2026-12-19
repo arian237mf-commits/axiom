@@ -12,9 +12,15 @@ export function Editor({
   close: () => void;
 }) {
   const { l, tr, run, state, prefs } = useApp();
+  const [reason, explain] = useState("");
   const fields = Object.entries(catalog[t].fields).filter(
     ([k]) =>
       !internal.includes(k) &&
+      !(
+        t === "study_sessions" &&
+        row.focus_session_id &&
+        ["local_date", "start", "timezone", "duration_seconds"].includes(k)
+      ) &&
       k !== "paused_anchor" &&
       (t !== "recurrence_rules" || !row.id || k === "title"),
   );
@@ -41,7 +47,15 @@ export function Editor({
         className="form"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (await run("save", { table: t, id: row.id, data: d })) close();
+          if (
+            await run("save", {
+              table: t,
+              id: row.id,
+              data: d,
+              correction_reason: reason || undefined,
+            })
+          )
+            close();
         }}
       >
         {t === "recurrence_rules" && row.id && (
@@ -49,6 +63,20 @@ export function Editor({
             {tr(
               "برای ویرایش الگو از مدیریت تکرار استفاده کنید.",
               "Use Manage recurrence to edit dates, frequency or duration.",
+            )}
+          </p>
+        )}
+        {t === "assessments" && row.id && (
+          <label>
+            {tr("دلیل اصلاح آزمون", "Assessment correction reason")}
+            <input value={reason} onChange={(e) => explain(e.target.value)} />
+          </label>
+        )}
+        {t === "assessments" && (
+          <p>
+            {tr(
+              "سطح CEFR را فقط بر پایهٔ آزمون معتبر با منبع و معیار وارد کنید. سطح شخصی در بخش مهارت ثبت می‌شود.",
+              "Enter CEFR only for a valid assessment with a source and rubric. Record self-reports under skills.",
             )}
           </p>
         )}

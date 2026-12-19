@@ -1,4 +1,4 @@
-# QA5.1 · environment-only qualification gaps
+# QA6 · environment-only qualification gaps
 
 These rows require an interactive Windows environment, controlled network, hardware or a native client test matrix beyond the hosted Server smoke test. The classification indicates the next blocking check. It cannot establish that the behavior will pass. See WINDOWS_QA.md for the manual procedure.
 
@@ -38,3 +38,5 @@ Requirement | Audit class | Dependencies | Module | Evidence source | Observed s
 | AT-33 | ENVIRONMENT_BLOCKED | WIN-03, WIN-04, WIN-05 | desktop/mod.rs, app/native.tsx, tauri.conf.json, cleanup.nsh, windows-smoke.ps1 | PE | Hotkey, companion and autostart code linked | Windows registration and conflict cases |
 | AT-34 | ENVIRONMENT_BLOCKED | WIN-09, NFR-02 | desktop/mod.rs, app/native.tsx, tauri.conf.json, cleanup.nsh, windows-smoke.ps1 | NSIS | Runtime payload matches standalone distribution | Windows offline install with WebView2 absent |
 | AT-36 | ENVIRONMENT_BLOCKED | SEC-01 | capabilities/, desktop/mod.rs, Learning | retry_stale_and_injection, V2, hostile_and_corrupt | Column attack, HTML and archive paths rejected | Windows file and IPC permissions |
+| PROJ-05 | ENVIRONMENT_BLOCKED | DATA-01 | Research, ExperimentComparison, research.rs, files.rs, desktop/mod.rs | managed, PE, qa6_f_failed_research_and_archive, B49 | Resource link and restricted file selection · Project file and directory links, Git text and linked Markdown and CSV reports | Exercise the project file and directory pickers, relink and confirmed opener on Windows 10 and 11 |
+| RES-02 | ENVIRONMENT_BLOCKED | DATA-01, SEC-01 | Learning, files.rs, desktop/mod.rs, Academic, backup/mod.rs | managed, archive_roundtrip, relocated_external_files_and_detach, qa6_i_shared_files_and_repair, qa6_b_external_correction, qa6_e_skill_evidence | Managed hash verified and linked file excluded · Same identity relink, stale rejection and confirmed detach preserving source. Repair missing managed copy with matching hash and extension · Owner links, missing detection, hash repair, shared copy retention, confirmed cleanup and restored archive | Exercise Windows file selection, cancelled picker, native repair and reparse-point rejection on Windows 10 and 11 |

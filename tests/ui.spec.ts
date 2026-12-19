@@ -2315,3 +2315,226 @@ test("QA51 recurring resize crosses midnight and persists through the exception 
     ),
   ).toEqual([75, 45]);
 });
+
+test("QA6 quick finish and all five deferred study checks persist", async ({
+  page,
+}) => {
+  await boot(page, "focus");
+  await requestService(page, "settings", {
+    locale: "en",
+    timezone: "UTC",
+    calendar: "gregory",
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Start focus" }).click();
+  const finish = page.getByRole("button", { name: "Finish", exact: true });
+  await expect(finish).toBeVisible();
+  await page.waitForTimeout(1150);
+  const started = Date.now();
+  await page.getByLabel("Outcome", { exact: true }).fill("Short lemma");
+  await finish.click();
+  await expect(finish).toHaveCount(0);
+  expect(Date.now() - started).toBeLessThan(10000);
+  const row = page
+    .locator("main article")
+    .filter({ hasText: "Short lemma" })
+    .first();
+  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const checklist = dialog.locator("fieldset").getByRole("checkbox");
+  await expect(checklist).toHaveCount(5);
+  for (let i = 0; i < 5; i++) await checklist.nth(i).check();
+  await dialog.getByLabel("Next action", { exact: true }).fill("Read chapter");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  const list = (await requestService(page, "list", { table: "study_sessions" }))
+    .items;
+  expect(list).toHaveLength(1);
+  expect(list[0]).toMatchObject({
+    outcome: "Short lemma",
+    checklist: "prerequisite,concept,example,independent,summary",
+    next_action: "Read chapter",
+    continuation: "continue",
+  });
+  expect(list[0].duration_seconds).toBeGreaterThan(0);
+});
+test("QA6 external exam correction cancels only unused remediation", async ({
+  page,
+}) => {
+  await boot(page, "study");
+  await requestService(page, "settings", {
+    locale: "en",
+    timezone: "UTC",
+    calendar: "gregory",
+  });
+  const node = await requestService(page, "save", {
+    table: "knowledge_nodes",
+    data: { title: "Sets" },
+  });
+  const id = await requestService(page, "save", {
+    table: "assessments",
+    data: {
+      node_id: node,
+      assessed_date: "2025-01-01",
+      type: "external",
+      title: "Short exam",
+      rubric: "Proof",
+      raw_score: 2,
+      max_score: 10,
+      result: "fail",
+      source: "Mock paper",
+    },
+  });
+  await page.reload();
+  await page.locator(".tabs").getByText("Assessments", { exact: true }).click();
+  const row = page
+    .locator("main article")
+    .filter({ hasText: "Short exam" })
+    .first();
+  await row.getByText("Files and attachments", { exact: true }).click();
+  await expect(row.getByRole("button", { name: "Managed copy" })).toBeVisible();
+  await row
+    .getByText("Corrective exercise and review", { exact: true })
+    .click();
+  await row.getByLabel("Corrective step").fill("Rework proof");
+  await row
+    .getByRole("button", { name: "Create task and keep or schedule review" })
+    .click();
+  await expect
+    .poll(
+      async () =>
+        (await requestService(page, "list", { table: "tasks" })).items.length,
+    )
+    .toBe(1);
+  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByLabel("Assessment correction reason")
+    .fill("Transcribed wrong");
+  await dialog.getByLabel("Raw score").fill("9");
+  await dialog.getByLabel(/^Result/).selectOption("pass");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(
+    (await requestService(page, "history", { table: "assessments", id }))[0]
+      .reason,
+  ).toBe("Transcribed wrong");
+  expect(
+    (await requestService(page, "list", { table: "tasks" })).items[0].status,
+  ).toBe("cancelled");
+});
+test("QA6 reciprocal CSV reimport keeps the review pair", async ({ page }) => {
+  await boot(page, "languages");
+  await requestService(page, "settings", {
+    locale: "en",
+    timezone: "UTC",
+    calendar: "gregory",
+  });
+  await requestService(page, "save", {
+    table: "flashcards",
+    data: { front: "عَلَم", back: "پرچم · flag", active: 1 },
+  });
+  await page.reload();
+  await page.locator(".tabs").getByText("Flashcards", { exact: true }).click();
+  await page.getByRole("button", { name: "Schedule reverse card" }).click();
+  await expect(page.getByText("Reverse card scheduled")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Export all cards/ }).click();
+  await page
+    .locator('input[accept=".csv"]')
+    .setInputFiles(await (await download).path());
+  await expect(page.getByText(/Duplicate rows 1, 2/)).toBeVisible();
+  await page.getByRole("button", { name: "Confirm import" }).click();
+  await expect(page.getByText(/Inserted 0/)).toBeVisible();
+  expect(
+    (await requestService(page, "list", { table: "review_items" })).items,
+  ).toHaveLength(2);
+});
+test("QA6 project failure form schedules the next step and exports research", async ({
+  page,
+}) => {
+  await boot(page, "projects");
+  await requestService(page, "settings", {
+    locale: "en",
+    timezone: "UTC",
+    calendar: "gregory",
+  });
+  const project = await requestService(page, "save", {
+    table: "projects",
+    data: {
+      title: "Theory",
+      status: "active",
+      project_type: "research",
+      commit_ref: "cafe123",
+    },
+  });
+  await requestService(page, "save", {
+    table: "experiments",
+    data: { title: "Trial", project_id: project },
+  });
+  await page.reload();
+  await page.locator(".tabs").getByText("Experiments", { exact: true }).click();
+  await page.getByText("Document failed experiment").click();
+  for (const [field, value] of [
+    ["What was the hypothesis?", "Lower loss"],
+    ["What experiment was performed?", "Baseline"],
+    ["What was learned?", "Underfit"],
+    ["Metric name", "Error"],
+    ["Unit", "%"],
+    ["What is the next action?", "Repeat trial"],
+  ])
+    await page.getByLabel(field).fill(value);
+  await page.getByLabel("Create task for active project").check();
+  await page
+    .locator("form")
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
+  await expect(page.getByText("Result recorded")).toBeVisible();
+  await page.locator(".tabs").getByText("Projects", { exact: true }).click();
+  await expect(page.getByText(/Actionable · Repeat trial/)).toBeVisible();
+  const fs = await import("node:fs/promises");
+  for (const format of ["Markdown", "CSV"]) {
+    const download = page.waitForEvent("download");
+    await page
+      .getByRole("button", { name: new RegExp("Research report · " + format) })
+      .click();
+    const report = await fs.readFile(await (await download).path(), "utf8");
+    for (const expected of ["Underfit", "Repeat trial", "cafe123"])
+      expect(report).toContain(expected);
+  }
+});
+test("QA6 group editions and explicitly merge a duplicate", async ({
+  page,
+}) => {
+  await boot(page, "resources");
+  await requestService(page, "settings", { locale: "en", timezone: "UTC" });
+  for (const edition of ["original", "extra copy"]) {
+    await requestService(page, "save", {
+      table: "resources",
+      data: {
+        kind: "paper",
+        title: "Synthetic publication",
+        edition,
+        doi: "10.001/fixture",
+      },
+    });
+  }
+  await page.reload();
+  await page.getByLabel("Title, author, tag or identifier").fill("10.001");
+  await expect(page.getByText(/Possible duplicate/)).toHaveCount(2);
+  page.once("dialog", (d) => d.accept("Verified same edition"));
+  await page.getByRole("button", { name: "Merge into first" }).first().click();
+  await expect
+    .poll(
+      async () =>
+        (await requestService(page, "list", { table: "resources" })).items
+          .length,
+    )
+    .toBe(1);
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: /Synthetic publication · / }),
+  ).toHaveCount(1);
+  await expect(page.getByText(/Possible duplicate/)).toHaveCount(0);
+});

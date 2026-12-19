@@ -1,3 +1,11 @@
+# QA6 · learning, projects and resources
+
+One affected-systems pass from QA5.1 de50537. Initial Rust compilation stopped at E0624 before tests. After changing assessment history visibility to crate scope, only blocked Clippy, release tests and harness compilation were retried. TypeScript and the Vite build, ESLint, Prettier, Rust formatting, Clippy with warnings denied and the Windows GNU x64 desktop type check passed. No installer or benchmark.
+
+[Captured cases](evidence/qa6-academic.txt) include 38 Rust passes, four selected Vitest passes and 13 Chromium passes. All A–J ran against isolated SQLite profiles. B46 checks automated quick finish in under ten seconds and deferred checklist editing. It does not measure human usability. B47–B50 cover correction, CSV replay, failure reporting and duplicate resolution. Upgrade fixtures span schemas 1–7. File tests exercised real local files and directories through the service. Windows 10/11 picker, opener and reparse checks remain pending.
+
+---
+
 # QA4 verification
 
 One coordinated pass. Linux release service and Chromium results are in [Rust](evidence/qa4-rust.txt), [browser](evidence/qa4-browser.txt) and [performance](evidence/qa4-ui-benchmark.txt). These lists include the successful targeted repair. The Windows job builds its own assets from the same source and exercises the native installer. Prior QA3 records below are historical.

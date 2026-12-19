@@ -438,7 +438,7 @@ impl Service<'_> {
             .collect();
         let mut candidates = vec![];
         let tasks=self.query("SELECT t.id,t.title,t.status,t.next_action,t.area_id,t.priority,t.created_at_ms,t.due_date,t.due_at_ms,t.fixed,t.estimated_minutes,t.occurrence_key,t.goal_id,t.project_id,t.sort_order,a.active,g.priority goal_priority,ar.target_bp,
- g.deleted_at_ms closed_goal,g.status goal_status,p.status project_status
+ g.deleted_at_ms closed_goal,g.status goal_status,CASE WHEN p.deleted_at_ms IS NOT NULL THEN 'archived' ELSE p.status END project_status
  FROM tasks t LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN goals g ON g.id=t.goal_id LEFT JOIN life_areas a ON a.id=t.area_id LEFT JOIN allocation_rules ar ON ar.area_id=t.area_id AND ar.deleted_at_ms IS NULL
  WHERE t.status NOT IN ('done','cancelled','inbox') AND t.deleted_at_ms IS NULL AND (t.snoozed_until IS NULL OR t.snoozed_until<=?) AND NOT EXISTS(SELECT 1 FROM recurrence_rules rr WHERE rr.task_id=t.id AND rr.deleted_at_ms IS NULL)",&[json!(day)])?;
         let series = self.series()?;
@@ -570,13 +570,17 @@ impl Service<'_> {
                 && t["priority"] != "critical"
             {
                 Some("expired".into())
+            } else if matches!(
+                s(&t["project_status"]),
+                "archived" | "completed" | "paused" | "draft"
+            ) {
+                Some("obsolete".into())
             } else if missing.contains(key) {
                 Some("prerequisite".into())
             } else if waiting.contains(key) || t["status"] == "blocked" {
                 Some("blocked".into())
             } else if (t["closed_goal"].is_number()
-                || matches!(s(&t["goal_status"]), "archived" | "completed" | "paused")
-                || matches!(s(&t["project_status"]), "archived" | "completed" | "paused"))
+                || matches!(s(&t["goal_status"]), "archived" | "completed" | "paused"))
                 && t["fixed"] != 1
                 && t["priority"] != "critical"
             {

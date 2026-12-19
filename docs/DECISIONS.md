@@ -132,3 +132,9 @@ Draft calibration uses only logged dates in the preceding 14 complete local days
 ## 033 • Copies and restart
 
 Commit a local archive and marker first. Keep the secondary path outside the restorable database, separately per profile. Copy the latest eligible snapshot without overwriting another file. Record successful delivery locally. A disconnected disk can miss older snapshots if a newer day supersedes them. Retention is manual on that disk. Dashboard reads omit analytics-only aggregations and defer the settings and plan editors.
+
+## 034 • QA6 evidence, ownership and corrections
+
+Study corrections retain the timer interval and cap actual study seconds at confirmed focus time. They leave workload and mastery independent. Reassess corrected exams before counting their evidence again. A remediation link records task and review ownership. Passing or removing an assessment withdraws only untouched work and preserves recorded attempts.
+
+Store original card sides and compare NFC pairs within one language. Snapshot skill and language at grading. CSV imports preserve existing schedules. A managed copy can have several references. Detach a reference first, then explicitly collect only known detached content with no surviving reference. A folder is always an external link. Project Git references are inert text.

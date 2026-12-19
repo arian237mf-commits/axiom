@@ -72,7 +72,11 @@ impl Service<'_> {
             json!({"stage":next,"due_date":due,"policy_version":version}),
             "Rescheduled",
         )?;
-        self.put("review_logs",&V::Null,json!({"review_item_id":id,"outcome":p["outcome"],"stage_before":item["stage"],"stage_after":next,"due_before":item["due_date"],"due_after":due,"reviewed_at_ms":self.now,"policy_json":json!(policy).to_string(),"local_date":self.today,"request_id":self.req,"session_id":p["session_id"]}),"ReviewSubmitted")
+        let card = self.one(
+            "SELECT skill_id,language_id FROM flashcards WHERE id=?",
+            std::slice::from_ref(&item["flashcard_id"]),
+        )?;
+        self.put("review_logs",&V::Null,json!({"skill_id":card["skill_id"],"language_id":card["language_id"],"review_item_id":id,"outcome":p["outcome"],"stage_before":item["stage"],"stage_after":next,"due_before":item["due_date"],"due_after":due,"reviewed_at_ms":self.now,"policy_json":json!(policy).to_string(),"local_date":self.today,"request_id":self.req,"session_id":p["session_id"]}),"ReviewSubmitted")
     }
     pub(crate) fn check_session(&self, start: i64, end: i64, id: &V) -> R<()> {
         check(start < end && end <= self.now, "FUTURE")?;
@@ -132,7 +136,11 @@ impl Service<'_> {
                         "BookmarkUpdated",
                     )?;
                 }
-                *event = "StudySessionFinished";
+                *event = if id.is_null() {
+                    "StudySessionFinished"
+                } else {
+                    "StudySessionCorrected"
+                };
             }
             "assessments" => {
                 check(
@@ -156,7 +164,13 @@ impl Service<'_> {
                     )?;
                 }
             }
+            "review_items" if !id.is_null() => {
+                check(old["flashcard_id"] == r["flashcard_id"], "CARD_LINK")?;
+            }
             "review_items" if id.is_null() => {
+                if r["flashcard_id"].is_string() {
+                    check(self.one("SELECT id FROM review_items WHERE flashcard_id=? AND deleted_at_ms IS NULL",std::slice::from_ref(&r["flashcard_id"]))?.is_null(),"CARD_DUPLICATE")?;
+                }
                 d["stage"] = json!(0);
                 d["policy_version"] = json!(1);
             }

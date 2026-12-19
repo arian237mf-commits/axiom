@@ -26,7 +26,7 @@ struct Manifest {
     created: i64,
     files: Vec<Entry>,
 }
-fn allowed(name: &str) -> bool {
+pub(crate) fn allowed(name: &str) -> bool {
     if matches!(name, "manifest.json" | DB) {
         return true;
     }
@@ -134,7 +134,7 @@ fn inspect(dir: &Path, files: &[Entry], version: usize) -> R<V> {
     }
     for f in rows(
         &db,
-        "SELECT relative_path,sha256,size_bytes FROM attachments WHERE managed=1",
+        "SELECT relative_path,sha256,size_bytes FROM attachments WHERE managed=1 AND deleted_at_ms IS NULL",
         &[],
     )? {
         let name = format!("attachments/{}", s(&f["relative_path"]));
@@ -150,7 +150,7 @@ fn inspect(dir: &Path, files: &[Entry], version: usize) -> R<V> {
     }
     check(scalar(&db, "SELECT count(*) FROM devices")? == 1, "DEVICE")?;
     Ok(
-        json!({"tasks":scalar(&db,"SELECT count(*) FROM tasks WHERE deleted_at_ms IS NULL")?,"sessions":scalar(&db,"SELECT count(*) FROM study_sessions")?,"linked":scalar(&db,"SELECT count(*) FROM attachments WHERE managed=0")?,"files":files.len()-1,"revision":revision(&db)?}),
+        json!({"tasks":scalar(&db,"SELECT count(*) FROM tasks WHERE deleted_at_ms IS NULL")?,"sessions":scalar(&db,"SELECT count(*) FROM study_sessions")?,"linked":scalar(&db,"SELECT count(*) FROM attachments WHERE managed=0 AND deleted_at_ms IS NULL")?,"files":files.len()-1,"revision":revision(&db)?}),
     )
 }
 fn stage(root: &Path, path: &Path) -> R<(tempfile::TempDir, V)> {
@@ -319,7 +319,7 @@ impl App {
         let mut source = vec![(DB.to_owned(), snap)];
         for r in rows(
             &self.db,
-            "SELECT DISTINCT relative_path FROM attachments WHERE managed=1",
+            "SELECT DISTINCT relative_path FROM attachments WHERE managed=1 AND deleted_at_ms IS NULL",
             &[],
         )? {
             let name = format!("attachments/{}", s(&r["relative_path"]));

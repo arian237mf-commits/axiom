@@ -138,22 +138,22 @@
     "—"
   ],
   "LANG-04": [
-    "PARTIAL",
-    "languages_projects_and_focus_context, compatible_measurement_series, Learning.tsx",
-    "Per-skill measurements link to the previous compatible point only. Per-skill objectives, practice count, assessment count and latest date",
-    "Integrate review, time and output trends per skill"
+    "COMPLETE_VERIFIED",
+    "languages_projects_and_focus_context, compatible_measurement_series, qa6_d_reciprocal_arabic, qa6_e_skill_evidence",
+    "Per-skill measurements link to the previous compatible point only. Per-skill objectives, practice count, assessment count and latest date · Selected dates, skill targets, timed work, writing and speaking output, vocabulary, review logs and compatible scores",
+    "—"
   ],
   "IDEA-02": [
-    "PARTIAL",
-    "conversion_archive, B5",
-    "Editable relationships and per-record history",
-    "Incubation prompts, prioritization and all goal links"
+    "COMPLETE_VERIFIED",
+    "B5, qa6_g_incubation",
+    "Editable relationships and per-record history · Due queue, priorities, seven-day deferral, goal links and one approved promotion with unchanged strategic history",
+    "—"
   ],
   "RES-02": [
-    "PARTIAL",
-    "relocated_external_files_and_detach, files.rs",
-    "Same identity relink, stale rejection and confirmed detach preserving source. Repair missing managed copy with matching hash and extension",
-    "Verify native repair, safe content collection and picker"
+    "ENVIRONMENT_BLOCKED",
+    "relocated_external_files_and_detach, qa6_i_shared_files_and_repair, qa6_b_external_correction, qa6_e_skill_evidence",
+    "Same identity relink, stale rejection and confirmed detach preserving source. Repair missing managed copy with matching hash and extension · Owner links, missing detection, hash repair, shared copy retention, confirmed cleanup and restored archive",
+    "Exercise Windows file selection, cancelled picker, native repair and reparse-point rejection on Windows 10 and 11"
   ],
   "ANA-02": [
     "PARTIAL",
@@ -348,10 +348,10 @@
     "—"
   ],
   "STUDY-03": [
-    "PARTIAL",
-    "focus_checkpoint_and_distinct_exercises",
-    "Optional checklist and short outcome survive restart",
-    "Verify editing details after a quick finish, all five checklist controls and ten-second usability"
+    "COMPLETE_VERIFIED",
+    "focus_checkpoint_and_distinct_exercises, qa6_a_quick_session_accounting, qa6_j_academic_chain, B46",
+    "Optional checklist and short outcome survive restart · Quick completion in Chromium, five deferred checks, linked exercises and a timed correction with unchanged task estimates",
+    "—"
   ],
   "STUDY-04": [
     "COMPLETE_VERIFIED",
@@ -360,10 +360,10 @@
     "—"
   ],
   "STUDY-05": [
-    "PARTIAL",
-    "compatible_measurement_series, e_new_evidence_unlocks, observed_calibration_and_corrective_work",
-    "Rubric and conditions isolate measurement history. Verified performance changes readiness. Linked corrective task and review in one transaction with rollback",
-    "External examination attachment and integrated correction UI evidence"
+    "COMPLETE_VERIFIED",
+    "compatible_measurement_series, e_new_evidence_unlocks, observed_calibration_and_corrective_work, qa6_b_external_correction, qa6_c_incompatible_assessments, qa6_j_academic_chain, B47",
+    "Rubric and conditions isolate measurement history. Verified performance changes readiness. Linked corrective task and review in one transaction with rollback · External paper, conditions, scope, difficulty and score scale, correction history, revalidation and idempotent remediation",
+    "—"
   ],
   "DAY-03": [
     "COMPLETE_VERIFIED",
@@ -552,22 +552,22 @@
     "—"
   ],
   "PROJ-04": [
-    "PARTIAL",
-    "Research.tsx",
-    "Create project task with next action, area and goal",
-    "Verify linked task entry and complete decomposition guidance across project states"
+    "COMPLETE_VERIFIED",
+    "qa6_f_failed_research_and_archive, B49",
+    "Create project task with next action, area and goal · Failure prompts, next step or stop reason, project task scheduling, pause, resume, archival and retained results",
+    "—"
   ],
   "LANG-03": [
-    "PARTIAL",
-    "reciprocal_cards_and_duplicates",
-    "Reverse cards with independent schedules, duplicate suppression on exact language and sides",
-    "Verify CSV round trip including equivalent normalized entries"
+    "COMPLETE_VERIFIED",
+    "reciprocal_cards_and_duplicates, qa6_d_reciprocal_arabic, B48",
+    "Reverse cards with independent schedules, duplicate suppression on exact language and sides · Directional histories survive multilingual CSV replay, NFC matching, explicit metadata updates and literal diacritics",
+    "—"
   ],
   "RES-01": [
-    "PARTIAL",
-    "Learning.tsx",
-    "Duplicate groups by DOI, URI or normalized title and author",
-    "Complete grouped browsing and duplicate resolution"
+    "COMPLETE_VERIFIED",
+    "qa6_h_merge_preserves_relationships, B50",
+    "Duplicate groups by DOI, URI or normalized title and author · Grouped metadata search, edition distinction and transactional merge retaining two goals and sessions",
+    "—"
   ],
   "SET-03": [
     "PARTIAL",
@@ -591,6 +591,18 @@
     "COMPLETE_VERIFIED",
     "g_recurrence_export_reimport_exceptions, B43, qa51_e_overnight_transfer, B45",
     "UID-based exchange with EXDATE, moved instances, selected weekdays and internal JSON for active calendar records · Overnight split series, stable segment UID, explicit mapping of missing task and area on cross-profile transfer, duplicate suppression",
+    "—"
+  ],
+  "PROJ-05": [
+    "ENVIRONMENT_BLOCKED",
+    "qa6_f_failed_research_and_archive, B49",
+    "Project file and directory links, Git text and linked Markdown and CSV reports",
+    "Exercise the project file and directory pickers, relink and confirmed opener on Windows 10 and 11"
+  ],
+  "LANG-02": [
+    "COMPLETE_VERIFIED",
+    "qa6_e_skill_evidence",
+    "Independent self-report, assessment provenance, optional CEFR and linked audio sample without inferred proficiency",
     "—"
   ]
 }

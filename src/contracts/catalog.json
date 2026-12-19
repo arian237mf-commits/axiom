@@ -608,6 +608,10 @@
       "resource_id": {
         "kind": "@resources",
         "required": false
+      },
+      "execution_state": {
+        "kind": "actionable|needs_decomposition",
+        "required": false
       }
     },
     "internal": false
@@ -1075,6 +1079,14 @@
       "tags": {
         "kind": "text",
         "required": false
+      },
+      "edition": {
+        "kind": "text",
+        "required": false
+      },
+      "translation": {
+        "kind": "text",
+        "required": false
       }
     },
     "internal": false
@@ -1132,6 +1144,26 @@
       },
       "mime": {
         "kind": "text",
+        "required": false
+      },
+      "project_id": {
+        "kind": "@projects",
+        "required": false
+      },
+      "assessment_id": {
+        "kind": "@assessments",
+        "required": false
+      },
+      "skill_id": {
+        "kind": "@language_skills",
+        "required": false
+      },
+      "language_record_id": {
+        "kind": "@language_records",
+        "required": false
+      },
+      "session_id": {
+        "kind": "@study_sessions",
         "required": false
       }
     },
@@ -1239,6 +1271,18 @@
       "end_at_ms": {
         "kind": "int",
         "required": false
+      },
+      "continuation": {
+        "kind": "continue|finished|paused",
+        "required": false
+      },
+      "project_id": {
+        "kind": "@projects",
+        "required": false
+      },
+      "skill_id": {
+        "kind": "@language_skills",
+        "required": false
       }
     },
     "internal": false
@@ -1287,6 +1331,10 @@
       },
       "unique_problem_key": {
         "kind": "text",
+        "required": false
+      },
+      "session_id": {
+        "kind": "@study_sessions",
         "required": false
       }
     },
@@ -1344,6 +1392,26 @@
       },
       "resource_id": {
         "kind": "@resources",
+        "required": false
+      },
+      "exam_scope": {
+        "kind": "text",
+        "required": false
+      },
+      "difficulty": {
+        "kind": "text",
+        "required": false
+      },
+      "scoring_system": {
+        "kind": "text",
+        "required": false
+      },
+      "cefr": {
+        "kind": "A1|A2|B1|B2|C1|C2",
+        "required": false
+      },
+      "session_id": {
+        "kind": "@study_sessions",
         "required": false
       }
     },
@@ -1476,6 +1544,14 @@
       "policy_json": {
         "kind": "json",
         "required": false
+      },
+      "skill_id": {
+        "kind": "@language_skills",
+        "required": false
+      },
+      "language_id": {
+        "kind": "@languages",
+        "required": false
       }
     },
     "internal": true
@@ -1558,6 +1634,10 @@
       },
       "active": {
         "kind": "bool",
+        "required": false
+      },
+      "skill_id": {
+        "kind": "@language_skills",
         "required": false
       }
     },
@@ -1698,6 +1778,10 @@
       "converted_project_id": {
         "kind": "@projects",
         "required": false
+      },
+      "priority": {
+        "kind": "low|normal|high|critical",
+        "required": false
       }
     },
     "internal": false
@@ -1747,6 +1831,10 @@
       "notes": {
         "kind": "long",
         "required": false
+      },
+      "expected_outcome": {
+        "kind": "long",
+        "required": false
       }
     },
     "internal": false
@@ -1792,6 +1880,10 @@
       "observed_date": {
         "kind": "date",
         "required": true
+      },
+      "stop_reason": {
+        "kind": "long",
+        "required": false
       }
     },
     "internal": false
@@ -2103,6 +2195,10 @@
       "resource_id": {
         "kind": "@resources",
         "required": false
+      },
+      "session_id": {
+        "kind": "@study_sessions",
+        "required": false
       }
     },
     "internal": false
@@ -2146,6 +2242,10 @@
       "timezone": {
         "kind": "text",
         "required": true
+      },
+      "skill_id": {
+        "kind": "@language_skills",
+        "required": false
       }
     },
     "internal": true
@@ -2171,6 +2271,74 @@
       "shares_json": {
         "kind": "json",
         "required": true
+      }
+    },
+    "internal": false
+  },
+  "remediations": {
+    "fields": {
+      "assessment_id": {
+        "kind": "@assessments",
+        "required": true
+      },
+      "task_id": {
+        "kind": "@tasks",
+        "required": true
+      },
+      "review_item_id": {
+        "kind": "@review_items",
+        "required": true
+      },
+      "owns_review": {
+        "kind": "bool",
+        "required": true
+      }
+    },
+    "internal": true
+  },
+  "resource_merges": {
+    "fields": {
+      "source_id": {
+        "kind": "@resources",
+        "required": true
+      },
+      "target_id": {
+        "kind": "@resources",
+        "required": true
+      },
+      "reason": {
+        "kind": "text",
+        "required": true
+      }
+    },
+    "internal": true
+  },
+  "resource_distinctions": {
+    "fields": {
+      "first_id": {
+        "kind": "@resources",
+        "required": true
+      },
+      "second_id": {
+        "kind": "@resources",
+        "required": true
+      }
+    },
+    "internal": true
+  },
+  "idea_goals": {
+    "fields": {
+      "idea_id": {
+        "kind": "@ideas",
+        "required": true
+      },
+      "goal_id": {
+        "kind": "@goals",
+        "required": true
+      },
+      "reason": {
+        "kind": "text",
+        "required": false
       }
     },
     "internal": false

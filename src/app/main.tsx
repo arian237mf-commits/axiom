@@ -132,7 +132,11 @@ const routes: Record<
     page: Resources,
     tables: ["resources", "resource_links"],
   },
-  ideas: { icon: Lightbulb, page: Ideas, tables: ["ideas", "idea_links"] },
+  ideas: {
+    icon: Lightbulb,
+    page: Ideas,
+    tables: ["ideas", "idea_links", "idea_goals"],
+  },
   projects: {
     icon: FlaskConical,
     page: Projects,

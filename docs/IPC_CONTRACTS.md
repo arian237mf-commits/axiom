@@ -1,3 +1,11 @@
+# QA6 additions
+
+Read skill_report and assessment_history with inclusive ISO from/to. Use history with table/id. Write correct_duration with id, seconds and reason, session_review with id, and corrective_review with assessment id, title and minutes. A save may supply correction_reason outside data. Read card_export, preview cards with card_preview and confirm card_import using resolution keep or metadata.
+
+Read project_report by id and idea_queue without arguments. Mutations include project_step, failure, defer_idea and resolve_resource. Read library by q, kind and offset. Read owner_files by owner table and id. Native resource commands accept picker selection only. They validate the record revision for changes. Both detach and collect_managed require confirm. External links are excluded from archive payloads.
+
+---
+
 # QA4 additions
 
 Read calibration with an empty payload. corrective_review takes assessment id, title and minutes. dismiss_drift requires the current comparison period and accepts restore. change_tasks supports complete with confirm and reopen. Native archive_file accepts destination, mirror and unmirror. The native resource repair action requires attachment id and revision. Folder and file paths come from native selection.

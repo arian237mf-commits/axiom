@@ -4,8 +4,15 @@ import { Records } from "../components/Records";
 import { Import, Tabs, Export } from "../components/Tools";
 import { download } from "../components/Files";
 import { fields } from "../contracts/api";
-import { invoke } from "@tauri-apps/api/core";
-import Papa from "papaparse";
+import {
+  CardTransfer,
+  Comparisons,
+  FileLinks,
+  History,
+  Library,
+  SessionTools,
+  SkillReport,
+} from "./Academic";
 const GraphExchange = lazy(() => import("./GraphExchange"));
 const Atlas = lazy(() => import("./Atlas"));
 import Markdown from "./Markdown";
@@ -45,7 +52,20 @@ export function Knowledge() {
         ),
         knowledge_nodes: null,
         knowledge_edges: null,
-        assessments: null,
+        assessments: (
+          <>
+            <Comparisons />
+            <Records
+              t="assessments"
+              custom={(r) => (
+                <>
+                  <FileLinks owner="assessments" id={r.id} />
+                  <History table="assessments" id={r.id} />
+                </>
+              )}
+            />
+          </>
+        ),
         mastery_evidence: null,
       }}
     />
@@ -228,7 +248,10 @@ export function Study() {
         study_sessions: (
           <>
             <Coverage />
-            <Records t="study_sessions" />
+            <Records
+              t="study_sessions"
+              custom={(row) => <SessionTools row={row} />}
+            />
           </>
         ),
         problem_records: (
@@ -260,28 +283,35 @@ export function Study() {
           />
         ),
         assessments: (
-          <Records
-            t="assessments"
-            custom={(r) =>
-              r.node_id && (
+          <>
+            <Comparisons />
+            <Records
+              t="assessments"
+              custom={(r) => (
                 <>
-                  {" "}
-                  <Correction exam={r} />
-                  <button
-                    onClick={() =>
-                      edit("mastery_evidence", {
-                        assessment_id: r.id,
-                        node_id: r.node_id,
-                        evidence_kind: "assessment",
-                      })
-                    }
-                  >
-                    {tr("ثبت شاهد", "Add evidence")}
-                  </button>
+                  <FileLinks owner="assessments" id={r.id} />
+                  <History table="assessments" id={r.id} />
+                  {r.node_id && (
+                    <>
+                      {" "}
+                      {r.result !== "pass" && <Correction exam={r} />}
+                      <button
+                        onClick={() =>
+                          edit("mastery_evidence", {
+                            assessment_id: r.id,
+                            node_id: r.node_id,
+                            evidence_kind: "assessment",
+                          })
+                        }
+                      >
+                        {tr("ثبت شاهد", "Add evidence")}
+                      </button>
+                    </>
+                  )}
                 </>
-              )
-            }
-          />
+              )}
+            />
+          </>
         ),
         mastery_evidence: null,
         review_items: <Queue />,
@@ -343,7 +373,16 @@ export function Languages() {
               </article>
             ))}
             <Records t="languages" />
-            <Records t="language_skills" />
+            <Records
+              t="language_skills"
+              custom={(r) => (
+                <>
+                  <FileLinks owner="language_skills" id={r.id} />
+                  <History table="language_skills" id={r.id} />
+                </>
+              )}
+            />
+            <SkillReport />
             {state.skills?.map((x: Row) => (
               <div key={x.id}>
                 <b>
@@ -359,7 +398,17 @@ export function Languages() {
             ))}
           </>
         ),
-        language_records: <Records t="language_records" />,
+        language_records: (
+          <Records
+            t="language_records"
+            custom={(r) => (
+              <>
+                <FileLinks owner="language_records" id={r.id} />
+                <History table="language_records" id={r.id} />
+              </>
+            )}
+          />
+        ),
         flashcards: (
           <>
             <Records
@@ -376,6 +425,7 @@ export function Languages() {
                             front: r.back,
                             back: r.front,
                             tags: r.tags,
+                            skill_id: r.skill_id,
                             language_id: r.language_id,
                             resource_id: r.resource_id,
                             active: 1,
@@ -396,140 +446,45 @@ export function Languages() {
               )}
             />
             <p role="status">{card}</p>
-            <section>
-              <Import
-                accept=".csv"
-                convert={(text) => {
-                  const result = Papa.parse<Row>(text, {
-                    header: true,
-                    skipEmptyLines: true,
-                  });
-                  if (result.errors.length) throw Error("CSV");
-                  return result.data.map((x) => ({
-                    table: "flashcards",
-                    data: {
-                      front: x.front,
-                      back: x.back,
-                      tags: x.tags || null,
-                      active: 1,
-                    },
-                  }));
-                }}
-              />
-              <Export
-                t="cards"
-                data={rows("flashcards").map(({ front, back, tags }) => ({
-                  front,
-                  back,
-                  tags,
-                }))}
-              />
-            </section>
+            <CardTransfer />
           </>
         ),
         review_items: <Queue />,
-        assessments: null,
+        assessments: (
+          <>
+            <Comparisons />
+            <Records
+              t="assessments"
+              custom={(r) => (
+                <>
+                  <FileLinks owner="assessments" id={r.id} />
+                  <History table="assessments" id={r.id} />
+                </>
+              )}
+            />
+          </>
+        ),
       }}
     />
   );
 }
 export function Resources() {
-  const { state, update, tr, notify, rows, run } = useApp();
-  async function file(id: string, action: string) {
-    if (
-      !(await confirm(
-        tr(
-          "عملیات فایل یا باز کردن پیوند تأیید شود؟",
-          "Confirm file action or open link?",
-        ),
-      ))
-    )
-      return;
-    try {
-      await invoke("resource", { id, action, revision: state.revision });
-      update();
-    } catch {
-      notify("FILE");
-    }
-  }
+  const { rows } = useApp();
   return (
     <Tabs
       tabs={{
         resources: (
           <>
-            {state.duplicates?.length > 0 && (
-              <details>
-                <summary>
-                  {tr("منابع احتمالاً تکراری", "Possible duplicates")} ·{" "}
-                  {state.duplicates.length}
-                </summary>
-                {state.duplicates.map((r: Row) => (
-                  <p key={r.signature}>
-                    {r.copies} × {r.titles}
-                  </p>
-                ))}
-              </details>
-            )}
+            <Library />
             <Records
               t="resources"
               custom={(r) => (
                 <>
                   <p>
-                    {r.author} · {r.bookmark}
+                    {r.author} · {r.bookmark} · {r.edition} · {r.translation}
                   </p>
-                  <div className="line">
-                    {r.uri && (
-                      <button onClick={() => file(r.id, "url")}>
-                        {tr("باز کردن نشانی", "Open URL")}
-                      </button>
-                    )}
-                    <button onClick={() => file(r.id, "copy")}>
-                      {tr("کپی در برنامه", "Managed copy")}
-                    </button>
-                    <button onClick={() => file(r.id, "link")}>
-                      {tr("پیوند بدون پشتیبان", "Link without backup")}
-                    </button>
-                  </div>
-                  {state.files
-                    ?.filter((x: Row) => x.resource_id === r.id)
-                    .map((x: Row) => (
-                      <div className="line" key={x.id}>
-                        <button onClick={() => file(x.id, "file")}>
-                          {x.original_name} · {x.size_bytes} B
-                        </button>
-                        {x.managed === 1 && (
-                          <button onClick={() => file(x.id, "repair")}>
-                            {tr(
-                              "بازیابی از فایل یکسان",
-                              "Repair from identical file",
-                            )}
-                          </button>
-                        )}
-                        {x.managed === 0 && (
-                          <button onClick={() => file(x.id, "relink")}>
-                            {tr(
-                              "تغییر مسیر فایل پیوندی",
-                              "Relink external file",
-                            )}
-                          </button>
-                        )}
-                        <button
-                          onClick={async () => {
-                            if (
-                              await confirm(
-                                tr(
-                                  "پیوست از فهرست خارج شود؟ اصل فایل و نسخه‌های پشتیبان باقی می‌مانند.",
-                                  "Detach from the list? Original files and backup copies are retained.",
-                                ),
-                              )
-                            )
-                              await run("detach", { id: x.id, confirm: true });
-                          }}
-                        >
-                          {tr("جداسازی", "Detach")}
-                        </button>
-                      </div>
-                    ))}
+                  <FileLinks owner="resources" id={r.id} url={r.uri} />
+                  <History table="resources" id={r.id} />
                 </>
               )}
             />

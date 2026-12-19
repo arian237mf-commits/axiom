@@ -1,0 +1,54 @@
+QA6 targeted pass · release Rust and Vite production assets in Chromium with local Rust IPC harness
+test archive_roundtrip ... ok
+test b_deadline_review_research ... ok
+test bounded_reviews_and_history ... ok
+test compatible_measurement_series ... ok
+test conversion_archive ... ok
+test e_new_evidence_unlocks ... ok
+test empty_isolated_restart ... ok
+test focus_checkpoint_and_distinct_exercises ... ok
+test focus_unique_pause_and_capture ... ok
+test g_shared_evidence ... ok
+test intervals_and_atomic_import ... ok
+test invalid_duration_and_overstatement ... ok
+test knowledge_and_dags ... ok
+test languages_projects_and_focus_context ... ok
+test managed ... ok
+test manual_session ... ok
+test migration_fails_atomically ... ok
+test negative_result_keeps_managed_evidence_after_transfer ... ok
+test observed_calibration_and_corrective_work ... ok
+test outcome_trends_and_immutable_review ... ok
+test prerequisite_closure_and_freshness ... ok
+test previous_releases_and_archives ... ok
+test qa2_problem_attempts_survive_schema_five ... ok
+test qa51_a_accounting_and_recombination ... ok
+test qa51_j_completed_child_blocks_undo ... ok
+test qa6_a_quick_session_accounting ... ok
+test qa6_b_external_correction ... ok
+test qa6_c_incompatible_assessments ... ok
+test qa6_d_reciprocal_arabic ... ok
+test qa6_e_skill_evidence ... ok
+test qa6_f_failed_research_and_archive ... ok
+test qa6_g_incubation ... ok
+test qa6_h_merge_preserves_relationships ... ok
+test qa6_i_shared_files_and_repair ... ok
+test qa6_j_academic_chain ... ok
+test reciprocal_cards_and_duplicates ... ok
+test relocated_external_files_and_detach ... ok
+test upgrade_then_corrupt_checksum ... ok
+B4 tests/ui.spec.ts:82 focus and quick capture
+B13 tests/ui.spec.ts:324 archived negative result exports its evidence reference
+B31 tests/ui.spec.ts:1065 idea archive, search, explicit conversion and subsequent export preserve the source
+B32 tests/ui.spec.ts:1147 custom eight-stage review settings cap the daily workload without losing overdue cards
+B37 tests/ui.spec.ts:1522 experiment comparison separates project and dataset, preserves zero, missing results and linked artifacts
+B38 tests/ui.spec.ts:1635 two linked results can be compared across pages without copying experiment metadata
+B40 tests/ui.spec.ts:1790 language templates, independent skill goals, sample filtering and a deferred third track
+B42 tests/ui.spec.ts:1972 project stage skips and reversals require reasons and retain budget and milestone after archiving
+B46 tests/ui.spec.ts:2319 QA6 quick finish and all five deferred study checks persist
+B47 tests/ui.spec.ts:2362 QA6 external exam correction cancels only unused remediation
+B48 tests/ui.spec.ts:2427 QA6 reciprocal CSV reimport keeps the review pair
+B49 tests/ui.spec.ts:2454 QA6 project failure form schedules the next step and exports research
+B50 tests/ui.spec.ts:2507 QA6 group editions and explicitly merge a duplicate
+Vitest · 4 selected cases passed including V6 spreadsheet safety and both tests/cards.test.ts cases for UTF-8 fidelity and malformed data.
+Windows · cargo check --offline --locked --target x86_64-pc-windows-gnu --bin axiom passed. Interactive Windows behavior untested.

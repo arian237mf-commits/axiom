@@ -40,8 +40,9 @@ def check():
     browser_rows = re.findall(r'✓\s+(\d+) tests/ui.spec.ts:(\d+):\d+ › (.*?) \(', browser)
     planning = (DOC / 'evidence/qa5-planning.txt').read_text(encoding='utf-8')
     planning += "\n" + (DOC / "evidence/qa51-planning.txt").read_text(encoding="utf-8")
+    planning += "\n" + (DOC / "evidence/qa6-academic.txt").read_text(encoding="utf-8")
     cases.update(re.findall(r'^test (\S+) \.\.\. ok$',planning,re.M))
-    cases.update(re.findall(r'\bV[34]\b',planning))
+    cases.update(re.findall(r'\bV[346]\b',planning))
     source = (DOC.parent / "tests/ui.spec.ts").read_text(encoding="utf-8").splitlines()
     for code,line,title in re.findall(r'^(B\d+) tests/ui.spec.ts:(\d+) (.+)$',planning,re.M):
         if title not in source[int(line)-1]:
