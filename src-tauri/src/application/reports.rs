@@ -84,7 +84,7 @@ impl Service<'_> {
         let paused=self.one("SELECT 1 paused FROM interruptions WHERE status='pause' AND deleted_at_ms IS NULL AND start_date<=?1 AND coalesce(end_date,?1)>=?1 LIMIT 1",&[json!(self.today)])?.is_object();
         if p["summary_only"] == true {
             return Ok(
-                json!({"from":start,"to":end,"version":self.series()?["active_version_id"],"series":series,"distribution":distribution,"comparison":comparison,"outputs":daily.iter().map(|x|n(&x["outputs"])).sum::<i64>(),"restart":restart,"recover":!paused && n(&restart["missed"])>=self.settings["recovery_days"].as_i64().unwrap_or(3).max(1),"exceptions":self.query("SELECT start_date,end_date,status,capacity_override FROM interruptions WHERE deleted_at_ms IS NULL AND start_date<=?2 AND coalesce(end_date,?2)>=?1",&range)?}),
+                json!({"from":start,"to":end,"version":self.version_on(end)?["id"],"series":series,"distribution":distribution,"comparison":comparison,"outputs":daily.iter().map(|x|n(&x["outputs"])).sum::<i64>(),"restart":restart,"recover":!paused && n(&restart["missed"])>=self.settings["recovery_days"].as_i64().unwrap_or(3).max(1),"exceptions":self.query("SELECT start_date,end_date,status,capacity_override FROM interruptions WHERE deleted_at_ms IS NULL AND start_date<=?2 AND coalesce(end_date,?2)>=?1",&range)?}),
             );
         }
         let completion=self.one("WITH committed AS (SELECT DISTINCT i.task_id FROM daily_plan_items i JOIN daily_plans d ON d.id=i.daily_plan_id WHERE i.planned_status IS NOT 'stretch' AND d.local_date BETWEEN ?1 AND ?2 AND d.revision_no=(SELECT max(revision_no) FROM daily_plans WHERE local_date=d.local_date))
@@ -107,7 +107,7 @@ impl Service<'_> {
         let exceptions=self.query("SELECT start_date,end_date,status,capacity_override FROM interruptions WHERE deleted_at_ms IS NULL AND start_date<=?2 AND coalesce(end_date,?2)>=?1",&range)?;
         let deadlines=self.query("SELECT title,due_date FROM tasks WHERE due_date BETWEEN ? AND ? AND status NOT IN ('done','cancelled') AND deleted_at_ms IS NULL ORDER BY due_date LIMIT 50",&range)?;
         Ok(
-            json!({"trends":trends,"measurements":results,"research":outcomes,"recall":recall,"assessments":assessment,"recovery_count":restarts["runs"],"filtered":filtered,"comparison":comparison,"from":start,"to":end,"generated_at_ms":self.now,"version":self.series()?["active_version_id"],"series":series,"distribution":distribution,"outputs":daily.iter().map(|x|n(&x["outputs"])).sum::<i64>(),"consistency":{"met":met,"planned":count,"unknown":count-met},"completion":completion,"review_count":reviews["count"],"missed":missed,"restart":restart,"recover":!paused && n(&restart["missed"])>=self.settings["recovery_days"].as_i64().unwrap_or(3).max(1),"exceptions":exceptions,"deadlines":deadlines}),
+            json!({"trends":trends,"measurements":results,"research":outcomes,"recall":recall,"assessments":assessment,"recovery_count":restarts["runs"],"filtered":filtered,"comparison":comparison,"from":start,"to":end,"generated_at_ms":self.now,"version":self.version_on(end)?["id"],"series":series,"distribution":distribution,"outputs":daily.iter().map(|x|n(&x["outputs"])).sum::<i64>(),"consistency":{"met":met,"planned":count,"unknown":count-met},"completion":completion,"review_count":reviews["count"],"missed":missed,"restart":restart,"recover":!paused && n(&restart["missed"])>=self.settings["recovery_days"].as_i64().unwrap_or(3).max(1),"exceptions":exceptions,"deadlines":deadlines}),
         )
     }
     // Compare consecutive, completed local weeks. Only an explicit review can change the plan.
@@ -155,13 +155,8 @@ impl Service<'_> {
     pub(crate) fn review_summary(&self, p: &V) -> R<V> {
         let mut r = self.report(p)?;
         let end = date(&r["to"])?;
-        let day_end = engines::schedule::stamp(self.tz, end + Duration::days(1), Time::MIN)?;
-        let anchor=self.one("SELECT plan_version_id id FROM daily_plans WHERE local_date=? ORDER BY revision_no LIMIT 1",&[r["to"].clone()])?;
-        let version = if anchor.is_object() {
-            anchor
-        } else {
-            self.one("SELECT id FROM plan_versions WHERE published_at_ms<? ORDER BY version_no DESC LIMIT 1",&[json!(day_end)])?
-        };
+        let version = self.version_on(end)?;
+        r["review_policies"]=json!(self.query("SELECT local_date,policy_json,count(*) attempts FROM review_logs WHERE local_date BETWEEN ? AND ? GROUP BY local_date,policy_json ORDER BY local_date,policy_json",&[r["from"].clone(),r["to"].clone()])?);
         r["version"] = version["id"].clone();
         let scores = if version["id"].is_string() {
             self.version_scores(&version["id"], end)?

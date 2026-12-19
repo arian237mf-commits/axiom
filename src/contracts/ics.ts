@@ -111,6 +111,7 @@ export function parseIcs(text: string, zone: string) {
       if (
         field("RRULE") ||
         all("EXDATE").length ||
+        /;RANGE=/i.test(field("RECURRENCE-ID")) ||
         tz(field("RECURRENCE-ID")) !== timezone
       )
         throw Error("UNSUPPORTED RECURRENCE-ID");
@@ -190,7 +191,6 @@ export function parseIcs(text: string, zone: string) {
       m.data.timezone !== data.timezone ||
       m.data.start !== anchor.clock ||
       data.all_day !== m.data.all_day ||
-      span(data) !== span(m.data) ||
       (data.title && data.title !== m.data.title)
     )
       throw Error("UNSUPPORTED RECURRENCE-ID");
@@ -203,6 +203,7 @@ export function parseIcs(text: string, zone: string) {
         replacement_date: data.start_date,
         start: data.start,
         end: data.end,
+        ...(span(data) !== span(m.data) ? { span_days: span(data) } : {}),
       },
     });
   }
@@ -228,6 +229,8 @@ export function parseCalendar(text: string): Row[] {
   return doc.entries;
 }
 export function writeIcs(rows: Row[]) {
+  if (rows.some((v) => v.dormant))
+    throw Error("Inactive exceptions require AXIOM JSON");
   const out = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//AXIOM//EN"];
   const items = rows.filter((r) => r.table === "calendar_events");
   const now = utc(Date.now());
@@ -244,7 +247,7 @@ export function writeIcs(rows: Row[]) {
         throw Error("Paused or month-end series require AXIOM JSON");
       const id =
         String(e.external_uid || e.id).replace(/[\r\n]/g, "") +
-        (index ? "-" + record?.key : "");
+        (index ? "-axiom-segment-" + rule?.start_date : "");
       const head = [
         "BEGIN:VEVENT",
         "UID:" + id,
@@ -286,7 +289,11 @@ export function writeIcs(rows: Row[]) {
             (e.timezone === "UTC" ? "Z" : ""));
       const dates = (day: string, x: Row = {}) => [
         stamp("DTSTART", day, x.start || e.start),
-        stamp("DTEND", plus(day, span(e)), x.end || e.end),
+        stamp(
+          "DTEND",
+          plus(day, x.span_days ?? rule?.span_days ?? span(e)),
+          x.end || rule?.end_clock || e.end,
+        ),
       ];
       let day = rule?.start_date || e.start_date;
       if (rule?.frequency === "weekdays") {

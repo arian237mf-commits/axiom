@@ -50,3 +50,45 @@ it("rejects unsupported repeat patterns and mismatched clocks", () => {
     ),
   ).toThrow();
 });
+it("QA51 split series preserve UID and cross-date exception duration", () => {
+  const entries = parseIcs(ics, "UTC");
+  entries[1].data.end_date = "2027-01-08";
+  entries.push({
+    table: "recurrence_rules",
+    key: "$local",
+    data: {
+      ...entries[1].data,
+      start_date: "2027-01-09",
+      end_date: null,
+      span_days: 2,
+      end_clock: "01:15",
+    },
+  });
+  entries.push({
+    table: "recurrence_exceptions",
+    data: {
+      rule_id: "$local",
+      exception_type: "move",
+      occurrence_date: "2027-01-11",
+      replacement_date: "2027-01-12",
+      start: "14:00",
+      end: "15:00",
+      span_days: 0,
+    },
+  });
+  const text = writeIcs(entries);
+  const copied = parseIcs(text, "UTC");
+  expect(
+    copied
+      .filter((r) => r.table === "calendar_events")
+      .map((r) => r.data.external_uid),
+  ).toEqual(["test", "test-axiom-segment-2027-01-09"]);
+  expect(copied.at(-1)?.data.span_days).toBe(0);
+  expect(parseIcs(writeIcs(copied), "UTC")).toEqual(copied);
+  expect(() =>
+    parseIcs(
+      text.replace("RECURRENCE-ID;", "RECURRENCE-ID;RANGE=THISANDFUTURE;"),
+      "UTC",
+    ),
+  ).toThrow(/UNSUPPORTED/);
+});

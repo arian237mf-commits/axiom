@@ -5,7 +5,7 @@ use serde_json::json;
 #[test]
 fn empty_isolated_restart() {
     let mut a = Case::default();
-    assert_eq!(a.go("health", json!({}))["schema"], 6);
+    assert_eq!(a.go("health", json!({}))["schema"], 7);
     assert_eq!(a.list("tasks"), json!([]));
     let mut demo = App::open(a.root.path(), true).unwrap();
     assert_eq!(
@@ -53,6 +53,7 @@ fn upgrade_then_corrupt_checksum() {
     let mut a = Case::default();
     a.save("life_areas", json!({"title":"safe"}));
     let db = a.db();
+    db.execute_batch("ALTER TABLE recurrence_rules DROP COLUMN paused_anchor; ALTER TABLE review_logs DROP COLUMN policy_json; ALTER TABLE plan_versions DROP COLUMN publication_timezone; ALTER TABLE plan_versions DROP COLUMN effective_date; ALTER TABLE recurrence_exceptions DROP COLUMN span_days; ALTER TABLE recurrence_rules DROP COLUMN end_clock; ALTER TABLE recurrence_rules DROP COLUMN span_days;").unwrap();
     for name in [
         "history_entity",
         "latest_observations",
@@ -99,7 +100,7 @@ fn upgrade_then_corrupt_checksum() {
     db.execute_batch("delete from migrations where version>=2;pragma user_version=1")
         .unwrap();
     a.restart();
-    assert_eq!(a.go("health", json!({}))["schema"], 6);
+    assert_eq!(a.go("health", json!({}))["schema"], 7);
     assert!(
         a.root
             .path()

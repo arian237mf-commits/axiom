@@ -12,6 +12,7 @@ mod reports;
 mod research;
 mod series;
 mod strategy;
+mod workload;
 const HIDDEN: &[&str] = &[
     "due_at_ms",
     "completed_at_ms",
@@ -84,18 +85,23 @@ impl Service<'_> {
                 &args,
             )?["count"]);
             args.push(json!(offset));
-            let items=self.query(&format!("SELECT * FROM tasks WHERE {condition} ORDER BY sort_order IS NULL,sort_order,updated_at_ms DESC,id LIMIT 100 OFFSET ?"),&args)?;
+            let items=self.query(&format!("SELECT * FROM tasks WHERE {condition} ORDER BY sort_order IS NULL,sort_order,created_at_ms DESC,rowid,id LIMIT 100 OFFSET ?"),&args)?;
             return Ok(
                 json!({"items":items,"total":total,"next_cursor":(offset.saturating_add(100)<total).then_some(offset.saturating_add(100))}),
             );
         }
         let order = if t == "tasks" {
-            "sort_order IS NULL,sort_order,updated_at_ms DESC,id"
+            "sort_order IS NULL,sort_order,created_at_ms DESC,rowid,id"
         } else {
             "updated_at_ms DESC,id"
         };
+        let select = if t == "recurrence_rules" {
+            "*,EXISTS(SELECT 1 FROM audit_log a WHERE a.entity_id=recurrence_rules.id AND a.action='SeriesCancelled') AS ended"
+        } else {
+            "*"
+        };
         let items = self.query(
-            &format!("SELECT * FROM {t} WHERE {filter} ORDER BY {order} LIMIT 100 OFFSET ?"),
+            &format!("SELECT {select} FROM {t} WHERE {filter} ORDER BY {order} LIMIT 100 OFFSET ?"),
             &[json!(offset)],
         )?;
         let total = scalar(self.db, &format!("SELECT count(*) FROM {t} WHERE {filter}"))?;
@@ -193,14 +199,59 @@ impl Service<'_> {
         {
             return Err(err("CHANGE_REQUEST_REQUIRED"));
         }
+        if t == "tasks" && id.is_string() && d["status"].is_string() && d["status"] != old["status"]
+        {
+            check(
+                old["reason"] != "SeriesSuspended" && old["reason"] != "SeriesSkipped",
+                "SERIES_EDIT",
+            )?;
+        }
+        if t == "recurrence_rules" && id.is_string() {
+            check(
+                d.as_object()
+                    .unwrap()
+                    .iter()
+                    .all(|(k, v)| k == "title" || old[k] == *v),
+                "SERIES_EDIT",
+            )?;
+            check(
+                self.one(
+                    "SELECT id FROM audit_log WHERE entity_id=? AND action='SeriesCancelled'",
+                    std::slice::from_ref(id),
+                )?
+                .is_null(),
+                "SERIES_CLOSED",
+            )?;
+        }
         if t == "metric_observations" {
             let m = self.get("goal_metrics", &d["metric_id"])?;
-            if let Some(source) = s(&d["source"]).strip_prefix("assessment:") {
-                let assessment = self.get("assessments", &json!(source))?;
-                check(
-                    date(&assessment["assessed_date"])? <= date(&d["observed_date"])?,
-                    "EVIDENCE",
-                )?;
+            for (prefix, table, field) in [
+                ("assessment:", "assessments", "assessed_date"),
+                ("study:", "study_sessions", "local_date"),
+                ("result:", "experiment_results", "observed_date"),
+                ("milestone:", "milestones", ""),
+            ] {
+                if let Some(source) = s(&d["source"]).strip_prefix(prefix) {
+                    let row = self.get(table, &json!(source))?;
+                    check(
+                        field.is_empty() || date(&row[field])? <= date(&d["observed_date"])?,
+                        "EVIDENCE",
+                    )?;
+                }
+            }
+            if d["correction_of"].is_string() {
+                let mut cur = d["correction_of"].clone();
+                let mut seen = HashSet::from([id.clone()]);
+                while cur.is_string() {
+                    check(seen.insert(cur.clone()), "CYCLE_DETECTED")?;
+                    let previous = self.get("metric_observations", &cur)?;
+                    check(
+                        previous["metric_id"] == d["metric_id"]
+                            && date(&previous["observed_date"])? <= date(&d["observed_date"])?,
+                        "EVIDENCE",
+                    )?;
+                    cur = previous["correction_of"].clone();
+                }
             }
             check(
                 m["type"] != "checkpoint" || d["value"] == 0 || d["value"] == 1,
@@ -472,7 +523,18 @@ impl Service<'_> {
                         ),
                         "TABLE",
                     )?;
-                    let duplicate=t=="calendar_events" && data["external_uid"].is_string() && self.one("SELECT id FROM calendar_events WHERE (external_uid=?1 OR id=?1) AND deleted_at_ms IS NULL",std::slice::from_ref(&data["external_uid"]))?.is_object();
+                    let duplicate =
+                        t == "calendar_events" && self.calendar_duplicate(&data["external_uid"])?;
+                    if t == "calendar_events" && !duplicate {
+                        for (key, table) in [("task_id", "tasks"), ("area_id", "life_areas")] {
+                            let source = &data[key];
+                            if source.is_string() && !s(source).starts_with('$') && self.one(&format!("SELECT id FROM {table} WHERE id=? AND deleted_at_ms IS NULL"),std::slice::from_ref(source))?.is_null(){
+                                let mapped=p["link_map"].get(s(source)).ok_or(err("CALENDAR_LINK"))?.clone();
+                                if !mapped.is_null(){ self.get(table,&mapped)?; }
+                                data[key]=mapped;
+                            }
+                        }
+                    }
                     if duplicate
                         || (t == "recurrence_rules" && skipped.contains(s(&data["event_id"])))
                         || (t == "recurrence_exceptions" && skipped.contains(s(&data["rule_id"])))
@@ -494,7 +556,33 @@ impl Service<'_> {
                         }
                     }
                     if t=="flashcards" && self.one("SELECT id FROM flashcards WHERE front=? AND back=? AND language_id IS ? AND deleted_at_ms IS NULL LIMIT 1",&[data["front"].clone(),data["back"].clone(),data["language_id"].clone()])?.is_object(){continue;}
-                    let id = if graph && t == "knowledge_edges" {
+                    let id = if t == "recurrence_exceptions" && item["dormant"] == true {
+                        let mut rule = self.get("recurrence_rules", &data["rule_id"])?;
+                        check(rule["event_id"].is_string(), "OCCURRENCE")?;
+                        rule["paused"] = json!(0);
+                        check(
+                            !engines::schedule::occurs(&rule, date(&data["occurrence_date"])?)?,
+                            "OCCURRENCE",
+                        )?;
+                        check(
+                            data.as_object().unwrap().keys().all(|k| {
+                                !CATALOG[t]["fields"][k].is_null() && !HIDDEN.contains(&k.as_str())
+                            }),
+                            "FIELD",
+                        )?;
+                        if data["exception_type"] == "move" {
+                            let event = execution::event_segment(
+                                &self.get("calendar_events", &rule["event_id"])?,
+                                &rule,
+                            );
+                            execution::event_bounds(
+                                &event,
+                                Some(date(&data["replacement_date"])?),
+                                Some(&data),
+                            )?;
+                        }
+                        self.put(t, &V::Null, data, "DormantExceptionImported")?
+                    } else if graph && t == "knowledge_edges" {
                         check(
                             data.as_object()
                                 .unwrap()
@@ -519,6 +607,7 @@ impl Service<'_> {
             }
             "series_change" => self.series_change(p),
             "change_tasks" => self.change_tasks(p),
+            "undo_split" => self.undo_split(p),
             "undo_tasks" => self.undo_tasks(p),
             "complete" | "split" => self.task_action(op, p),
             "accept" => self.accept(p),
@@ -558,6 +647,12 @@ impl Service<'_> {
                         }] != *id,
                         "ACTIVE",
                     )?;
+                }
+                if t == "recurrence_rules" && op == "trash" {
+                    check(self.one("SELECT 1 FROM tasks WHERE substr(occurrence_key,1,36)=?1 UNION ALL SELECT 1 FROM recurrence_exceptions WHERE rule_id=?1 UNION ALL SELECT 1 FROM recurrence_rules WHERE event_id=?2 AND id<>?1 AND deleted_at_ms IS NULL LIMIT 1",&[id.clone(),old["event_id"].clone()])?.is_null(),"SERIES_EDIT")?;
+                }
+                if op == "restore" && t == "tasks" {
+                    check(self.one("SELECT id FROM audit_log WHERE entity_type='tasks' AND entity_id=? AND action='SplitReversed' LIMIT 1",std::slice::from_ref(id))?.is_null(),"SPLIT_REVERSED")?;
                 }
                 if op == "restore" {
                     for (k, f) in CATALOG[t]["fields"].as_object().unwrap() {

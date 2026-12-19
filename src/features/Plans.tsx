@@ -61,6 +61,7 @@ function Wizard() {
     item?.focus({ preventScroll: true });
     item?.scrollIntoView({ block: "center" });
   }, [selected, found]);
+  const [goalKey, chooseGoal] = useState("");
   const [parentDrop, reparent] = useState(false);
   const [archiveReason, reasonForArchive] = useState("");
   const [reason, setReason] = useState(""),
@@ -71,154 +72,234 @@ function Wizard() {
     set({ ...doc });
   }
   function add(a: Row[]) {
-    a.push({ key: crypto.randomUUID() });
+    const key = crypto.randomUUID();
+    a.push({ key });
+    if (a === doc.goals) chooseGoal(key);
     refresh();
   }
+  // Derive the outline from stable keys, without changing weights or references.
+  const groups = new Map<string, Row[]>(),
+    byKey = new Map<string, Row>();
+  if (page === "goals")
+    for (const row of entries) {
+      const key = row.parent_key || "";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)?.push(row);
+      byKey.set(row.key, row);
+    }
+  const outline: { row: Row; depth: number }[] = [];
+  const stack = (groups.get("") || [])
+    .map((row) => ({ row, depth: 0 }))
+    .reverse();
+  const visited = new Set<string>();
+  while (stack.length) {
+    const node = stack.pop()!;
+    if (visited.has(node.row.key)) continue;
+    visited.add(node.row.key);
+    outline.push(node);
+    const children = groups.get(node.row.key) || [];
+    for (let i = children.length - 1; i >= 0; i--)
+      stack.push({ row: children[i], depth: node.depth + 1 });
+  }
+  // Invalid imported drafts must remain editable.
+  if (page === "goals")
+    for (const row of entries)
+      if (!visited.has(row.key)) outline.push({ row, depth: 0 });
+  const current = byKey.get(goalKey) || outline[0]?.row;
+  function moveGoal(row: Row, delta: number) {
+    const siblings = groups.get(row.parent_key || "") || [];
+    const neighbour = siblings[siblings.indexOf(row) + delta];
+    if (!neighbour) return;
+    const i = entries.indexOf(row),
+      j = entries.indexOf(neighbour);
+    [entries[i], entries[j]] = [neighbour, row];
+    chooseGoal(row.key);
+    refresh();
+  }
+  function drop(e: React.DragEvent, a: Row[], i: number) {
+    e.preventDefault();
+    const j = Number(e.dataTransfer.getData("application/x-axiom-plan-index"));
+    if (
+      !e.dataTransfer.types.includes("application/x-axiom-plan-index") ||
+      !a[j] ||
+      !a[i] ||
+      i === j
+    )
+      return;
+    if (page === "goals") {
+      chooseGoal(a[j].key);
+      if (parentDrop) {
+        let cursor: Row | undefined = a[i];
+        const seen = new Set([a[j].key]);
+        while (cursor) {
+          if (seen.has(cursor.key)) return notify("CYCLE_DETECTED");
+          seen.add(cursor.key);
+          cursor = byKey.get(cursor.parent_key);
+        }
+        a[j].parent_key = a[i].key;
+        refresh();
+        return;
+      }
+      if ((a[i].parent_key || "") !== (a[j].parent_key || ""))
+        return notify(
+          tr(
+            "فقط هم‌سطح‌ها را جابه‌جا کنید یا تغییر والد را فعال کنید.",
+            "Reorder siblings or enable changing the parent.",
+          ),
+        );
+    }
+    a.splice(i, 0, ...a.splice(j, 1));
+    refresh();
+  }
+  const positions = new Map(entries.map((row, i) => [row, i]));
   function edit(a: Row[], definition: Row, nested = false): React.ReactNode {
-    return a.map((r, i) => (
-      <article
-        key={r.key || i}
-        draggable={page !== "plan" && !nested}
-        onDragStart={(e) => e.dataTransfer.setData("text/plain", String(i))}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          const j = Number(e.dataTransfer.getData("text/plain"));
-          if (!e.dataTransfer.types.includes("text/plain") || j === i || nested)
-            return;
-          if (parentDrop && page === "goals" && a[j]) {
-            let cursor: Row | undefined = r;
-            const seen = new Set<string>();
-            while (cursor) {
-              if (cursor === a[j] || seen.has(cursor.key))
-                return notify("CYCLE_DETECTED");
-              seen.add(cursor.key);
-              const key: string = cursor.parent_key;
-              cursor = a.find((x) => x.key === key);
-            }
-            a[j].parent_key = r.key;
-            refresh();
-            return;
+    const goal = page === "goals" && !nested;
+    return a.map((r, i) =>
+      goal && entries.length > 24 && r !== current ? null : (
+        <article
+          key={r.key || i}
+          id={goal ? "draft-" + r.key : undefined}
+          draggable={
+            page !== "plan" && !nested && (!goal || entries.length <= 24)
           }
-          if (a[j]) {
-            a.splice(i, 0, ...a.splice(j, 1));
-            refresh();
+          onDragStart={(e) =>
+            e.dataTransfer.setData("application/x-axiom-plan-index", String(i))
           }
-        }}
-      >
-        {page !== "plan" && a.length > 1 && (
-          <div className="line">
-            {[-1, 1].map((delta) => (
-              <button
-                key={delta}
-                type="button"
-                disabled={!a[i + delta]}
-                onClick={() => {
-                  a.splice(i + delta, 0, ...a.splice(i, 1));
-                  refresh();
-                }}
-              >
-                {delta < 0
-                  ? tr("انتقال به بالا", "Move up")
-                  : tr("انتقال به پایین", "Move down")}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="form">
-          {Object.entries<Row>(definition.properties)
-            .filter(([k]) => !["key", "status", "metrics"].includes(k))
-            .map(([k, f]) => {
-              const links: Row = {
-                area_key: doc.areas,
-                goal_key: doc.goals,
-                resource_key: doc.resources || [],
-                milestone_key: doc.milestones || [],
-                parent_key: doc.goals,
-                prerequisite_key: doc.goals,
-                from_key: doc.knowledge_nodes,
-                to_key: doc.knowledge_nodes,
-              };
-              const type =
-                f.type[0] && Array.isArray(f.type) ? f.type[0] : f.type;
-              const kind =
-                (f.enum && type === "integer" ? "int" : f.enum?.join("|")) ||
-                f.format ||
-                ({ integer: "int", number: "number" } as Row)[type] ||
-                (["start", "end", "due_time"].includes(k) ? "time" : "text");
-              return links[k] ? (
-                <label key={k}>
-                  {l(k)}
-                  <select
-                    value={r[k] || ""}
-                    onChange={(e) => {
-                      if (k === "parent_key") {
-                        let parent = e.target.value;
-                        const seen = new Set([r.key]);
-                        while (parent) {
-                          if (seen.has(parent)) return notify("CYCLE_DETECTED");
-                          seen.add(parent);
-                          parent = a.find((x) => x.key === parent)?.parent_key;
-                        }
-                      }
-                      r[k] = e.target.value || null;
-                      refresh();
-                    }}
-                  >
-                    <option value="">—</option>
-                    {links[k]
-                      .filter((x: Row) => x !== r)
-                      .map((x: Row) => (
-                        <option key={x.key} value={x.key}>
-                          {x.title}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              ) : (
-                <Field
-                  key={k}
-                  name={k}
-                  kind={kind}
-                  value={r[k]}
-                  required={definition.required.includes(k)}
-                  onChange={(v) => {
-                    r[k] = v;
-                    if (k === "start_date" && page === "plan" && v) {
-                      const d = new Date(v + "T12:00Z"),
-                        m = d.getUTCMonth();
-                      d.setUTCFullYear(d.getUTCFullYear() + 1);
-                      if (d.getUTCMonth() !== m) d.setUTCDate(0);
-                      d.setUTCDate(d.getUTCDate() - 1);
-                      r.end_date = d.toISOString().slice(0, 10);
-                    }
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.stopPropagation();
+            if (!nested) drop(e, a, i);
+          }}
+        >
+          {page !== "plan" && a.length > 1 && (
+            <div className="line">
+              {[-1, 1].map((delta) => (
+                <button
+                  key={delta}
+                  type="button"
+                  disabled={
+                    goal
+                      ? !(groups.get(r.parent_key || "") || [])[
+                          (groups.get(r.parent_key || "") || []).indexOf(r) +
+                            delta
+                        ]
+                      : !a[i + delta]
+                  }
+                  onClick={() => {
+                    if (goal) return moveGoal(r, delta);
+                    a.splice(i + delta, 0, ...a.splice(i, 1));
                     refresh();
                   }}
-                />
-              );
-            })}
-        </div>
-        {["goals", "milestones"].includes(page) && !nested && (
-          <>
-            <h3>{l("metrics")}</h3>
-            {edit(r.metrics || [], definition.properties.metrics.items, true)}
-            <button onClick={() => add((r.metrics ??= []))}>
-              + {l("metrics")}
+                >
+                  {delta < 0
+                    ? tr("انتقال به بالا", "Move up")
+                    : tr("انتقال به پایین", "Move down")}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="form">
+            {Object.entries<Row>(definition.properties)
+              .filter(
+                ([k]) =>
+                  !["key", "metrics"].includes(k) &&
+                  (k !== "status" || page !== "plan"),
+              )
+              .map(([k, f]) => {
+                const links: Row = {
+                  area_key: doc.areas,
+                  goal_key: doc.goals,
+                  resource_key: doc.resources || [],
+                  milestone_key: doc.milestones || [],
+                  parent_key: doc.goals,
+                  prerequisite_key: doc.goals,
+                  from_key: doc.knowledge_nodes,
+                  to_key: doc.knowledge_nodes,
+                };
+                const type =
+                  f.type[0] && Array.isArray(f.type) ? f.type[0] : f.type;
+                const kind =
+                  (f.enum && type === "integer"
+                    ? "int"
+                    : f.enum?.filter(Boolean).join("|")) ||
+                  f.format ||
+                  ({ integer: "int", number: "number" } as Row)[type] ||
+                  (["start", "end", "due_time"].includes(k) ? "time" : "text");
+                return links[k] ? (
+                  <label key={k}>
+                    {l(k)}
+                    <select
+                      value={r[k] || ""}
+                      onChange={(e) => {
+                        if (k === "parent_key") {
+                          let parent = e.target.value;
+                          const seen = new Set([r.key]);
+                          while (parent) {
+                            if (seen.has(parent))
+                              return notify("CYCLE_DETECTED");
+                            seen.add(parent);
+                            parent = byKey.get(parent)?.parent_key;
+                          }
+                        }
+                        r[k] = e.target.value || null;
+                        refresh();
+                      }}
+                    >
+                      <option value="">—</option>
+                      {links[k]
+                        .filter((x: Row) => x !== r)
+                        .map((x: Row) => (
+                          <option key={x.key} value={x.key}>
+                            {x.title}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                ) : (
+                  <Field
+                    key={k}
+                    name={k}
+                    kind={kind}
+                    value={r[k]}
+                    required={definition.required.includes(k)}
+                    onChange={(v) => {
+                      r[k] = v;
+                      if (k === "start_date" && page === "plan" && v) {
+                        const d = new Date(v + "T12:00Z"),
+                          m = d.getUTCMonth();
+                        d.setUTCFullYear(d.getUTCFullYear() + 1);
+                        if (d.getUTCMonth() !== m) d.setUTCDate(0);
+                        d.setUTCDate(d.getUTCDate() - 1);
+                        r.end_date = d.toISOString().slice(0, 10);
+                      }
+                      refresh();
+                    }}
+                  />
+                );
+              })}
+          </div>
+          {["goals", "milestones"].includes(page) && !nested && (
+            <>
+              <h3>{l("metrics")}</h3>
+              {edit(r.metrics || [], definition.properties.metrics.items, true)}
+              <button onClick={() => add((r.metrics ??= []))}>
+                + {l("metrics")}
+              </button>
+            </>
+          )}
+          {page !== "plan" && (
+            <button
+              onClick={() => {
+                a.splice(i, 1);
+                refresh();
+              }}
+            >
+              {tr("حذف از پیش‌نویس", "Remove from draft")}
             </button>
-          </>
-        )}
-        {page !== "plan" && (
-          <button
-            onClick={() => {
-              a.splice(i, 1);
-              refresh();
-            }}
-          >
-            {tr("حذف از پیش‌نویس", "Remove from draft")}
-          </button>
-        )}
-      </article>
-    ));
+          )}
+        </article>
+      ),
+    );
   }
   const serialized = canonical(doc),
     saved = canonical(draft) === serialized;
@@ -318,6 +399,74 @@ function Wizard() {
         </div>
         {page !== "preview" ? (
           <>
+            {page === "goals" && current && (
+              <>
+                <label>
+                  {tr(
+                    "ساختار اهداف · Alt و بالا یا پایین برای جابه‌جایی",
+                    "Goal tree · Alt + Up or Down to reorder siblings",
+                  )}
+                  <select
+                    size={Math.min(10, outline.length + 1)}
+                    value={current.key}
+                    onKeyDown={(e) => {
+                      if (
+                        e.altKey &&
+                        ["ArrowUp", "ArrowDown"].includes(e.key)
+                      ) {
+                        e.preventDefault();
+                        moveGoal(current, e.key === "ArrowUp" ? -1 : 1);
+                      }
+                    }}
+                    onChange={(e) => {
+                      chooseGoal(e.target.value);
+                      document
+                        .getElementById("draft-" + e.target.value)
+                        ?.scrollIntoView({ block: "nearest" });
+                    }}
+                  >
+                    {outline.map(({ row, depth }) => (
+                      <option key={row.key} value={row.key}>
+                        {"　".repeat(Math.min(depth, 16))}
+                        {depth + 1} · {row.title || row.key} ·{" "}
+                        {row.weight ?? "—"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+            {page === "goals" && entries.length > 24 && (
+              <details>
+                <summary>
+                  {tr("جابه‌جایی با کشیدن", "Drag goals to rearrange")}
+                </summary>
+                <div style={{ maxHeight: "20rem", overflow: "auto" }}>
+                  {outline.map(({ row, depth }) => (
+                    <button
+                      type="button"
+                      key={row.key}
+                      draggable
+                      style={{
+                        display: "block",
+                        marginInlineStart: Math.min(depth, 16) + "rem",
+                      }}
+                      onClick={() => chooseGoal(row.key)}
+                      onDragStart={(e) =>
+                        e.dataTransfer.setData(
+                          "application/x-axiom-plan-index",
+                          String(positions.get(row)),
+                        )
+                      }
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => drop(e, entries, positions.get(row)!)}
+                    >
+                      {row.title || row.key}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            )}
             {page === "goals" && (
               <label>
                 <input
@@ -482,10 +631,31 @@ function Wizard() {
           </strong>
           {diff(published, JSON.parse(c.patch_json))}
           <p>
-            {c.evidence} · {c.impact_json} ·{" "}
+            {c.evidence} · {JSON.parse(c.impact_json).impact} ·{" "}
             {new Date(c.effective_after_ms).toLocaleString()}
           </p>
-          {c.base_version_id !== active &&
+          <details>
+            <summary>
+              {tr("اثر تغییر بر برنامه و کارها", "Impact on plans and tasks")}
+            </summary>
+            <pre>
+              {JSON.stringify(JSON.parse(c.impact_json).analysis, null, 2)}
+            </pre>
+            {JSON.parse(c.impact_json).operations?.map((op: Row, i: number) => (
+              <p key={i}>
+                {op.kind} · {op.key} · {op.action}
+              </p>
+            ))}
+          </details>
+          {c.stale && (
+            <strong>
+              {tr(
+                "اطلاعات تغییر کرده است. درخواست تازه بسازید.",
+                "Inputs changed. Compare before submitting a new request.",
+              )}
+            </strong>
+          )}
+          {(c.stale || c.base_version_id !== active) &&
             ["pending", "approved"].includes(c.status) && (
               <button
                 onClick={async () => {
@@ -515,7 +685,8 @@ function Wizard() {
                 <button
                   key={decision}
                   disabled={
-                    decision === "approved" && c.base_version_id !== active
+                    decision === "approved" &&
+                    (c.stale || c.base_version_id !== active)
                   }
                   onClick={async () => {
                     const override =
@@ -538,11 +709,13 @@ function Wizard() {
               ))}
             </div>
           )}
-          {c.status === "approved" && c.base_version_id === active && (
-            <button onClick={() => run("apply", { id: c.id })}>
-              {tr("اعمال و انتشار", "Apply and publish")}
-            </button>
-          )}
+          {c.status === "approved" &&
+            !c.stale &&
+            c.base_version_id === active && (
+              <button onClick={() => run("apply", { id: c.id })}>
+                {tr("اعمال و انتشار", "Apply and publish")}
+              </button>
+            )}
         </section>
       ))}
       {versions.map((v: Row) => (

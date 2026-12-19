@@ -222,14 +222,67 @@ impl Service<'_> {
             "SELECT v.*,a.reason archive_reason FROM plan_versions v LEFT JOIN plan_archives a ON a.version_id=v.id AND a.deleted_at_ms IS NULL ORDER BY version_no DESC",
             &[],
         )?;
-        let changes = self.query(
+        let mut changes = self.query(
             "SELECT * FROM change_requests ORDER BY created_at_ms DESC, rowid DESC",
             &[],
         )?;
+        let guard = if changes
+            .iter()
+            .any(|c| matches!(s(&c["status"]), "pending" | "approved"))
+        {
+            self.impact_guard()?
+        } else {
+            String::new()
+        };
+        for c in &mut changes {
+            if matches!(s(&c["status"]), "pending" | "approved") {
+                c["stale"] = json!(
+                    c["base_version_id"] != *active || parse(&c["impact_json"])?["guard"] != guard
+                );
+            }
+        }
         let scores = self.progress_tree(self.today)?;
         Ok(
             json!({"draft":if series.is_null(){V::Null}else{parse(&series["draft_json"])?},"active":active,"versions":versions,"changes":changes,"scores":scores}),
         )
+    }
+    // Bind a change to the affected operational records, independent of unrelated journal writes.
+    fn impact_guard(&self) -> R<String> {
+        let rows=self.query("SELECT k.kind,k.key,k.row_id,
+          (SELECT max(device_seq) FROM sync_events e WHERE e.entity_type=k.kind AND e.entity_id=k.row_id) seq
+          FROM plan_keys k ORDER BY k.key",&[])?;
+        let operations=self.one("WITH related AS (
+          SELECT id FROM tasks WHERE goal_id IN (SELECT row_id FROM plan_keys) OR id IN (SELECT row_id FROM plan_keys)
+        ), watched AS (
+          SELECT id FROM related UNION SELECT project_id FROM tasks WHERE id IN related
+          UNION SELECT resource_id FROM tasks WHERE id IN related
+          UNION SELECT id FROM projects WHERE goal_id IN (SELECT row_id FROM plan_keys)
+          UNION SELECT id FROM task_dependencies WHERE dependent_task_id IN related OR prerequisite_task_id IN related
+          UNION SELECT id FROM task_knowledge_links WHERE task_id IN related
+          UNION SELECT id FROM goal_knowledge_links WHERE goal_id IN (SELECT row_id FROM plan_keys)
+          UNION SELECT daily_plan_id FROM daily_plan_items WHERE task_id IN related
+        ) SELECT max(device_seq) seq FROM sync_events WHERE entity_id IN watched OR entity_type IN ('recurrence_rules','recurrence_exceptions','allocation_exceptions','calendar_events','capacity_profiles')",&[])?;
+        let elapsed=self.query("SELECT e.id FROM calendar_events e JOIN plan_keys k ON k.row_id=e.id WHERE k.kind='calendar_events' AND e.start_at_ms<=? AND e.deleted_at_ms IS NULL ORDER BY e.id",&[json!(self.now)])?;
+        Ok(hash(serde_json::to_vec(&(
+            rows,
+            operations,
+            elapsed,
+            self.tz.to_string(),
+        ))?))
+    }
+    fn fresh_change(&self, c: &V) -> R<bool> {
+        Ok(parse(&c["impact_json"])?["guard"] == self.impact_guard()?)
+    }
+    fn change_preview(&self, doc: &V, series: &V) -> R<Vec<V>> {
+        self.db.execute_batch("SAVEPOINT change_preview")?;
+        let result = (|| {
+            self.project(doc, series)?;
+            // Use logical plan keys instead of the temporary row IDs from a preview.
+            self.query("SELECT k.kind,k.key,a.action FROM sync_events e JOIN audit_log a ON a.id=e.event_id JOIN plan_keys k ON k.row_id=e.entity_id WHERE e.device_seq>? AND k.kind IN ('tasks','calendar_events','resources','capacity_profiles') ORDER BY k.kind,k.key,e.device_seq",&[json!(self.rev)])
+        })();
+        self.db
+            .execute_batch("ROLLBACK TO change_preview; RELEASE change_preview")?;
+        result
     }
     fn project(&self, doc: &V, series: &V) -> R<()> {
         let base = self.series()?["active_version_id"].clone();
@@ -256,7 +309,7 @@ impl Service<'_> {
         // Supersede only plan-owned windows and future events. Preserve elapsed events and external records.
         for table in ["capacity_profiles", "calendar_events"] {
             for row in self.query(&format!("SELECT p.key,t.id FROM {table} t JOIN plan_keys p ON p.row_id=t.id WHERE p.kind=? AND t.deleted_at_ms IS NULL"),&[json!(table)])?{
-            if map[s(&row["key"])].is_null() && (table=="capacity_profiles" || n(&self.get(table,&row["id"])?["start_at_ms"])>self.now){
+            if map[s(&row["key"])].is_null() && self.one("SELECT action FROM audit_log WHERE entity_id=? ORDER BY rowid DESC LIMIT 1",std::slice::from_ref(&row["id"]))?["action"]=="Projected" && (table=="capacity_profiles" || n(&self.get(table,&row["id"])?["start_at_ms"])>self.now){
              self.put(table,&row["id"],json!({"deleted_at_ms":self.now}),"ProjectionClosed")?;
             }
           }
@@ -298,7 +351,7 @@ impl Service<'_> {
                                 std::slice::from_ref(&id),
                             )?;
                             if old["deleted_at_ms"].is_number() {
-                                if !list(&previous[k]).iter().any(|r| r["key"] == item["key"]) {
+                                if self.one("SELECT action FROM audit_log WHERE entity_id=? ORDER BY rowid DESC LIMIT 1",std::slice::from_ref(&id))?["action"]=="ProjectionClosed" {
                                     self.put(
                                         table,
                                         &id,
@@ -330,7 +383,8 @@ impl Service<'_> {
                             if task.is_null() {
                                 continue;
                             }
-                            if !matches!(s(&task["status"]), "done" | "cancelled") {
+                            let frozen=task["project_id"].is_string()&&self.one("SELECT id FROM projects WHERE id=? AND (deleted_at_ms IS NOT NULL OR status IN ('archived','completed','abandoned','closed'))",std::slice::from_ref(&task["project_id"]))?.is_object();
+                            if !frozen && !matches!(s(&task["status"]), "done" | "cancelled") {
                                 let mut links = json!({});
                                 for (src, dst) in [
                                     ("area_key", "area_id"),
@@ -348,7 +402,7 @@ impl Service<'_> {
                                         .clone();
                                     let next_id = map[s(&item[src])].clone();
                                     if next_id != task[dst]
-                                        && (task[dst] == previous_id || task[dst].is_null())
+                                        && task[dst] == previous_id
                                         && (item[src].is_string() || !previous_key.is_empty())
                                     {
                                         links[dst] = next_id;
@@ -378,11 +432,23 @@ impl Service<'_> {
                                     self.validate_execution(
                                         table, &id, &mut links, &task, &mut event,
                                     )?;
+                                    let timing = links.get("estimated_minutes").is_some()
+                                        || links.get("due_date").is_some()
+                                        || links.get("due_time").is_some();
                                     self.put(table, &id, links, "OperationalLinksUpdated")?;
+                                    if timing {
+                                        self.revise_slots(&id, &V::Null, &V::Null)?;
+                                    }
                                 }
                             }
                         }
                         continue;
+                    }
+                    if matches!(table, "calendar_events" | "capacity_profiles") && !id.is_null() {
+                        let latest=self.one("SELECT action FROM audit_log WHERE entity_type=? AND entity_id=? ORDER BY rowid DESC LIMIT 1",&[json!(table),id.clone()])?;
+                        if !matches!(s(&latest["action"]), "Projected" | "ProjectionClosed") {
+                            continue;
+                        }
                     }
                     if table == "calendar_events" && !id.is_null() {
                         let old = self.one(
@@ -394,6 +460,14 @@ impl Service<'_> {
                         }
                     }
                     let mut d = json!({"deleted_at_ms":null});
+                    if matches!(table, "goals" | "milestones") {
+                        d["status"] = item["status"].clone();
+                    }
+                    if table == "milestones" {
+                        for field in ["due_date", "weight", "evidence_required"] {
+                            d[field] = item[field].clone();
+                        }
+                    }
                     if table == "capacity_profiles" {
                         for field in ["daily_cap_minutes", "reserve_bp", "start_date", "end_date"] {
                             d[field] = item[field].clone();
@@ -510,7 +584,7 @@ impl Service<'_> {
                     .as_i64()
                     .unwrap_or(72)
                     .clamp(0, 720);
-                return self.put("change_requests",&V::Null,json!({"base_version_id":base,"series_id":id,"status":"pending","patch_json":doc.to_string(),"reason":p["reason"],"evidence":p["evidence"],"impact_json":json!({"impact":p["impact"],"analysis":self.impacts(base,&doc)?}).to_string(),"effective_after_ms":self.now+hours*3600000}),"ChangeRequested");
+                return self.put("change_requests",&V::Null,json!({"base_version_id":base,"series_id":id,"status":"pending","patch_json":doc.to_string(),"reason":p["reason"],"evidence":p["evidence"],"impact_json":json!({"impact":p["impact"],"analysis":self.impacts(base,&doc)?,"guard":self.impact_guard()?,"operations":self.change_preview(&doc,id)?}).to_string(),"effective_after_ms":self.now+hours*3600000}),"ChangeRequested");
             }
             "decide" => {
                 let c = self.get("change_requests", rid)?;
@@ -521,7 +595,10 @@ impl Service<'_> {
                     "DECISION",
                 )?;
                 if decision == "approved" {
-                    check(c["base_version_id"] == *base, "REBASE")?;
+                    check(
+                        c["base_version_id"] == *base && self.fresh_change(&c)?,
+                        "REBASE",
+                    )?;
                     check(
                         self.now >= n(&c["effective_after_ms"]) || p["override"] == true,
                         "WAIT",
@@ -544,14 +621,28 @@ impl Service<'_> {
                     c["status"] == "approved" && c["base_version_id"] == *base,
                     "REBASE",
                 )?;
+                check(self.fresh_change(&c)?, "REBASE")?;
                 doc = parse(&c["patch_json"])?;
+                check(
+                    parse(&c["impact_json"])?["operations"]
+                        == json!(self.change_preview(&doc, id)?),
+                    "REBASE",
+                )?;
             }
             _ => return Err(err("COMMAND")),
         }
         validate(&doc, true)?;
         let snapshot = doc.to_string();
         self.project(&doc, id)?;
-        let version=self.put("plan_versions",&V::Null,json!({"series_id":id,"version_no":scalar(self.db,"SELECT count(*)+1 FROM plan_versions")?,"parent_version_id":base,"snapshot_hash":hash(&snapshot),"snapshot_json":snapshot,"published_at_ms":self.now}),"PlanPublished")?;
+        // Changing to a zone west of the date line must not predate the
+        // preceding version or cause it to become current again tomorrow.
+        let effective = if base.is_string() {
+            self.today
+                .max(self.effective_day(&self.get("plan_versions", base)?)?)
+        } else {
+            self.today
+        };
+        let version=self.put("plan_versions",&V::Null,json!({"series_id":id,"version_no":scalar(self.db,"SELECT count(*)+1 FROM plan_versions")?,"parent_version_id":base,"snapshot_hash":hash(&snapshot),"snapshot_json":snapshot,"published_at_ms":self.now,"effective_date":effective,"publication_timezone":self.tz.to_string()}),"PlanPublished")?;
         self.put("plan_series",id,json!({"active_version_id":version,"title":doc["plan"]["title"],"start_date":doc["plan"]["start_date"],"end_date":doc["plan"]["end_date"],"draft_json":snapshot}),"PlanActivated")?;
         if op == "apply" {
             self.put(

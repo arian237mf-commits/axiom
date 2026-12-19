@@ -13,7 +13,10 @@ export function Editor({
 }) {
   const { l, tr, run, state, prefs } = useApp();
   const fields = Object.entries(catalog[t].fields).filter(
-    ([k]) => !internal.includes(k),
+    ([k]) =>
+      !internal.includes(k) &&
+      k !== "paused_anchor" &&
+      (t !== "recurrence_rules" || !row.id || k === "title"),
   );
   const [d, set] = useState<Row>(() =>
     Object.fromEntries(
@@ -41,6 +44,14 @@ export function Editor({
           if (await run("save", { table: t, id: row.id, data: d })) close();
         }}
       >
+        {t === "recurrence_rules" && row.id && (
+          <p>
+            {tr(
+              "برای ویرایش الگو از مدیریت تکرار استفاده کنید.",
+              "Use Manage recurrence to edit dates, frequency or duration.",
+            )}
+          </p>
+        )}
         {fields.map(([k, f]) => (
           <Field
             key={k}

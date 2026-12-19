@@ -250,6 +250,19 @@
               "additionalProperties": false
             },
             "maxItems": 10000
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "active",
+              "paused",
+              "completed",
+              "archived",
+              null
+            ]
           }
         },
         "required": [
@@ -377,6 +390,19 @@
               "additionalProperties": false
             },
             "maxItems": 10000
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "active",
+              "paused",
+              "completed",
+              "archived",
+              null
+            ]
           }
         },
         "required": [

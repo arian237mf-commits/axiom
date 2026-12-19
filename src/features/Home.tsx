@@ -466,8 +466,8 @@ export function Dashboard() {
           completeTargets(r.distribution) && (
             <small>
               {tr(
-                "روزهای بدون نسخهٔ تاریخی با سهم فعلی سنجیده شده‌اند",
-                "Days compared with current shares because historical targets are missing",
+                "روزهای فاقد برنامهٔ تاریخی، مقایسه با نخستین نسخهٔ منتشرشده",
+                "Days without historical targets compared with the first published version",
               )}{" "}
               · {r.distribution.reference_days}
             </small>

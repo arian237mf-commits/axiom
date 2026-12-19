@@ -23,6 +23,7 @@ fn historical(root: &Path, version: usize) {
         include_str!("../migrations/003_coverage.sql"),
         include_str!("../migrations/004_integrity.sql"),
         include_str!("../migrations/005_problem_attempts.sql"),
+        include_str!("../migrations/006_feedback.sql"),
     ]
     .iter()
     .take(version)
@@ -41,7 +42,7 @@ fn historical(root: &Path, version: usize) {
 }
 #[test]
 fn previous_releases_and_archives() {
-    for version in 1..=5 {
+    for version in 1..=6 {
         let root = tempfile::tempdir().unwrap();
         historical(root.path(), version);
         let data = fs::read(root.path().join("production/database/main.sqlite")).unwrap();
@@ -57,7 +58,7 @@ fn previous_releases_and_archives() {
         let mut target = Case::default();
         let archive = target.app.import_archive(&path).unwrap();
         assert_eq!(archive["source_schema"], version);
-        assert_eq!(archive["schema"], 6);
+        assert_eq!(archive["schema"], 7);
         target
             .app
             .replace(archive["name"].as_str(), "RESTORE", target.rev())
@@ -69,7 +70,7 @@ fn previous_releases_and_archives() {
         assert_eq!(
             db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            6
+            7
         );
         assert_eq!(
             db.query_row("SELECT title FROM tasks", [], |r| r.get::<_, String>(0))
@@ -145,7 +146,7 @@ fn qa2_problem_attempts_survive_schema_five() {
     drop(db);
     c.app = App::open(root.path(), false).unwrap();
     c.root = root;
-    assert_eq!(c.go("health", json!({}))["schema"], 6);
+    assert_eq!(c.go("health", json!({}))["schema"], 7);
     let rev = c.rev();
     for step in 1..=3 {
         c.save("problem_records",json!({"title":"Exercise A","status":"retry","unique_problem_key":"paper-A","attempt_md":format!("retry {step}"),"independent":1}));

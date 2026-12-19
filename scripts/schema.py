@@ -121,4 +121,8 @@ Path('src-tauri/migrations/005_problem_attempts.sql').write_text(
     'DROP INDEX problem_records_key;\n'
     'CREATE INDEX problem_attempts_by_key ON problem_records(unique_problem_key) WHERE deleted_at_ms IS NULL;\n'
 )
+# Migration 007 extends the runtime catalog without rewriting the v1 schema.
+for table, additions in {'recurrence_rules': {'span_days': 'int', 'end_clock': 'time', 'paused_anchor': 'date'}, 'recurrence_exceptions': {'span_days': 'int'}, 'plan_versions': {'effective_date': 'date', 'publication_timezone': 'text'}, 'review_logs': {'policy_json': 'json'}}.items():
+    for field, kind in additions.items():
+        catalog[table]['fields'][field] = {'kind': kind, 'required': False}
 Path('src/contracts/catalog.json').write_text(json.dumps(catalog,indent=2)+'\n')

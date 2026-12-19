@@ -2,13 +2,14 @@ use super::*;
 pub(crate) static CATALOG: LazyLock<V> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../src/contracts/catalog.json")).unwrap()
 });
-pub(crate) const MIGRATIONS: [&str; 6] = [
+pub(crate) const MIGRATIONS: [&str; 7] = [
     include_str!("../../migrations/001_base.sql"),
     include_str!("../../migrations/002_indexes.sql"),
     include_str!("../../migrations/003_coverage.sql"),
     include_str!("../../migrations/004_integrity.sql"),
     include_str!("../../migrations/005_problem_attempts.sql"),
     include_str!("../../migrations/006_feedback.sql"),
+    include_str!("../../migrations/007_planning.sql"),
 ];
 pub(crate) fn scalar(db: &Db, sql: &str) -> R<i64> {
     Ok(db.query_row(sql, [], |r| r.get(0))?)
@@ -149,7 +150,17 @@ impl Service<'_> {
         check(!r.is_null(), "MISSING")?;
         Ok(r)
     }
-    pub(crate) fn put(&self, t: &str, id: &V, mut data: V, event: &str) -> R<V> {
+    pub(crate) fn put(&self, t: &str, id: &V, data: V, event: &str) -> R<V> {
+        self.put_context(t, id, data, event, json!({}))
+    }
+    pub(crate) fn put_context(
+        &self,
+        t: &str,
+        id: &V,
+        mut data: V,
+        event: &str,
+        mut context: V,
+    ) -> R<V> {
         let fields = &CATALOG[t]["fields"];
         check(fields.is_object(), "TABLE")?;
         let new = id.is_null();
@@ -162,6 +173,13 @@ impl Service<'_> {
             )?;
             base = n(&old["revision"]);
             check(base > 0, "MISSING")?;
+        }
+        if !new && matches!(t, "tasks" | "metric_observations") {
+            let before = self.one(
+                &format!("SELECT * FROM {t} WHERE id=?"),
+                std::slice::from_ref(id),
+            )?;
+            context["before"] = before;
         }
         let obj = data.as_object_mut().ok_or(err("FIELDS"))?;
         for (k, v) in obj.iter() {
@@ -242,10 +260,21 @@ impl Service<'_> {
         } else {
             "update"
         };
-        self.log(t, &key, op, base, event, &data)?;
+        self.record_event(t, &key, op, base, event, (&data, &context))?;
         Ok(key)
     }
     pub(crate) fn log(&self, t: &str, id: &V, op: &str, base: i64, event: &str, data: &V) -> R<()> {
+        self.record_event(t, id, op, base, event, (data, &json!({})))
+    }
+    fn record_event(
+        &self,
+        t: &str,
+        id: &V,
+        op: &str,
+        base: i64,
+        event: &str,
+        (data, context): (&V, &V),
+    ) -> R<()> {
         let device: String = self
             .db
             .query_row("SELECT id FROM devices LIMIT 1", [], |r| r.get(0))?;
@@ -253,7 +282,17 @@ impl Service<'_> {
         let k = s(id);
         self.db.execute(
             "INSERT INTO audit_log VALUES(?,?,?,?,?,?,?,?,?)",
-            params![e, t, k, event, self.now, device, base, base + 1, "{}"],
+            params![
+                e,
+                t,
+                k,
+                event,
+                self.now,
+                device,
+                base,
+                base + 1,
+                context.to_string()
+            ],
         )?;
         self.db.execute(
             "INSERT INTO domain_events VALUES(?,?,?,?,?)",

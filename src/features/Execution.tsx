@@ -442,6 +442,60 @@ export function Planner({
     </section>
   );
 }
+function Workload({ id }: { id: string }) {
+  const { run, tr, state } = useApp();
+  const [open, toggle] = useState(false),
+    [value, update] = useState<Row>();
+  useEffect(() => {
+    let live = true;
+    if (open)
+      void run("workload", { id }, true).then((v) => {
+        if (live) update(v);
+      });
+    return () => {
+      live = false;
+    };
+  }, [open, id, state.revision]);
+  return (
+    <details onToggle={(e) => toggle(e.currentTarget.open)}>
+      <summary>
+        {tr("برآورد و زمان ثبت‌شده", "Estimates and logged time")}
+      </summary>
+      {open && value && (
+        <>
+          <p>
+            {tr("برآورد اولیه", "Original estimate")} · {value.original ?? "—"}
+            ′　{tr("باقیمانده", "Remaining")} · {value.remaining ?? "—"}′
+          </p>
+          <p>
+            {tr(
+              "زمان ثبت‌شده برای همین کار (ثانیه)",
+              "Time logged directly to this task (seconds)",
+            )}{" "}
+            · {value.actual.seconds ?? "—"}
+          </p>
+          {value.split && (
+            <button
+              onClick={async () => {
+                if (
+                  await confirm(
+                    tr(
+                      "این بخش به کار اصلی برگردد و رزروهای پیشین بازیابی شوند؟",
+                      "Recombine this part with the original task and restore previous reservations?",
+                    ),
+                  )
+                )
+                  await run("undo_split", { id });
+              }}
+            >
+              {tr("واگرد تقسیم", "Undo split")}
+            </button>
+          )}
+        </>
+      )}
+    </details>
+  );
+}
 export function TaskList() {
   const { tr, state, run, edit, l, rows, go } = useApp();
   const [ids, pick] = useState<string[]>([]),
@@ -588,6 +642,7 @@ export function TaskList() {
             <p>
               {r.next_action} {r.estimated_minutes && r.estimated_minutes + "′"}
             </p>
+            <Workload id={r.id} />
             <div className="line">
               {["todo", "in_progress"].includes(r.status) &&
                 r.estimated_minutes > 1 && (
@@ -690,7 +745,7 @@ export function Rules() {
         custom={(r) => (
           <>
             {" "}
-            <SeriesTools rule={r} />{" "}
+            <SeriesTools key={r.revision} rule={r} />{" "}
             {r.task_id && !r.paused && (
               <>
                 <button
@@ -789,19 +844,18 @@ export function Calendar() {
         ":" +
         String(minute % 60).padStart(2, "0");
     if (r.rule_id) {
-      if (extra)
-        return notify(
-          tr(
-            "تغییر شمار روزها نیاز به ویرایش مجموعه دارد.",
-            "Change the series to resize across dates.",
-          ),
-        );
+      const span =
+        (Date.parse(localDate(r.end_at_ms)) - Date.parse(anchor)) / 86400000 +
+        extra;
+      if (span < Number(!!r.all_day) || span > 366)
+        return notify(tr("پایان نامعتبر است", "Invalid end date"));
       edit("recurrence_exceptions", {
         id: r.exception_id,
         rule_id: r.rule_id,
         occurrence_date: r.anchor,
         exception_type: "move",
         replacement_date: moved,
+        span_days: span,
         start: r.start,
         end,
       });
@@ -954,7 +1008,7 @@ export function Calendar() {
                                 86400000,
                             ) + "d"}
                         </button>
-                        {(!r.rule_id || !r.all_day) && (
+                        {
                           <button
                             style={{ touchAction: "none", cursor: "ns-resize" }}
                             title={tr(
@@ -1004,7 +1058,7 @@ export function Calendar() {
                                 : resize.delta + "′"
                               : l("end")}
                           </button>
-                        )}
+                        }
                         {r.conflicting_work?.length > 0 && (
                           <button
                             className="danger"

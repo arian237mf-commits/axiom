@@ -51,9 +51,13 @@ impl Service<'_> {
             .collect();
         let mut history: BTreeMap<String, Shares> = BTreeMap::new();
         let mut published = BTreeMap::new();
-        for r in self.query("SELECT v.id,v.published_at_ms,k.row_id area,json_extract(j.value,'$.allocation_bp') bp FROM plan_versions v JOIN json_each(v.snapshot_json,'$.areas') j JOIN plan_keys k ON k.key=json_extract(j.value,'$.key') AND k.kind='life_areas' ORDER BY v.version_no",&[])?{
+        // Older observations can be compared to an explicitly labelled
+        // reference. A second publication on the first day must not move it.
+        let mut reference = None;
+        for r in self.query("SELECT v.id,v.published_at_ms,v.effective_date,k.row_id area,json_extract(j.value,'$.allocation_bp') bp FROM plan_versions v JOIN json_each(v.snapshot_json,'$.areas') j JOIN plan_keys k ON k.key=json_extract(j.value,'$.key') AND k.kind='life_areas' ORDER BY v.version_no",&[])?{
        let ver=s(&r["id"]).to_owned();
-       let d=self.tz.timestamp_millis_opt(n(&r["published_at_ms"])).single().ok_or(err("DATE"))?.date_naive();
+       reference.get_or_insert_with(||ver.clone());
+       let d=self.effective_day(&r)?;
        published.insert(d,ver.clone());
        history.entry(ver).or_default().insert(s(&r["area"]).into(),n(&r["bp"]));
     }
@@ -72,7 +76,10 @@ impl Service<'_> {
                 .or_else(|| published.range(..=day).next_back().map(|(_, k)| k.as_str()));
             let base = version.and_then(|v| history.get(v)).unwrap_or_else(|| {
                 fallback += 1;
-                &targets
+                reference
+                    .as_ref()
+                    .and_then(|v| history.get(v))
+                    .unwrap_or(&targets)
             });
             let adjusted = overrides
                 .iter()
@@ -118,6 +125,9 @@ impl Service<'_> {
         };
         let mut result = distribution(&base);
         result["reference_days"] = json!(fallback);
+        if fallback > 0 {
+            result["reference_version"] = json!(reference);
+        }
         if !changes.is_empty() {
             result["adjusted"] = distribution(&adjusted);
             result["adjustments"] = json!(changes);

@@ -1,5 +1,8 @@
 export const names: Record<string, string> = {
   ...{
+    paused_anchor: "آغاز الگو پیش از توقف",
+    span_days: "تعداد روز تا پایان رخداد",
+    end_clock: "ساعت پایان رخداد",
     stretch_task: "کار اضافی اختیاری",
     rolling: "تخصیص ترتیبی",
     capacity: "ظرفیت",

@@ -4,10 +4,17 @@ export function SeriesTools({ rule }: { rule: Row }) {
   const { state, run, tr, l } = useApp();
   const first = rule.start_date > state.today ? rule.start_date : state.today;
   const [date, setDate] = useState(first),
+    [start, setStart] = useState(""),
+    [end, setEnd] = useState(rule.end_date || ""),
+    [clock, setClock] = useState(rule.end_clock || ""),
+    [span, setSpan] = useState(String(rule.span_days ?? "")),
+    [keep, setKeep] = useState(false),
     [frequency, setFrequency] = useState(rule.frequency),
     [days, setDays] = useState<string[]>(
       rule.days?.split(",").map((d: string) => d.trim()) || [],
     );
+  if (rule.ended)
+    return <small>{tr("تکرار پایان یافته است", "Series ended")}</small>;
   if (rule.end_date && rule.end_date < first) return null;
   async function change(action: string) {
     if (
@@ -22,6 +29,12 @@ export function SeriesTools({ rule }: { rule: Row }) {
       return;
     await run("series_change", {
       id: rule.id,
+      revision: rule.revision,
+      keep_started: keep,
+      start_date: start || date,
+      end_date: end || null,
+      span_days: span === "" ? null : Number(span),
+      end_clock: clock || null,
       date,
       action,
       frequency,
@@ -40,6 +53,17 @@ export function SeriesTools({ rule }: { rule: Row }) {
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={keep}
+          onChange={(e) => setKeep(e.target.checked)}
+        />
+        {tr(
+          "کار آغازشده را نگه دار و استثناهای خارج از الگو را غیرفعال کن",
+          "Keep started tasks and retain out-of-pattern moves as inactive exceptions",
+        )}
       </label>
       <button onClick={() => change(rule.paused ? "resume" : "pause")}>
         {rule.paused ? tr("ادامه", "Resume") : tr("توقف", "Pause")}
@@ -85,17 +109,69 @@ export function SeriesTools({ rule }: { rule: Row }) {
               ))}
             </div>
           )}
+          <label>
+            {tr("آغاز الگوی جدید", "New pattern starts")}
+            <input
+              type="date"
+              min={date}
+              value={start || date}
+              onChange={(e) => setStart(e.target.value)}
+            />
+          </label>
+          <label>
+            {l("end_date")}
+            <input
+              type="date"
+              min={start || date}
+              value={end}
+              onChange={(e) => setEnd(e.target.value)}
+            />
+          </label>
+          {rule.event_id && (
+            <>
+              <label>
+                {tr(
+                  "تعداد روز تا پایان هر رخداد",
+                  "Days from start to each end",
+                )}
+                <input
+                  type="number"
+                  min="0"
+                  max="366"
+                  value={span}
+                  onChange={(e) => setSpan(e.target.value)}
+                />
+              </label>
+              <label>
+                {tr(
+                  "ساعت پایان رخدادهای زمان‌دار",
+                  "End clock for timed events",
+                )}
+                <input
+                  type="time"
+                  value={clock}
+                  onChange={(e) => setClock(e.target.value)}
+                />
+              </label>
+            </>
+          )}
           <button
-            disabled={frequency === "weekdays" && !days.length}
+            disabled={
+              (frequency === "weekdays" && !days.length) ||
+              (start && start < date) ||
+              (end && end < (start || date))
+                ? true
+                : false
+            }
             onClick={() => change("future")}
           >
             {tr("این رخداد و آینده", "This and future occurrences")}
           </button>
-          <button onClick={() => change("cancel")}>
-            {tr("پایان تکرار از این تاریخ", "End series from date")}
-          </button>
         </>
       )}
+      <button onClick={() => change("cancel")}>
+        {tr("پایان همهٔ تکرارها از این تاریخ", "End all segments from date")}
+      </button>
     </details>
   );
 }

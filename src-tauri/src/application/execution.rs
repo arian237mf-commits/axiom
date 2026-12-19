@@ -86,6 +86,13 @@ impl Service<'_> {
                 }
             }
             "recurrence_rules" => {
+                if id.is_null() {
+                    check(self.one("SELECT id FROM recurrence_rules WHERE deleted_at_ms IS NULL AND (event_id=?1 OR habit_id=?2 OR task_id=?3) AND start_date<=coalesce(?4,'9999-12-31') AND coalesce(end_date,'9999-12-31')>=?5 LIMIT 1",&[r["event_id"].clone(),r["habit_id"].clone(),r["task_id"].clone(),r["end_date"].clone(),r["start_date"].clone()])?.is_null(),"SERIES_OVERLAP")?;
+                }
+                if !r["span_days"].is_null() || !r["end_clock"].is_null() {
+                    let event = event_segment(&self.get("calendar_events", &r["event_id"])?, &r);
+                    event_bounds(&event, Some(date(&r["start_date"])?), None)?;
+                }
                 if !r["timezone"].is_null() {
                     zone(&r["timezone"])?;
                 }
@@ -136,6 +143,7 @@ impl Service<'_> {
         )? {
             let matching: Vec<_> = rules.iter().filter(|r| r["event_id"] == e["id"]).collect();
             let mut emit = |r: V, day: Option<Date>, x: Option<&V>| -> R<()> {
+                let e = event_segment(&e, &r);
                 let (a, b) = event_bounds(&e, day, x)?;
                 if a < end && b > start {
                     let mut v = e.clone();
@@ -164,7 +172,9 @@ impl Service<'_> {
                 emit(V::Null, None, None)?;
             }
             for rule in matching {
-                let span = if e["end_date"].is_null() {
+                let span = if let Some(days) = rule["span_days"].as_i64() {
+                    days
+                } else if e["end_date"].is_null() {
                     1
                 } else {
                     (date(&e["end_date"])? - date(&e["start_date"])?)
@@ -292,7 +302,7 @@ impl Service<'_> {
             "BLOCKED",
         )
     }
-    fn select_day(
+    pub(super) fn select_day(
         &self,
         p: &V,
         assigned: &HashSet<String>,
@@ -428,7 +438,7 @@ impl Service<'_> {
             .collect();
         let mut candidates = vec![];
         let tasks=self.query("SELECT t.id,t.title,t.status,t.next_action,t.area_id,t.priority,t.created_at_ms,t.due_date,t.due_at_ms,t.fixed,t.estimated_minutes,t.occurrence_key,t.goal_id,t.project_id,t.sort_order,a.active,g.priority goal_priority,ar.target_bp,
- g.deleted_at_ms closed_goal,p.status project_status
+ g.deleted_at_ms closed_goal,g.status goal_status,p.status project_status
  FROM tasks t LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN goals g ON g.id=t.goal_id LEFT JOIN life_areas a ON a.id=t.area_id LEFT JOIN allocation_rules ar ON ar.area_id=t.area_id AND ar.deleted_at_ms IS NULL
  WHERE t.status NOT IN ('done','cancelled','inbox') AND t.deleted_at_ms IS NULL AND (t.snoozed_until IS NULL OR t.snoozed_until<=?) AND NOT EXISTS(SELECT 1 FROM recurrence_rules rr WHERE rr.task_id=t.id AND rr.deleted_at_ms IS NULL)",&[json!(day)])?;
         let series = self.series()?;
@@ -467,18 +477,18 @@ impl Service<'_> {
             .chain(p["weekly_cap"].as_i64())
             .min()
             .unwrap_or_default();
-        // Use the greater of logged and reserved minutes per area and date.
-        // Prior speculative days are visible inside rolling_week.
+        // Logs are actual time. Reservations are outstanding work, not a proxy for
+        // logged time. Count each session once, ignore superseded and missed slots.
         let projected=self.query("WITH entries AS (
-          SELECT local_date,area_id,sum(duration_seconds)/60.0 minutes FROM study_sessions WHERE deleted_at_ms IS NULL AND local_date BETWEEN ?1 AND ?2 GROUP BY local_date,area_id
+          SELECT area_id,duration_seconds seconds FROM study_sessions WHERE deleted_at_ms IS NULL AND local_date BETWEEN ?1 AND ?2
           UNION ALL
-          SELECT d.local_date,t.area_id,sum(i.estimate_minutes) FROM daily_plans d JOIN daily_plan_items i ON d.id=i.daily_plan_id JOIN tasks t ON t.id=i.task_id
-          WHERE d.local_date BETWEEN ?1 AND ?2 AND d.local_date<>?3 AND (?4 IS NULL OR d.local_date NOT BETWEEN ?3 AND ?4)
+          SELECT t.area_id,60*min(i.estimate_minutes,coalesce(t.estimated_minutes,i.estimate_minutes))
+          FROM daily_plans d JOIN daily_plan_items i ON d.id=i.daily_plan_id LEFT JOIN tasks t ON t.id=i.task_id
+          WHERE d.local_date BETWEEN max(?1,?5) AND ?2 AND d.local_date<>?3 AND (?4 IS NULL OR d.local_date NOT BETWEEN ?3 AND ?4)
           AND d.revision_no=(SELECT max(v.revision_no) FROM daily_plans v WHERE v.local_date=d.local_date)
-          AND t.deleted_at_ms IS NULL AND t.status NOT IN ('done','cancelled')
-          GROUP BY d.local_date,t.area_id)
-          SELECT area_id,sum(m) minutes FROM (SELECT area_id,max(minutes) m FROM entries GROUP BY local_date,area_id) GROUP BY area_id",
-          &[json!(week),json!(week+Duration::days(6)),json!(day),json!(replacing)])?;
+          AND ((i.task_id IS NULL AND EXISTS(SELECT 1 FROM review_items r WHERE r.id=i.review_item_id AND r.deleted_at_ms IS NULL AND r.active IS NOT 0 AND r.due_date<=d.local_date)) OR (t.deleted_at_ms IS NULL AND t.status NOT IN ('done','cancelled'))))
+          SELECT area_id,sum(seconds)/60.0 minutes,sum(seconds) seconds FROM entries GROUP BY area_id ORDER BY area_id",
+          &[json!(week),json!(week+Duration::days(6)),json!(day),json!(replacing),json!(self.today)])?;
         let allocated: HashMap<_, _> = projected
             .iter()
             .map(|v| (s(&v["area_id"]), v["minutes"].as_f64().unwrap_or_default()))
@@ -489,10 +499,8 @@ impl Service<'_> {
         };
         let cap = if let Some(limit) = limit {
             check(limit >= 0, "CAPACITY")?;
-            let spent=self.one("WITH effective AS (SELECT local_date,json_extract(proposal_json,'$.total') minutes,row_number() OVER(PARTITION BY local_date ORDER BY revision_no DESC) rn FROM daily_plans WHERE local_date BETWEEN ?1 AND ?2 AND local_date<>?3 AND (?4 IS NULL OR local_date NOT BETWEEN ?3 AND ?4)),
-            used AS (SELECT local_date,minutes FROM effective WHERE rn=1 UNION ALL SELECT local_date,(sum(duration_seconds)+59)/60 FROM study_sessions WHERE local_date BETWEEN ?1 AND ?2 AND deleted_at_ms IS NULL GROUP BY local_date)
-            SELECT coalesce(sum(m),0) minutes FROM (SELECT max(minutes) m FROM used GROUP BY local_date)",&[json!(week),json!(week+Duration::days(6)),json!(day),json!(replacing)])?;
-            cap.min((limit - n(&spent["minutes"])).max(0))
+            let seconds: i64 = projected.iter().map(|v| n(&v["seconds"])).sum();
+            cap.min((limit - (seconds + 59) / 60).max(0))
         } else {
             cap
         };
@@ -514,7 +522,7 @@ impl Service<'_> {
             }
             let due = date(&t["due_date"]).ok();
             let days = due.map(|d| (d - day).num_days()).unwrap_or(999);
-            let priority = match t["goal_priority"].as_str().unwrap_or(s(&t["priority"])) {
+            let priority = match t["priority"].as_str().unwrap_or(s(&t["goal_priority"])) {
                 "low" => 0.2,
                 "high" => 0.8,
                 "critical" => 1.,
@@ -567,6 +575,7 @@ impl Service<'_> {
             } else if waiting.contains(key) || t["status"] == "blocked" {
                 Some("blocked".into())
             } else if (t["closed_goal"].is_number()
+                || matches!(s(&t["goal_status"]), "archived" | "completed" | "paused")
                 || matches!(s(&t["project_status"]), "archived" | "completed" | "paused"))
                 && t["fixed"] != 1
                 && t["priority"] != "critical"
@@ -747,22 +756,29 @@ impl Service<'_> {
         self.save_day(cfg, &result)
     }
     fn save_day(&self, cfg: &V, result: &Proposal) -> R<V> {
-        let prev = self.query(
-            "SELECT id FROM daily_plans WHERE local_date=? ORDER BY revision_no",
-            &[cfg["date"].clone()],
-        )?;
         let mut saved = json!(result);
         for key in ["start", "end", "mode", "reserve", "cap", "weekly_cap"] {
             saved["constraints"][key] = cfg[key].clone();
         }
-        let id=self.put("daily_plans",&V::Null,json!({"local_date":cfg["date"],"timezone":self.tz.to_string(),"plan_version_id":self.series()?["active_version_id"],"revision_no":prev.len()+1,"baseline_revision":prev.first().map(|x|&x["id"]),"mode":cfg["mode"],"capacity_minutes":result.capacity,"proposal_json":saved.to_string(),"accepted_at_ms":self.now}),"PlanAccepted")?;
-        for (i, b) in result.blocks.iter().enumerate() {
-            let mut data = json!({"daily_plan_id":id,"estimate_minutes":b.estimate,"sort_order":i,"planned_status":if result.stretch.as_ref()==Some(&b.id){"stretch"}else{"committed"}});
-            data[if b.review {
+        self.persist_day(cfg, saved, "PlanAccepted")
+    }
+    pub(super) fn persist_day(&self, cfg: &V, mut saved: V, event: &str) -> R<V> {
+        let prev = self.query(
+            "SELECT id FROM daily_plans WHERE local_date=? ORDER BY revision_no",
+            &[cfg["date"].clone()],
+        )?;
+        if event != "PlanAccepted" {
+            saved["fingerprint"] = V::Null;
+            saved["revision"] = json!(self.rev);
+        }
+        let id=self.put("daily_plans",&V::Null,json!({"local_date":cfg["date"],"timezone":self.tz.to_string(),"plan_version_id":self.series()?["active_version_id"],"revision_no":prev.len()+1,"baseline_revision":prev.first().map(|x|&x["id"]),"mode":cfg["mode"],"capacity_minutes":saved["capacity"],"proposal_json":saved.to_string(),"accepted_at_ms":self.now}),event)?;
+        for (i, b) in list(&saved["blocks"]).iter().enumerate() {
+            let mut data = json!({"daily_plan_id":id,"estimate_minutes":b["estimate"],"sort_order":i,"planned_status":if saved["stretch"]==b["id"]{"stretch"}else{"committed"}});
+            data[if b["review"] == true {
                 "review_item_id"
             } else {
                 "task_id"
-            }] = json!(b.id);
+            }] = b["id"].clone();
             self.put("daily_plan_items", &V::Null, data, "Committed")?;
         }
         Ok(id)
@@ -956,6 +972,11 @@ impl Service<'_> {
     pub(crate) fn change_tasks(&self, p: &V) -> R<V> {
         let ids = list(&p["ids"]);
         check(!ids.is_empty() && ids.len() <= 100, "LIMIT")?;
+        let ranks = if p["action"] == "order" {
+            self.order_slots(ids)?
+        } else {
+            vec![]
+        };
         let mut unique = HashSet::new();
         let mut changed = vec![];
         for (i, id) in ids.iter().enumerate() {
@@ -982,7 +1003,13 @@ impl Service<'_> {
                     self.check_ready(id)?;
                     json!({"status":"done","completed_at_ms":self.now})
                 }
-                "reopen" => json!({"status":"todo","completed_at_ms":null}),
+                "reopen" => {
+                    check(
+                        t["reason"] != "SeriesSkipped" && t["reason"] != "SeriesSuspended",
+                        "SERIES_EDIT",
+                    )?;
+                    json!({"status":"todo","completed_at_ms":null})
+                }
                 "cancel" => {
                     check(
                         p["confirm"] == true && t["fixed"] != 1 && t["priority"] != "critical",
@@ -995,7 +1022,7 @@ impl Service<'_> {
                     check(date(&p["date"])? > self.today, "DATE")?;
                     json!({"snoozed_until":p["date"]})
                 }
-                "order" => json!({"sort_order":i as i64}),
+                "order" => json!({"sort_order":ranks[i]}),
                 "priority" => {
                     check(
                         matches!(s(&p["priority"]), "low" | "normal" | "high" | "critical"),
@@ -1005,7 +1032,19 @@ impl Service<'_> {
                 }
                 _ => return Err(err("ACTION")),
             };
-            self.put("tasks", id, patch, "BatchEdited")?;
+            if matches!(s(&p["action"]), "partial" | "cancel" | "defer") {
+                let ctx = self.split_context(&t)?;
+                self.put_context(
+                    "tasks",
+                    id,
+                    patch,
+                    "BatchEdited",
+                    json!({"slots":ctx["slots"]}),
+                )?;
+                self.revise_slots(id, &V::Null, &V::Null)?;
+            } else {
+                self.put("tasks", id, patch, "BatchEdited")?;
+            }
             changed.push(self.one("SELECT event_id FROM sync_events WHERE entity_type='tasks' AND entity_id=? ORDER BY device_seq DESC LIMIT 1",std::slice::from_ref(id))?["event_id"].clone());
         }
         Ok(json!(changed))
@@ -1014,7 +1053,7 @@ impl Service<'_> {
         let events = list(&p["events"]);
         check(!events.is_empty() && events.len() <= 100, "LIMIT")?;
         for event in events {
-            let r=self.one("SELECT e.entity_id,e.device_seq,e.payload_json,e.base_revision FROM sync_events e JOIN audit_log a ON a.id=e.event_id WHERE e.event_id=? AND e.entity_type='tasks' AND a.action='BatchEdited'",std::slice::from_ref(event))?;
+            let r=self.one("SELECT e.entity_id,e.device_seq,e.payload_json,e.base_revision,a.diff_json FROM sync_events e JOIN audit_log a ON a.id=e.event_id WHERE e.event_id=? AND e.entity_type='tasks' AND a.action='BatchEdited'",std::slice::from_ref(event))?;
             let id = &r["entity_id"];
             let current = self.get("tasks", id)?;
             check(
@@ -1025,7 +1064,12 @@ impl Service<'_> {
             let fields = patch.as_object_mut().ok_or(err("FIELDS"))?;
             fields.remove("revision");
             fields.remove("updated_at_ms");
-            let history=self.query("SELECT payload_json FROM sync_events WHERE entity_type='tasks' AND entity_id=? AND device_seq<? ORDER BY device_seq DESC",&[id.clone(),r["device_seq"].clone()])?;
+            let context = parse(&r["diff_json"])?;
+            let history = if context["before"].is_object() {
+                vec![]
+            } else {
+                self.query("SELECT payload_json FROM sync_events WHERE entity_type='tasks' AND entity_id=? AND device_seq<? ORDER BY device_seq DESC",&[id.clone(),r["device_seq"].clone()])?
+            };
             let values = history
                 .iter()
                 .map(|e| parse(&e["payload_json"]))
@@ -1044,6 +1088,10 @@ impl Service<'_> {
                     ),
                     "FIELD",
                 )?;
+                if let Some(previous) = context["before"].get(k) {
+                    *v = previous.clone();
+                    continue;
+                }
                 *v = values
                     .iter()
                     .find_map(|r| r.get(k))
@@ -1054,6 +1102,9 @@ impl Service<'_> {
                 self.check_ready(id)?;
             }
             self.put("tasks", id, patch, "BatchUndone")?;
+            if context["slots"].is_array() {
+                self.revise_slots(id, &V::Null, &context["slots"])?;
+            }
         }
         Ok(json!(events.len()))
     }
@@ -1080,6 +1131,7 @@ impl Service<'_> {
                 let size = n(&p["minutes"]);
                 check(!s(&p["title"]).trim().is_empty(), "TASK")?;
                 check(size > 0 && size < n(&t["estimated_minutes"]), "ESTIMATE")?;
+                let context = self.split_context(&t)?;
                 self.put(
                     "tasks",
                     id,
@@ -1108,8 +1160,9 @@ impl Service<'_> {
                 ] {
                     data[key] = t[key].clone();
                 }
-                let child = self.put("tasks", &V::Null, data, "Split")?;
+                let child = self.put_context("tasks", &V::Null, data, "Split", context)?;
                 self.inherit_links(id, &child)?;
+                self.revise_slots(id, &V::Null, &V::Null)?;
                 Ok(child)
             }
             _ => Err(err("COMMAND")),
@@ -1142,8 +1195,8 @@ impl Service<'_> {
         check(exception["exception_type"] != "skip", "SKIPPED")?;
         let key = json!(format!("{}:{day}", s(&rule["id"])));
         let old = self.one(
-            "SELECT id FROM tasks WHERE occurrence_key=?",
-            std::slice::from_ref(&key),
+            "SELECT t.id FROM tasks t JOIN recurrence_rules r ON r.id=substr(t.occurrence_key,1,36) WHERE t.occurrence_key=?1 OR (r.task_id=?2 AND substr(t.occurrence_key,38)=?3 AND t.deleted_at_ms IS NULL) ORDER BY t.occurrence_key=?1 DESC LIMIT 1",
+            &[key.clone(),rule["task_id"].clone(),json!(day)],
         )?;
         if old.is_object() {
             return Ok(old["id"].clone());
@@ -1174,6 +1227,14 @@ impl Service<'_> {
         Ok(id)
     }
 }
+pub(super) fn event_segment(master: &V, rule: &V) -> V {
+    let mut e = master.clone();
+    if !rule["end_clock"].is_null() {
+        e["end"] = rule["end_clock"].clone();
+    }
+    e["span_days"] = rule["span_days"].clone();
+    e
+}
 pub(super) fn event_bounds(e: &V, day: Option<Date>, x: Option<&V>) -> R<(i64, i64)> {
     let tz = zone(&e["timezone"])?;
     let all = e["all_day"] == 1;
@@ -1193,7 +1254,12 @@ pub(super) fn event_bounds(e: &V, day: Option<Date>, x: Option<&V>) -> R<(i64, i
         }
     };
     let start = stamp(tz, day, clock("start")?)?;
-    let end = stamp(tz, day + (b - a), clock("end")?)?;
+    let span = x["span_days"]
+        .as_i64()
+        .or(e["span_days"].as_i64())
+        .unwrap_or((b - a).num_days());
+    check((i64::from(all)..=366).contains(&span), "WINDOW")?;
+    let end = stamp(tz, day + Duration::days(span), clock("end")?)?;
     check(end > start, "WINDOW")?;
     Ok((start, end))
 }

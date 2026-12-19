@@ -173,6 +173,14 @@
       "parent_version_id": {
         "kind": "@plan_versions",
         "required": false
+      },
+      "effective_date": {
+        "kind": "date",
+        "required": false
+      },
+      "publication_timezone": {
+        "kind": "text",
+        "required": false
       }
     },
     "internal": true
@@ -780,6 +788,18 @@
       "last_day": {
         "kind": "bool",
         "required": false
+      },
+      "span_days": {
+        "kind": "int",
+        "required": false
+      },
+      "end_clock": {
+        "kind": "time",
+        "required": false
+      },
+      "paused_anchor": {
+        "kind": "date",
+        "required": false
       }
     },
     "internal": false
@@ -808,6 +828,10 @@
       },
       "end": {
         "kind": "time",
+        "required": false
+      },
+      "span_days": {
+        "kind": "int",
         "required": false
       }
     },
@@ -1447,6 +1471,10 @@
       },
       "session_id": {
         "kind": "@study_sessions",
+        "required": false
+      },
+      "policy_json": {
+        "kind": "json",
         "required": false
       }
     },

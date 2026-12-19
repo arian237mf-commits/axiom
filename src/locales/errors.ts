@@ -1,4 +1,42 @@
 const errors: Record<string, [string, string]> = {
+  SPLIT_CHANGED: [
+    "یکی از کارها تغییر کرده است.",
+    "The original or split task was edited. Reversal is unsafe.",
+  ],
+  SPLIT_LINKS: [
+    "پیوندها تغییر کرده‌اند.",
+    "Dependencies or knowledge links changed after splitting.",
+  ],
+  SPLIT_SCHEDULE: [
+    "زمان پیشین دیگر آزاد نیست.",
+    "A previous slot no longer fits. Resolve conflicts first.",
+  ],
+  SPLIT_EVIDENCE: [
+    "کار انجام شده یا پیوند تازه وجود دارد.",
+    "Recorded activity, a nested split or another reference prevents reversal.",
+  ],
+  SPLIT_HISTORY: ["اطلاعات تقسیم موجود نیست.", "No recoverable split history."],
+  SPLIT_REVERSED: [
+    "این تقسیم واگرد شده است.",
+    "This part has already been recombined.",
+  ],
+  SERIES_CLOSED: ["تکرار پایان یافته است.", "This series has ended."],
+  SERIES_EDIT: [
+    "از مدیریت تکرار استفاده کنید.",
+    "Use Manage recurrence to change this pattern.",
+  ],
+  SERIES_OVERLAP: [
+    "بازه با تکرار دیگری همپوشانی دارد.",
+    "Dates overlap another segment of this series.",
+  ],
+  SERIES_CONFLICT: [
+    "حفظ کارهای آغازشده را انتخاب کنید.",
+    "A started task or moved occurrence falls outside this pattern. Choose Keep started tasks to continue.",
+  ],
+  CALENDAR_LINK: [
+    "پیوند را هنگام پیش‌نمایش تعیین کنید.",
+    "Resolve missing calendar links during preview.",
+  ],
   LANGUAGE: [
     "زبان و مهارت سازگار نیستند.",
     "Select a skill belonging to this language.",
@@ -92,7 +130,7 @@ const errors: Record<string, [string, string]> = {
   URL: ["نشانی معتبر وب لازم است.", "Use a valid HTTP or HTTPS URL."],
   REBASE: [
     "برنامه تغییر کرده است. اختلاف را دوباره بررسی کنید.",
-    "The active version has changed. Review the difference again.",
+    "The version or linked records changed. Review the difference again.",
   ],
   BLOCKED: [
     "پیش‌نیازها را تکمیل کنید.",

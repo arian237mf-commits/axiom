@@ -72,7 +72,7 @@ impl Service<'_> {
             json!({"stage":next,"due_date":due,"policy_version":version}),
             "Rescheduled",
         )?;
-        self.put("review_logs",&V::Null,json!({"review_item_id":id,"outcome":p["outcome"],"stage_before":item["stage"],"stage_after":next,"due_before":item["due_date"],"due_after":due,"reviewed_at_ms":self.now,"local_date":self.today,"request_id":self.req,"session_id":p["session_id"]}),"ReviewSubmitted")
+        self.put("review_logs",&V::Null,json!({"review_item_id":id,"outcome":p["outcome"],"stage_before":item["stage"],"stage_after":next,"due_before":item["due_date"],"due_after":due,"reviewed_at_ms":self.now,"policy_json":json!(policy).to_string(),"local_date":self.today,"request_id":self.req,"session_id":p["session_id"]}),"ReviewSubmitted")
     }
     pub(crate) fn check_session(&self, start: i64, end: i64, id: &V) -> R<()> {
         check(start < end && end <= self.now, "FUTURE")?;

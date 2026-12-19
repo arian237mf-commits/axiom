@@ -2164,3 +2164,154 @@ test("QA5 calendar grids and recurring ICS exchange preserve moved and skipped d
   await page.getByRole("button", { name: "Month", exact: true }).click();
   await expect(grid.locator("article")).toHaveCount(42);
 });
+
+test("QA51 populated keyboard order and stale strategic preview", async ({
+  page,
+}) => {
+  await boot(page, "goals");
+  await page.getByText("ذخیره پیش‌نویس", { exact: true }).waitFor();
+  await requestService(page, "settings", { timezone: "UTC", locale: "en" });
+  const doc = {
+    kind: "axiom.plan",
+    schema_version: 1,
+    plan: {
+      title: "Synthetic",
+      start_date: "2027-01-01",
+      end_date: "2027-12-31",
+      status: "draft",
+    },
+    areas: [{ key: "math", title: "Math", allocation_bp: 10000 }],
+    goals: Array.from({ length: 48 }, (_, i) => ({
+      key: "g" + i,
+      title: "Goal " + i,
+      area_key: "math",
+      parent_key: i > 1 ? "g" + (i - 1) : null,
+      weight: 2,
+    })),
+    knowledge_nodes: [],
+    knowledge_edges: [],
+    milestones: [],
+    resources: [],
+    calendar_events: [],
+    capacity_profiles: [],
+    task_templates: [
+      {
+        key: "t",
+        title: "Assignment",
+        estimated_minutes: 40,
+        goal_key: "g47",
+        area_key: "math",
+      },
+    ],
+  };
+  await requestService(page, "draft", { doc });
+  await page.reload();
+  await page
+    .locator("main button")
+    .filter({ hasText: /^goals$/i })
+    .first()
+    .click();
+  const outline = page.getByLabel(/Goal tree/);
+  await expect(outline.locator("option")).toHaveCount(48);
+  await outline.selectOption("g1");
+  await outline.press("Alt+ArrowUp");
+  await expect(outline.locator("option").first()).toHaveAttribute(
+    "value",
+    "g1",
+  );
+  await page.getByText("Drag goals to rearrange").click();
+  await page.getByLabel("Drop onto another goal to change parent").check();
+  await page
+    .getByRole("button", { name: "Goal 4", exact: true })
+    .dragTo(page.getByRole("button", { name: "Goal 1", exact: true }));
+  await page.getByText("Save draft", { exact: true }).click();
+  await expect
+    .poll(
+      async () =>
+        (await requestService(page, "state", { route: "goals" })).strategy.draft
+          .goals[0].key,
+    )
+    .toBe("g1");
+  const saved = (await requestService(page, "state", { route: "goals" }))
+    .strategy.draft.goals;
+  expect(saved.find((r: { key: string }) => r.key === "g4")).toMatchObject({
+    parent_key: "g1",
+    weight: 2,
+  });
+  await requestService(page, "publish");
+  doc.goals[47].title = "Adjusted";
+  await requestService(page, "draft", { doc });
+  await requestService(page, "request_change", {
+    reason: "Updated goal",
+    impact: "One task",
+  });
+  const tasks = await requestService(page, "list", { table: "tasks" });
+  await requestService(page, "change_tasks", {
+    ids: [tasks.items[0].id],
+    action: "partial",
+    minutes: 10,
+  });
+  await page.reload();
+  await expect(page.getByText(/Inputs changed/)).toBeVisible();
+  await expect(page.getByText("Compare for a new request")).toBeVisible();
+  await page.getByText("Impact on plans and tasks").click();
+  await expect(
+    page
+      .locator("details[open] pre")
+      .filter({ hasText: "open_tasks_on_changed_goals" }),
+  ).toContainText("g47");
+});
+
+test("QA51 recurring resize crosses midnight and persists through the exception editor", async ({
+  page,
+}) => {
+  await boot(page, "calendar");
+  await requestService(page, "settings", {
+    locale: "en",
+    calendar: "gregory",
+    timezone: "UTC",
+  });
+  const event_id = await requestService(page, "save", {
+    table: "calendar_events",
+    data: {
+      title: "Late class",
+      timezone: "UTC",
+      start_date: "2027-01-04",
+      start: "23:00",
+      end: "23:45",
+      fixed: 1,
+    },
+  });
+  await requestService(page, "save", {
+    table: "recurrence_rules",
+    data: {
+      title: "Late class",
+      event_id,
+      start_date: "2027-01-04",
+      frequency: "weekly",
+    },
+  });
+  await page.reload();
+  await page.locator('main input[type="date"]').first().fill("2027-01-04");
+  const handle = page.getByTitle("Drag to resize end").first();
+  await handle.scrollIntoViewIfNeeded();
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + 5, box.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 5, box.y + 29, { steps: 4 });
+  await page.mouse.up();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator("input[type=number]")).toHaveValue("1");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const events = await requestService(page, "calendar", {
+    from: "2027-01-04",
+    to: "2027-01-12",
+  });
+  expect(
+    events.map(
+      (r: { end_at_ms: number; start_at_ms: number }) =>
+        (r.end_at_ms - r.start_at_ms) / 60000,
+    ),
+  ).toEqual([75, 45]);
+});
