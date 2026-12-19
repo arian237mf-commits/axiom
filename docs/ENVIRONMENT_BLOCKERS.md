@@ -1,9 +1,10 @@
-# QA4 · environment-only qualification gaps
+# QA5.1 · environment-only qualification gaps
 
 These rows require an interactive Windows environment, controlled network, hardware or a native client test matrix beyond the hosted Server smoke test. The classification indicates the next blocking check. It cannot establish that the behavior will pass. See WINDOWS_QA.md for the manual procedure.
 
 Requirement | Audit class | Dependencies | Module | Evidence source | Observed scope | Defect or next check
 ---|---|---|---|---|---|---
+| CAL-02 | ENVIRONMENT_BLOCKED | ENG-02 | Execution, execution.rs, contracts/ics.ts | recurrence, explicit_deadline_and_all_day, period_overlap_invalid_and_foreign_zone_conflict, cj_exam_displaces_work_without_double_booking, qa51_e_overnight_transfer, B45 | Occurrence move, all-day bounds and capacity · Cross-zone collision, confirmed overlap, affected work and replanning. Drag end opens an editable proposal · Cross-date pointer resize in Chromium, future segment duration, individual override and conflict checks | Confirm pointer capture and conflict confirmation with Windows 10 and 11 WebView2. Chromium is portable evidence only |
 | UI-01 | ENVIRONMENT_BLOCKED | DATA-01 | app/main.tsx, Home, styles/main.css | B5 | 17 routes at two viewport sizes | Windows DPI matrix and populated layouts |
 | STUDY-06 | ENVIRONMENT_BLOCKED | KNOW-04, ENG-06 | Learning, learning.rs, Records | V2, search_dashboard, B23 | Sanitized math preview and normalized note search · Real note, linked concept and book, RTL content, LTR equation, inert hostile HTML and exact Markdown download | Verify file saving, fonts and mixed-direction layout in the packaged WebView on Windows clients |
 | CAL-04 | ENVIRONMENT_BLOCKED | ENG-02 | Execution, execution.rs, contracts/ics.ts | recurrence, dst_fold_gap_and_month_end | DST interval and stable keys | Native sleep and countdown rollover |

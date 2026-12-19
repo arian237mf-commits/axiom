@@ -12,10 +12,10 @@
     "—"
   ],
   "DAY-05": [
-    "PARTIAL",
-    "inherited_deadline_and_cancelled_state, f_habit_zero_skip_pause_resume_and_future",
-    "Fixed and retested — Generated tasks lose timed deadline · Missing versus zero, skip, segmented pause, resume and weekday change persist without debt",
-    "Verify already generated task series across pattern changes, including in-progress instances"
+    "COMPLETE_VERIFIED",
+    "inherited_deadline_and_cancelled_state, f_habit_zero_skip_pause_resume_and_future, qa51_b_cancel_successors_atomically, qa51_b_existing_occurrences",
+    "Fixed and retested — Generated tasks lose timed deadline · Missing versus zero, skip, segmented pause, resume and weekday change persist without debt · Daily to selected weekdays with completed, skipped and started instances. Pause, resume, atomic cancellation through later segments",
+    "—"
   ],
   "ENG-07": [
     "COMPLETE_VERIFIED",
@@ -48,10 +48,10 @@
     "Disk exhaustion, reparse tests, full export parity and hostile size limits"
   ],
   "GOAL-01": [
-    "PARTIAL",
-    "tree_and_change_impact, f_versioned_restoration, g_shared_evidence",
-    "Changing a template goal updates the open task reference. Two child metrics share one source",
-    "Complete direct tree reordering, keyboard alternatives and populated graph interactions"
+    "COMPLETE_VERIFIED",
+    "tree_and_change_impact, f_versioned_restoration, g_shared_evidence, qa51_g_nested_legacy_and_reparent, B44",
+    "Changing a template goal updates the open task reference. Two child metrics share one source · 48 populated goals, keyboard and drag edits, cycle rejection and persistent key, weight and milestone ownership",
+    "—"
   ],
   "GOAL-06": [
     "COMPLETE_VERIFIED",
@@ -60,16 +60,16 @@
     "—"
   ],
   "GOAL-04": [
-    "PARTIAL",
-    "tree_and_change_impact, B12, f_versioned_restoration, B19, abhi_seasonal_plan_to_week_and_versioned_restoration",
-    "Direct publication, premature decision and unapproved application rejected. Explicit override completes the change Pending draft save disables validation until the actual response. · Change analysis lists linked projects and date changes. Stale requests can be compared with the current version",
-    "Verify stale request comparison and linked project impacts in the editor"
+    "COMPLETE_VERIFIED",
+    "tree_and_change_impact, B12, f_versioned_restoration, B19, abhi_seasonal_plan_to_week_and_versioned_restoration, qa51_c_approval_stales_on_edit, B44",
+    "Direct publication, premature decision and unapproved application rejected. Explicit override completes the change Pending draft save disables validation until the actual response. · Change analysis lists linked projects and date changes. Stale requests can be compared with the current version · Preview projects inside a savepoint. Editing linked work invalidates approval and exposes comparison in the editor",
+    "—"
   ],
   "GOAL-05": [
-    "PARTIAL",
-    "tree_and_change_impact, B12, f_versioned_restoration, abhi_seasonal_plan_to_week_and_versioned_restoration",
-    "Three versions survive restart. Reverting a template rebinds its open task while preserving the older score · Restoration reprojects calendar, availability and template resource links without rewriting completed work",
-    "Verify closed projects and diverging manual resource edits through rollback"
+    "COMPLETE_VERIFIED",
+    "tree_and_change_impact, B12, f_versioned_restoration, abhi_seasonal_plan_to_week_and_versioned_restoration, qa51_d_restore_preserves_divergent_links",
+    "Three versions survive restart. Reverting a template rebinds its open task while preserving the older score · Restoration reprojects calendar, availability and template resource links without rewriting completed work · Three further publications retain manual resource assignment, frozen project task and immutable version one",
+    "—"
   ],
   "KNOW-03": [
     "COMPLETE_VERIFIED",
@@ -90,10 +90,10 @@
     "—"
   ],
   "ENG-05": [
-    "PARTIAL",
-    "coverage_includes_offscreen_topics, no_coverage_warning_without_confirmed_scope, tree_and_change_impact, g_shared_evidence, f_versioned_restoration, c_chapter_imbalance, compatible_measurement_series",
-    "Deduplicated parent contribution, historical scores, confirmed curriculum imbalance and separated rubrics",
-    "Verify mixed nested shared weights and restoration of observations predating local event history"
+    "COMPLETE_VERIFIED",
+    "coverage_includes_offscreen_topics, no_coverage_warning_without_confirmed_scope, tree_and_change_impact, g_shared_evidence, f_versioned_restoration, c_chapter_imbalance, compatible_measurement_series, qa51_g_nested_legacy_and_reparent",
+    "Deduplicated parent contribution, historical scores, confirmed curriculum imbalance and separated rubrics · Weighted nested paths share one study source, with unknown coverage, measured zero and pre-log observations preserved through corrections",
+    "—"
   ],
   "DAY-02": [
     "COMPLETE_VERIFIED",
@@ -102,10 +102,10 @@
     "—"
   ],
   "ENG-03": [
-    "PARTIAL",
-    "weekly_capacity_and_atomic_replan, rest_and_manual_slots, B11, planner_invariants_over_generated_inputs, fragmented_day, academic_week, split_preserves_dependencies, independent_reservations_and_release, retained_deadline_cannot_unlock_a_dependent_day, manual_pin_revalidated_after_new_prerequisite_and_longer_estimate, retained_card_and_pin_follow_current_availability_and_zone, week_chain_saturates_seven_days_without_claiming_completion, B35, execution.rs, cj_exam_displaces_work_without_double_booking",
-    "Bounded search and fallback. A nine-step chain saturates seven days. An invalid retained commitment cannot unlock its dependent. Conflict includes source, reason and title. Projected pressure includes latest active reservations on preceding speculative dates · Transitive hard dependencies with direct prerequisite listed first and dated seasonal caps",
-    "Allocation ties with partially logged reservations in exception weeks"
+    "COMPLETE_VERIFIED",
+    "weekly_capacity_and_atomic_replan, rest_and_manual_slots, B11, planner_invariants_over_generated_inputs, fragmented_day, academic_week, split_preserves_dependencies, independent_reservations_and_release, retained_deadline_cannot_unlock_a_dependent_day, manual_pin_revalidated_after_new_prerequisite_and_longer_estimate, retained_card_and_pin_follow_current_availability_and_zone, week_chain_saturates_seven_days_without_claiming_completion, B35, cj_exam_displaces_work_without_double_booking, qa51_f_partial_exception_week, qa51_a_accounting_and_recombination",
+    "Bounded search and fallback. A nine-step chain saturates seven days. An invalid retained commitment cannot unlock its dependent. Conflict includes source, reason and title. Projected pressure includes latest active reservations on preceding speculative dates · Transitive hard dependencies with direct prerequisite listed first and dated seasonal caps · Partial work and logged seconds plus outstanding commitments under an exam share. Deterministic ties and cancellation release",
+    "—"
   ],
   "FOCUS-03": [
     "PARTIAL",
@@ -372,10 +372,10 @@
     "—"
   ],
   "DAY-04": [
-    "PARTIAL",
-    "batch_undo_is_atomic_and_stale_safe, B15, split_preserves_dependencies, lifecycle_undo_keeps_completion_clock, de_task_remainder_dependency_chain_and_undo",
-    "Guarded batch editing and undo, split links, repeated completion guard. Reversible completion, deferral and cancellation. Split preserves reason, description and manual order · Explicit remaining estimate, stale undo after split and reopening a transitive prerequisite",
-    "Split reversal and long-list ordering interaction remain open"
+    "COMPLETE_VERIFIED",
+    "batch_undo_is_atomic_and_stale_safe, B15, split_preserves_dependencies, lifecycle_undo_keeps_completion_clock, de_task_remainder_dependency_chain_and_undo, qa51_a_accounting_and_recombination, qa51_i_order_filtered_pages, qa51_j_completed_child_blocks_undo",
+    "Guarded batch editing and undo, split links, repeated completion guard. Reversible completion, deferral and cancellation. Split preserves reason, description and manual order · Explicit remaining estimate, stale undo after split and reopening a transitive prerequisite · Recombine nested splits after rescheduling, reject changed links and activity, swap ranks across 205 rows and undo",
+    "—"
   ],
   "DAY-06": [
     "COMPLETE_VERIFIED",
@@ -438,10 +438,10 @@
     "Hardware sleep, delayed wake, DND and restart reconciliation on Windows"
   ],
   "ENG-01": [
-    "PARTIAL",
-    "f_versioned_restoration, abhi_seasonal_plan_to_week_and_versioned_restoration",
-    "Versioned restoration, impact and observation replay preserve prior scores · Changed windows, deadlines and resource references projected into new versions",
-    "Effective date boundary and older observation history across restoration"
+    "COMPLETE_VERIFIED",
+    "f_versioned_restoration, abhi_seasonal_plan_to_week_and_versioned_restoration, qa51_c_approval_stales_on_edit, qa51_g_nested_legacy_and_reparent, qa51_h_publication_zone_and_review, qa51_h_same_day_reference_is_immutable",
+    "Versioned restoration, impact and observation replay preserve prior scores · Changed windows, deadlines and resource references projected into new versions · Local publication dates, anchored revisions, previous observation images and historical review policy after time zone change",
+    "—"
   ],
   "ENG-02": [
     "COMPLETE_VERIFIED",
@@ -582,15 +582,15 @@
     "Managed file and database totals and full dependency details"
   ],
   "CAL-02": [
-    "PARTIAL",
-    "period_overlap_invalid_and_foreign_zone_conflict, cj_exam_displaces_work_without_double_booking",
-    "Cross-zone collision, confirmed overlap, affected work and replanning. Drag end opens an editable proposal",
-    "Recurring duration changes across date boundaries and pointer interaction qualification"
+    "ENVIRONMENT_BLOCKED",
+    "period_overlap_invalid_and_foreign_zone_conflict, cj_exam_displaces_work_without_double_booking, qa51_e_overnight_transfer, B45",
+    "Cross-zone collision, confirmed overlap, affected work and replanning. Drag end opens an editable proposal · Cross-date pointer resize in Chromium, future segment duration, individual override and conflict checks",
+    "Confirm pointer capture and conflict confirmation with Windows 10 and 11 WebView2. Chromium is portable evidence only"
   ],
   "CAL-03": [
-    "PARTIAL",
-    "g_recurrence_export_reimport_exceptions, B43",
-    "UID-based exchange with EXDATE, moved instances, selected weekdays and internal JSON for active calendar records",
-    "Linked area and task references require matching IDs. Verify split series and linked-profile round trips"
+    "COMPLETE_VERIFIED",
+    "g_recurrence_export_reimport_exceptions, B43, qa51_e_overnight_transfer, B45",
+    "UID-based exchange with EXDATE, moved instances, selected weekdays and internal JSON for active calendar records · Overnight split series, stable segment UID, explicit mapping of missing task and area on cross-profile transfer, duplicate suppression",
+    "—"
   ]
 }

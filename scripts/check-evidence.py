@@ -39,6 +39,7 @@ def check():
     cases.update('B'+s for s in re.findall(r'✓\s+(\d+) tests/ui.spec.ts',browser))
     browser_rows = re.findall(r'✓\s+(\d+) tests/ui.spec.ts:(\d+):\d+ › (.*?) \(', browser)
     planning = (DOC / 'evidence/qa5-planning.txt').read_text(encoding='utf-8')
+    planning += "\n" + (DOC / "evidence/qa51-planning.txt").read_text(encoding="utf-8")
     cases.update(re.findall(r'^test (\S+) \.\.\. ok$',planning,re.M))
     cases.update(re.findall(r'\bV[34]\b',planning))
     source = (DOC.parent / "tests/ui.spec.ts").read_text(encoding="utf-8").splitlines()
