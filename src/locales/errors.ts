@@ -1,4 +1,12 @@
 const errors: Record<string, [string, string]> = {
+  PAUSED: [
+    "نخست بازگشت از وقفه را ثبت کنید.",
+    "Return from your pause before resuming.",
+  ],
+  DISABLED: [
+    "ثبت این مورد در تنظیمات غیرفعال است.",
+    "Recording this field is disabled in settings.",
+  ],
   CARD_DUPLICATE: [
     "کارت تکراری است. برای ویرایش، کارت موجود را انتخاب کنید.",
     "Duplicate card. Edit the existing entry or choose an import policy.",

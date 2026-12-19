@@ -17,9 +17,10 @@ import {
 } from "lucide-react";
 import { useApp, Modal, Field, type Row } from "../app/context";
 import { api, catalog } from "../contracts/api";
+import { DayLog, ReportTables } from "./Feedback";
 import { Summary } from "./Behavior";
 import { Records } from "../components/Records";
-import { Export } from "../components/Tools";
+
 export const groups = [
   ["dashboard", "today", "focus"],
   [
@@ -41,10 +42,23 @@ export function Bar({ busy, routes }: { busy: boolean; routes: string[] }) {
   const [dialog, open] = useState(""),
     [q, set] = useState(""),
     [kind, choose] = useState("tasks"),
+    [resolved, inspect] = useState<Row>(),
+    [offset, more] = useState(0),
     [hits, show] = useState<Row[]>([]),
     [filters, filter] = useState<Row>({});
+  async function resolve(x: Row) {
+    const result = await run(
+      "resolve_hit",
+      { entity: x.entity, id: x.id },
+      true,
+    );
+    if (result)
+      inspect({ ...result, entity: x.entity, route: result.route || x.route });
+  }
   const start = (d: string) => {
     set("");
+    more(0);
+    inspect(undefined);
     open(d);
   };
   useEffect(() => {
@@ -74,7 +88,7 @@ export function Bar({ busy, routes }: { busy: boolean; routes: string[] }) {
     }
     const timer = setTimeout(
       () =>
-        api("search", { q, ...filters })
+        api("search", { q, ...filters, offset })
           .then((v) => {
             if (active) show(v);
           })
@@ -85,7 +99,7 @@ export function Bar({ busy, routes }: { busy: boolean; routes: string[] }) {
       active = false;
       clearTimeout(timer);
     };
-  }, [q, dialog, filters]);
+  }, [q, dialog, filters, offset, state.revision]);
   return (
     <>
       <button
@@ -146,7 +160,11 @@ export function Bar({ busy, routes }: { busy: boolean; routes: string[] }) {
               required
               aria-label={l("title")}
               value={q}
-              onChange={(e) => set(e.target.value)}
+              onChange={(e) => {
+                set(e.target.value);
+                more(0);
+                inspect(undefined);
+              }}
             />
             {dialog === "capture" ? (
               <footer>
@@ -177,16 +195,62 @@ export function Bar({ busy, routes }: { busy: boolean; routes: string[] }) {
                             : "date"
                       }
                       value={filters[k]}
-                      onChange={(x) => filter({ ...filters, [k]: x })}
+                      onChange={(x) => {
+                        filter({ ...filters, [k]: x });
+                        more(0);
+                        inspect(undefined);
+                      }}
                     />
                   ))}
                 </div>
+                {resolved && (
+                  <article>
+                    <h3>
+                      {l(resolved.entity)} ·{" "}
+                      {resolved.record.title ||
+                        resolved.record.kind ||
+                        resolved.record.id}
+                    </h3>
+                    {Object.entries(resolved.record)
+                      .filter(([, v]) => v != null)
+                      .map(([k, v]) => (
+                        <p key={k}>
+                          {l(k)} · <bdi>{String(v)}</bdi>
+                        </p>
+                      ))}
+                    {resolved.links.map((x: Row) => (
+                      <button
+                        key={x.entity + x.id}
+                        type="button"
+                        disabled={!x.available}
+                        onClick={() => resolve(x)}
+                      >
+                        {l(x.entity)} · {x.title || x.id}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        open("");
+                        go(resolved.route);
+                        if (!catalog[resolved.entity].internal)
+                          edit(resolved.entity, resolved.record);
+                      }}
+                    >
+                      {tr("رفتن به بخش", "Open section")}
+                    </button>
+                  </article>
+                )}
                 {hits.map((r) => (
                   <button
                     key={r.id}
                     type="button"
                     className="result"
                     onClick={async () => {
+                      if (catalog[r.entity].internal) {
+                        await resolve(r);
+                        return;
+                      }
                       open("");
                       go(r.route);
                       if (!catalog[r.entity].internal) {
@@ -202,6 +266,16 @@ export function Bar({ busy, routes }: { busy: boolean; routes: string[] }) {
                     {l(r.entity)} · {r.title}
                   </button>
                 ))}
+                {offset > 0 && (
+                  <button type="button" onClick={() => more(offset - 80)}>
+                    {tr("قبلی", "Previous")}
+                  </button>
+                )}
+                {hits.length === 80 && (
+                  <button type="button" onClick={() => more(offset + 80)}>
+                    {tr("نتایج بیشتر", "More results")}
+                  </button>
+                )}
                 <div className="line tabs">
                   {routes
                     .filter((k) =>
@@ -857,8 +931,15 @@ export function Analytics() {
             {tr("محاسبه", "Calculate")}
           </button>
         </div>
+        <p>
+          {r.from} – {r.to} · {r.timezone} · {l("area")}{" "}
+          {r.filters?.area || l("all")} · {l("goal")}{" "}
+          {r.filters?.goal || l("all")}
+        </p>
         <Summary report={r} />
+        <DayLog />
       </section>
+      <ReportTables r={r} />
       <section>
         <h2>{tr("دقایق تجمعی", "Cumulative minutes")}</h2>
         <div className="line">
@@ -926,13 +1007,13 @@ export function Analytics() {
             ))}
           </tbody>
         </table>
-        <Export t="daily" data={r.series} />
       </section>
       <section>
         <h2>{tr("سهم هدف و عملکرد", "Target and actual allocation")}</h2>
         {Object.entries<Row>(r.distribution.areas).map(([k, x]) => (
           <article key={k}>
-            {x.title || tr("بدون حوزه", "Unassigned")} · {x.target / 100}% /{" "}
+            {x.title || tr("بدون حوزه", "Unassigned")} ·{" "}
+            {x.target == null ? "—" : x.target / 100 + "%"} /{" "}
             {r.distribution.seconds
               ? ((x.seconds * 100) / r.distribution.seconds).toFixed(1) + "%"
               : "—"}
@@ -940,7 +1021,7 @@ export function Analytics() {
               <small>
                 {" "}
                 · {tr("موقت", "Temporary")}{" "}
-                {r.distribution.adjusted.areas[k].target / 100}%{" "}
+                {(r.distribution.adjusted.areas[k]?.target ?? 0) / 100}%{" "}
               </small>
             )}
             <progress value={x.seconds} max={r.distribution.seconds || 1} />
@@ -962,6 +1043,12 @@ export function Analytics() {
           {r.trends?.map((t: Row) => (
             <p key={t.id}>
               {t.scope} · {t.assessed_date} · {t.rubric} · {t.conditions} ·{" "}
+              <meter
+                min={0}
+                max={1}
+                value={t.fraction}
+                aria-label={t.scope + " " + t.assessed_date}
+              />{" "}
               {t.raw_score}/{t.max_score} · Δ{" "}
               {t.previous == null
                 ? "—"
@@ -988,7 +1075,7 @@ export function Analytics() {
         <h3>{tr("شواهد کل محیط در بازه", "Workspace evidence in range")}</h3>
         <p>
           {tr("برنامه‌های بازگشت پذیرفته‌شده", "Accepted recoveries")} ·{" "}
-          {r.recovery_count}
+          {r.recovery_count ?? "—"}
         </p>
         <details>
           <summary>
@@ -1008,7 +1095,8 @@ export function Analytics() {
             ? "—"
             : r.research.map((x: Row) => (
                 <p key={x.id + x.outcome}>
-                  {x.title} · {l(x.outcome)} · {x.observations}
+                  {x.title} · {l(x.outcome)} · {x.raw_score ?? "—"} /{" "}
+                  {x.max_score ?? "—"}
                 </p>
               ))}
         </details>
@@ -1024,29 +1112,33 @@ export function Analytics() {
             : r.assessments.map((x: Row, i: number) => (
                 <p key={i}>
                   {x.assessed_date} · {x.scope || "—"} · {x.type} · {x.rubric} ·{" "}
-                  {l(x.result)} · {x.observations}
+                  {l(x.result)} · {x.raw_score ?? "—"} / {x.max_score ?? "—"}
                 </p>
               ))}
         </details>
-        <Export t="progress" data={[r]} />
-        <p>
-          {tr(
-            "شناسه‌ها و سهم‌ها را در سهم موقت کپی کنید. جمع باید ۱۰۰۰۰ باشد.",
-            "Copy these area IDs and shares into a temporary allocation. The sum must equal 10,000.",
-          )}
-        </p>
-        <pre dir="ltr">
-          {JSON.stringify(
-            Object.fromEntries(
-              Object.entries<Row>(r.distribution.areas)
-                .filter(([k]) => k)
-                .map(([k, x]) => [k, x.target]),
-            ),
-            null,
-            2,
-          )}
-        </pre>
-        <Records t="allocation_exceptions" />
+
+        {!r.filtered && (
+          <>
+            <p>
+              {tr(
+                "شناسه‌ها و سهم‌ها را در سهم موقت کپی کنید. جمع باید ۱۰۰۰۰ باشد.",
+                "Copy these area IDs and shares into a temporary allocation. The sum must equal 10,000.",
+              )}
+            </p>
+            <pre dir="ltr">
+              {JSON.stringify(
+                Object.fromEntries(
+                  Object.entries<Row>(r.distribution.areas)
+                    .filter(([k]) => k)
+                    .map(([k, x]) => [k, x.target]),
+                ),
+                null,
+                2,
+              )}
+            </pre>
+            <Records t="allocation_exceptions" />
+          </>
+        )}
       </section>
     </>
   );

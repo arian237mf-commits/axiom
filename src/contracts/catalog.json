@@ -531,6 +531,10 @@
       "planned_status": {
         "kind": "text",
         "required": false
+      },
+      "attribution_json": {
+        "kind": "json",
+        "required": false
       }
     },
     "internal": true
@@ -1925,6 +1929,10 @@
       "mood": {
         "kind": "text",
         "required": false
+      },
+      "entry_kind": {
+        "kind": "daily|independent",
+        "required": false
       }
     },
     "internal": false
@@ -1974,6 +1982,22 @@
       "reviewed_at_ms": {
         "kind": "int",
         "required": false
+      },
+      "previous_id": {
+        "kind": "@periodic_reviews",
+        "required": false
+      },
+      "version_no": {
+        "kind": "positive",
+        "required": false
+      },
+      "obstacles": {
+        "kind": "text",
+        "required": false
+      },
+      "followup_id": {
+        "kind": "@tasks",
+        "required": false
       }
     },
     "internal": true
@@ -2002,6 +2026,10 @@
       },
       "status": {
         "kind": "pause|exception|closed",
+        "required": false
+      },
+      "returned_on": {
+        "kind": "date",
         "required": false
       }
     },
@@ -2246,6 +2274,10 @@
       "skill_id": {
         "kind": "@language_skills",
         "required": false
+      },
+      "resumed_from": {
+        "kind": "@study_sessions",
+        "required": false
       }
     },
     "internal": true
@@ -2342,5 +2374,60 @@
       }
     },
     "internal": false
+  },
+  "day_observations": {
+    "fields": {
+      "local_date": {
+        "kind": "date",
+        "required": true
+      },
+      "state": {
+        "kind": "zero|holiday|unlogged|unknown",
+        "required": true
+      }
+    },
+    "internal": true
+  },
+  "review_drafts": {
+    "fields": {
+      "kind": {
+        "kind": "text",
+        "required": true
+      },
+      "range_start": {
+        "kind": "date",
+        "required": true
+      },
+      "range_end": {
+        "kind": "date",
+        "required": true
+      },
+      "data_json": {
+        "kind": "json",
+        "required": true
+      }
+    },
+    "internal": true
+  },
+  "review_actions": {
+    "fields": {
+      "review_id": {
+        "kind": "@periodic_reviews",
+        "required": true
+      },
+      "kind": {
+        "kind": "week|change",
+        "required": true
+      },
+      "target": {
+        "kind": "text",
+        "required": true
+      },
+      "result_json": {
+        "kind": "json",
+        "required": true
+      }
+    },
+    "internal": true
   }
 }

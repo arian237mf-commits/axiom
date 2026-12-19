@@ -167,9 +167,64 @@ export function Projects() {
   );
 }
 export function Journal() {
-  const { tr } = useApp();
+  const { tr, run, edit, l } = useApp();
+  const [q, find] = useState(""),
+    [date, choose] = useState(""),
+    [results, list] = useState<Row[]>();
+  async function journal() {
+    const items = await run("journal", { q, date }, true);
+    if (items) list(items);
+    return items;
+  }
   return (
     <>
+      <section>
+        <label>
+          {tr("جست‌وجوی خصوصی", "Search private entries")}
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => {
+              find(e.target.value);
+              list(undefined);
+            }}
+          />
+        </label>
+        <Field
+          name="date"
+          kind="date"
+          value={date}
+          onChange={(v) => {
+            choose(v);
+            list(undefined);
+          }}
+        />
+        <button onClick={() => journal()}>{l("search")}</button>
+        <button
+          onClick={async () => {
+            const rows = await journal();
+            if (rows) download("journal.json", rows);
+          }}
+        >
+          {tr("خروجی همهٔ موارد مطابق", "Export matching entries")} · JSON
+        </button>
+        {results && <p>{results.length}</p>}
+        {results?.map((r) => (
+          <button
+            key={r.id}
+            onClick={async () => {
+              const row = await run(
+                "record",
+                { table: "journal_entries", id: r.id },
+                true,
+              );
+              if (row) edit("journal_entries", row);
+            }}
+          >
+            {r.local_date} · {r.title}
+          </button>
+        ))}
+      </section>
       <p>
         {tr(
           "متن خصوصی در پشتیبان کامل ذخیره می‌شود.",

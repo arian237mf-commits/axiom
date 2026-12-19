@@ -138,3 +138,9 @@ Commit a local archive and marker first. Keep the secondary path outside the res
 Study corrections retain the timer interval and cap actual study seconds at confirmed focus time. They leave workload and mastery independent. Reassess corrected exams before counting their evidence again. A remediation link records task and review ownership. Passing or removing an assessment withdraws only untouched work and preserves recorded attempts.
 
 Store original card sides and compare NFC pairs within one language. Snapshot skill and language at grading. CSV imports preserve existing schedules. A managed copy can have several references. Detach a reference first, then explicitly collect only known detached content with no surviving reference. A folder is always an external link. Project Git references are inert text.
+
+## 035 • QA7 analytical scope and review history
+
+Select sets of source IDs before aggregation. Use the period-end hierarchy for goal membership. Retain the first accepted schedule for baseline, latest revision for adjusted work and confirmed session seconds for execution. Exclude stretch items. A day without a schedule has no accepted target. Prior to publication, the first published allocation can be a labelled comparison reference only. Unknown activity remains null. Count explicit zero in the known-day denominator. Show current remaining work for the selected commitments separately from dated evidence.
+
+Freeze each confirmed report with range, filters, timezone, applicable plan, generation time and source records. Corrections append successors. Follow-up and handoff identity follow that chain. Apply an operational proposal only against matching input and revision. The strategic path reuses the existing approval process. Keep normalized search state disposable, use FTS5 trigram when available and bound escaped LIKE for short or unsupported queries. Journal indexing is opt-in.

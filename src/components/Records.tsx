@@ -17,6 +17,11 @@ export function Editor({
     ([k]) =>
       !internal.includes(k) &&
       !(
+        t === "journal_entries" &&
+        ["mood", "energy"].includes(k) &&
+        prefs["journal_" + k] === 0
+      ) &&
+      !(
         t === "study_sessions" &&
         row.focus_session_id &&
         ["local_date", "start", "timezone", "duration_seconds"].includes(k)

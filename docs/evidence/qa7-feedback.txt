@@ -1,0 +1,68 @@
+QA7 targeted pass · Release Rust, SQLite and Chromium with bundled assets and the local IPC harness
+test a_exam_after_gap ... ok
+test annual_to_backup ... ok
+test archive_roundtrip ... ok
+test b_deadline_review_research ... ok
+test bounded_reviews_and_history ... ok
+test c_chapter_imbalance ... ok
+test compatible_measurement_series ... ok
+test complete_weeks_require_evidence ... ok
+test d_ninety_day_triage ... ok
+test drift ... ok
+test drift_simplex_properties ... ok
+test empty_isolated_restart ... ok
+test focus_checkpoint_and_distinct_exercises ... ok
+test g_shared_evidence ... ok
+test historical_and_temporary_targets ... ok
+test i_closed_loop_restore ... ok
+test interrupted ... ok
+test interrupted_restore_and_auto ... ok
+test interrupted_sqlite_writer ... ok
+test invalid_distribution_is_unknown ... ok
+test j_temporary_exception ... ok
+test journal_privacy ... ok
+test long_gap_recovery ... ok
+test migration_fails_atomically ... ok
+test outcome_trends_and_immutable_review ... ok
+test previous_releases_and_archives ... ok
+test qa2_problem_attempts_survive_schema_five ... ok
+test qa51_a_accounting_and_recombination ... ok
+test qa51_g_nested_legacy_and_reparent ... ok
+test qa51_h_publication_zone_and_review ... ok
+test qa51_h_same_day_reference_is_immutable ... ok
+test qa6_a_quick_session_accounting ... ok
+test qa6_c_incompatible_assessments ... ok
+test qa6_j_academic_chain ... ok
+test qa7_a_raw_ratios_and_thresholds ... ok
+test qa7_b_known_zero_missing_rest_pause ... ok
+test qa7_c_shared_fact_is_a_set ... ok
+test qa7_d_local_history_rebuild ... ok
+test qa7_e_review_successor_and_authorized_proposal ... ok
+test qa7_each_period_can_prepare_a_week_without_writing ... ok
+test qa7_f_two_week_restart ... ok
+test qa7_g_return_and_relink ... ok
+test qa7_h_private_search_and_rebuild ... ok
+test qa7_i_filters_and_review_parity ... ok
+test qa7_j_feedback_loop ... ok
+test recovery ... ok
+test recovery_edit_authorization_and_replay ... ok
+test restore_and_replay_linked_grades_across_policy_changes ... ok
+test review_calendar_outcomes ... ok
+test review_periods_and_atomic_followup ... ok
+test search_dashboard ... ok
+test silence_digest ... ok
+test two_calendar_windows_keep_strategy_and_distinct_exception_targets ... ok
+test upgrade_then_corrupt_checksum ... ok
+test weekly_capacity_and_atomic_replan ... ok
+B4 tests/ui.spec.ts:82 focus and quick capture
+B6 tests/ui.spec.ts:120 keyboard Persian capture and search
+B7 tests/ui.spec.ts:133 backup restore using typed confirmation
+B17 tests/ui.spec.ts:469 five review periods preview, save, reload and create exactly one follow-up
+B18 tests/ui.spec.ts:506 recovery shows the entire overdue set without modifying the workspace
+B21 tests/ui.spec.ts:596 dashboard opens the actual deadline and changes the report range without writing
+B35 tests/ui.spec.ts:1331 weekly preview identifies the original commitment after its fixed cutoff moves
+B51 tests/ui.spec.ts:2541 QA7 weekly draft, confirmation and correction retain one follow-up
+B52 tests/ui.spec.ts:2570 QA7 private journal search, settings and Unicode export
+B53 tests/ui.spec.ts:2608 QA7 filtered report table and CSV use one recorded source
+B54 tests/ui.spec.ts:2659 QA7 manual return preserves the checkpoint and starts focus
+Vitest · V5 escaped Persian review, V6 spreadsheet safety, configured period boundaries and both tests/feedback.test.ts cases for typed CSV parity and RTL snapshot exports passed.

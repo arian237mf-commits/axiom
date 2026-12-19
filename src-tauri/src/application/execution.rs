@@ -783,6 +783,7 @@ impl Service<'_> {
             } else {
                 "task_id"
             }] = b["id"].clone();
+            data["attribution_json"] = json!(self.slot_attribution(&data)?.to_string());
             self.put("daily_plan_items", &V::Null, data, "Committed")?;
         }
         Ok(id)

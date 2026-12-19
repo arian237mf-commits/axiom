@@ -362,6 +362,16 @@ export function Planner({
       >
         {tr("پیشنهاد", "Generate proposal")}
       </button>
+      {recover && p && (
+        <button
+          onClick={() => {
+            change({});
+            show(undefined);
+          }}
+        >
+          {tr("لغو پیشنهاد بازگشت", "Cancel recovery preview")}
+        </button>
+      )}
       {p && (
         <>
           {week ? (

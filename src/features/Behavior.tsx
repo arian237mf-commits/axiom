@@ -1,14 +1,15 @@
 import { useState, useEffect } from "react";
 import { useApp, Field, type Row } from "../app/context";
 import { Records } from "../components/Records";
-import { Planner, TaskList, shift } from "./Execution";
+import { Planner, TaskList } from "./Execution";
 import { Export } from "../components/Tools";
 import { periodStart } from "../contracts/period";
-import { printableReview } from "../contracts/review";
+import { reviewMarkdown, printableReview } from "../contracts/review";
 import { download } from "../components/Files";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { SessionTools } from "./Academic";
+import { DecisionSupport, DayLog, Handoff } from "./Feedback";
+import { FileLinks, SessionTools } from "./Academic";
 export function Timer() {
   const { state, run, tr, l, edit, rows, notify } = useApp(),
     focus = state.focus;
@@ -289,7 +290,9 @@ export function Summary({ report: r }: { report: Row }) {
         {[
           [
             tr("دقیقه ثبت‌شده", "Recorded minutes"),
-            d.seconds ? +(d.seconds / 60).toFixed(1) : "—",
+            d.seconds || r.totals?.actual_seconds === 0
+              ? +(d.seconds / 60).toFixed(1)
+              : "—",
           ],
           [tr("خروجی", "Outputs"), r.outputs],
           [
@@ -321,8 +324,8 @@ export function Summary({ report: r }: { report: Row }) {
       {r.filtered && (
         <p>
           {tr(
-            "فیلتر فقط بر زمان و خروجی‌های ثبت‌شده اثر می‌گذارد. برنامه، تکمیل، مرور و سررسیدها مربوط به کل محیط‌اند.",
-            "The filter applies to time and outputs. Plans, completions, reviews and deadlines cover the whole workspace.",
+            "هر رکورد مرتبط یک‌بار شمرده می‌شود. اختلاف سهم به دادهٔ همهٔ حوزه‌ها نیاز دارد.",
+            "The filter includes linked records once. Allocation drift needs all areas and is unavailable in a subset.",
           )}
         </p>
       )}
@@ -414,6 +417,26 @@ export function Reviews() {
     to: state.today,
   });
   const [preview, show] = useState<Row>();
+  const [savedDraft, markDraft] = useState(false);
+  function resume(form: Row) {
+    set(form);
+    show(undefined);
+    markDraft(false);
+    window.scrollTo({ top: 0 });
+  }
+  async function save(skip: boolean) {
+    if (
+      await run("record_review", {
+        ...d,
+        skip,
+        source_revision: preview?.source_revision,
+      })
+    ) {
+      set({ kind: d.kind, from: d.from, to: d.to });
+      show(undefined);
+      markDraft(false);
+    }
+  }
   return (
     <>
       <section>
@@ -422,7 +445,7 @@ export function Reviews() {
             kind: "daily|weekly|monthly|quarterly|annual",
             from: "date",
             to: "date",
-            notes: "text",
+            ...(d.kind === "daily" ? {} : { notes: "text", obstacles: "text" }),
             decisions: "text",
             next_action: "text",
             next_date: "date",
@@ -436,12 +459,57 @@ export function Reviews() {
                 const cfg = { ...d, [k]: v };
                 if ((k === "kind" || k === "to") && cfg.to)
                   cfg.from = periodStart(cfg.to, cfg.kind, state.settings);
+                if (["kind", "from", "to"].includes(k)) {
+                  delete cfg.previous_id;
+                  delete cfg.followup_id;
+                }
                 set(cfg);
+                markDraft(false);
                 show(undefined);
               }}
             />
           ))}
         </div>
+        <details>
+          <summary>{tr("دامنهٔ گزارش", "Report scope")}</summary>
+          {["area", "goal"].map((k) => (
+            <Field
+              key={k}
+              name={k}
+              kind={k === "area" ? "@life_areas" : "@goals"}
+              value={d[k]}
+              onChange={(v) => {
+                set({ ...d, [k]: v, previous_id: null, followup_id: null });
+                show(undefined);
+                markDraft(false);
+              }}
+            />
+          ))}
+        </details>
+        {d.kind === "daily" && (
+          <details>
+            <summary>{tr("جزئیات اختیاری", "Optional details")}</summary>
+            {["notes", "obstacles"].map((k) => (
+              <Field
+                key={k}
+                name={k}
+                value={d[k]}
+                onChange={(v) => set({ ...d, [k]: v })}
+              />
+            ))}
+          </details>
+        )}
+        <button
+          onClick={async () => {
+            if (await run("review_draft", d)) {
+              markDraft(true);
+              show(undefined);
+            }
+          }}
+        >
+          {tr("ذخیرهٔ پیش‌نویس", "Save draft")}
+        </button>
+        {savedDraft && <output>{tr("ذخیره شد", "Draft saved")}</output>}
         <button
           onClick={async () => show(await run("review_summary", d, true))}
         >
@@ -450,32 +518,13 @@ export function Reviews() {
         {preview && (
           <>
             <Summary report={preview} />
-            {preview.risks.map((x: Row) => (
-              <p key={x.id}>
-                {x.title} · {x.due_date} ·{" "}
-                {x.coverage < 1
-                  ? tr("شواهد ناکافی", "Incomplete evidence")
-                  : tr("هدف هنوز محقق نشده", "Target outstanding")}
-              </p>
-            ))}
+            <DecisionSupport r={preview} />
             {preview.unresolved.map((x: Row) => (
               <p key={x.id}>
                 {tr("تعهد باز", "Open commitment")} · {x.title} · {x.due_date}
               </p>
             ))}
-            <details>
-              <summary>
-                {tr("پیشنهاد برای هفته بعد", "Propose next week")}
-              </summary>
-              <Planner
-                weekly
-                date={shift(
-                  periodStart(state.today, "weekly", state.settings),
-                  7,
-                )}
-              />
-            </details>
-            {d.next_action && (
+            {d.next_action && !d.followup_id && (
               <label>
                 <input
                   type="checkbox"
@@ -491,18 +540,28 @@ export function Reviews() {
                 · {d.next_action}
               </label>
             )}
+            {d.create_followup && !d.followup_id && (
+              <Field
+                name="estimated_minutes"
+                kind="positive"
+                value={d.minutes}
+                onChange={(v) => set({ ...d, minutes: v })}
+              />
+            )}
+            {d.followup_id && (
+              <p>
+                {tr(
+                  "کار پیگیری قبلی حفظ می‌شود.",
+                  "The existing follow-up is retained.",
+                )}{" "}
+                {d.followup_id}
+              </p>
+            )}
             <div className="line">
-              <button
-                className="primary"
-                onClick={async () => {
-                  if (await run("record_review", d)) show(undefined);
-                }}
-              >
+              <button className="primary" onClick={() => save(false)}>
                 {tr("ثبت نسخه", "Save snapshot")}
               </button>
-              <button
-                onClick={() => run("record_review", { ...d, skip: true })}
-              >
+              <button onClick={() => save(true)}>
                 {tr("رد کردن", "Skip")}
               </button>
               <button onClick={() => go("goals")}>{l("goals")}</button>
@@ -511,11 +570,63 @@ export function Reviews() {
           </>
         )}
       </section>
+      {state.review_drafts?.map((r: Row) => {
+        const data = JSON.parse(r.data_json);
+        return (
+          <button key={r.id} onClick={() => resume(data)}>
+            {tr("ادامهٔ پیش‌نویس", "Resume draft")} · {l(data.kind)} · {data.to}
+          </button>
+        );
+      })}
+      {state.pending_reviews?.map((r: Row) => (
+        <section key={r.id}>
+          <p>
+            {tr("بازبینی برنامه‌ریزی‌شده", "Scheduled review")} · {l(r.kind)} ·{" "}
+            {r.next_date} · {r.next_action}
+          </p>
+          <button
+            onClick={() =>
+              resume({
+                kind: r.kind,
+                to: r.next_date,
+                from: periodStart(r.next_date, r.kind, state.settings),
+              })
+            }
+          >
+            {tr("انجام یا رد بازبینی", "Review or skip")}
+          </button>
+        </section>
+      ))}
       <Records
         t="periodic_reviews"
         custom={(r) => (
           <>
+            <h3>
+              {l(r.kind)} · {r.range_end} · v{r.version_no || 1} · {l(r.status)}
+            </h3>
             <Summary report={JSON.parse(r.snapshot_json)} />
+            <DecisionSupport r={JSON.parse(r.snapshot_json)} />
+            <button
+              onClick={() => {
+                const snap = JSON.parse(r.snapshot_json);
+                resume({
+                  kind: r.kind,
+                  from: r.range_start,
+                  to: r.range_end,
+                  previous_id: r.id,
+                  notes: r.notes,
+                  obstacles: r.obstacles,
+                  decisions: r.decisions,
+                  next_date: r.next_date,
+                  next_action: r.next_action,
+                  followup_id: r.followup_id,
+                  ...snap.filters,
+                });
+              }}
+            >
+              {tr("اصلاح در نسخهٔ تازه", "Correct in new version")}
+            </button>
+            {r.status === "confirmed" && <Handoff review={r} />}
             {JSON.parse(r.snapshot_json).unresolved?.map((x: Row) => (
               <p key={x.id}>
                 {tr("تعهد باز", "Open commitment")} · {x.title} · {x.due_date}
@@ -527,21 +638,7 @@ export function Reviews() {
               {tr("نسخه چاپی", "Print version")} · HTML ↓
             </button>
             <button
-              onClick={() =>
-                download(
-                  "review.md",
-                  "# " +
-                    r.kind +
-                    " · " +
-                    r.range_start +
-                    " – " +
-                    r.range_end +
-                    "\n\n" +
-                    [r.notes, r.decisions, r.next_action].join("\n\n") +
-                    "\n\n" +
-                    r.snapshot_json,
-                )
-              }
+              onClick={() => download("review.md", reviewMarkdown(r, fa))}
             >
               Markdown ↓
             </button>
@@ -552,13 +649,68 @@ export function Reviews() {
   );
 }
 export function Recovery() {
-  const { state, tr, rows, go, run } = useApp();
+  const { state, tr, rows, go, run, edit, l } = useApp();
   const last = state.navigation?.previous;
   const step = state.navigation?.restart_step;
   return (
     <>
       <section>
         <h2>{tr("بازگشت آرام", "Return at your own pace")}</h2>
+        <DayLog />
+        <button onClick={() => edit("study_sessions")}>
+          {tr("ثبت مطالعهٔ گزارش‌نشده", "Log missed study")}
+        </button>
+        {state.pause ? (
+          <div>
+            <p>
+              {state.pause.reason} · {state.pause.start_date} –{" "}
+              {state.pause.end_date ?? "…"}
+            </p>
+            <button
+              onClick={() => run("return_from_pause", { id: state.pause.id })}
+            >
+              {tr("بازگشت امروز", "Return today")}
+            </button>
+          </div>
+        ) : (
+          <div className="line">
+            {["illness", "vacation"].map((reason) => (
+              <button
+                key={reason}
+                onClick={() =>
+                  edit("interruptions", {
+                    status: "pause",
+                    start_date: state.today,
+                    reason: l(reason),
+                    excluded_from_consistency: 1,
+                  })
+                }
+              >
+                {l(reason)}
+              </button>
+            ))}
+          </div>
+        )}
+        {last?.resource_id && !last.resource_missing && (
+          <FileLinks owner="resources" id={last.resource_id} />
+        )}
+        {last?.id && <FileLinks owner="study_sessions" id={last.id} />}
+        {!!last?.project_closed && (
+          <p>
+            {tr(
+              "پروژه فعال نیست. ادامه به‌صورت مستقل خواهد بود.",
+              "The project is inactive. Continuing starts an independent session.",
+            )}
+          </p>
+        )}
+        {!!last?.resource_missing && (
+          <p>
+            {tr(
+              "منبع در زباله‌دان است. برای اتصال دوباره آن را بازگردانید.",
+              "Restore the deleted resource to relink it.",
+            )}
+          </p>
+        )}
         {state.report?.recover && (
           <p>
             {tr(
@@ -604,8 +756,17 @@ export function Recovery() {
                     if (
                       await run("start", {
                         mode: "quick",
-                        resource_id: last.resource_id,
+                        checkpoint_id: last.id,
+                        resource_id: last.resource_missing
+                          ? null
+                          : last.resource_id,
                         node_id: last.node_id,
+                        language_id: last.language_id,
+                        skill_id: last.skill_id,
+                        project_id: last.project_closed
+                          ? null
+                          : last.project_id,
+                        task_id: last.can_resume_task ? last.task_id : null,
                       })
                     )
                       go("focus");
@@ -619,7 +780,7 @@ export function Recovery() {
         )}
       </section>
       <Records t="interruptions" />
-      <Planner recover />
+      {!state.pause && <Planner recover />}
       <section>
         <h2>{tr("تاریخچه بازگشت", "Recovery history")}</h2>
         {state.recoveries?.map((r: Row) => (

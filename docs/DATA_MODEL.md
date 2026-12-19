@@ -1,3 +1,11 @@
+# Schema 9
+
+009_feedback_loop.sql adds nullable attribution to accepted items, reminder and follow-up continuity through versioned periodic reviews, checkpoint provenance, an interruption return day and an optional journal entry kind. Existing records remain valid. A unique successor prevents two corrections to the same version. A review action stores its confirmation fingerprint and target. Drafts and day observations have unique live period and date keys. No historical durations, observations or allocations are backfilled.
+
+Search and report sets use connection-local temporary tables. Reopening a restored database rebuilds the index on demand. A legacy schedule lacking saved attribution uses surviving links. Original daily estimates remain available independently of those links.
+
+---
+
 # Schema 8
 
 008_academic.sql adds optional session, language, exam, project and attachment fields. Only project action state is backfilled, from existing next-action text. Older study and proficiency fields remain unknown. The database enforces one live remediation per exam, one active idea-to-goal edge per pair and an ordered pair for distinct resource editions. Resource merges keep source metadata and move operational links in one transaction. Backups include each live managed file once.

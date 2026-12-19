@@ -5,7 +5,7 @@ use serde_json::json;
 #[test]
 fn empty_isolated_restart() {
     let mut a = Case::default();
-    assert_eq!(a.go("health", json!({}))["schema"], 8);
+    assert_eq!(a.go("health", json!({}))["schema"], 9);
     assert_eq!(a.list("tasks"), json!([]));
     let mut demo = App::open(a.root.path(), true).unwrap();
     assert_eq!(
@@ -54,7 +54,27 @@ fn upgrade_then_corrupt_checksum() {
     a.save("life_areas", json!({"title":"safe"}));
     let db = a.db();
     db.execute_batch(
-        "DROP INDEX live_cards_by_language;
+        "DROP INDEX search_changes;
+DROP INDEX assessment_period;
+DROP INDEX report_commitments;
+DROP INDEX study_goal_range;
+DROP INDEX review_period;
+DROP INDEX review_successor;
+DROP INDEX review_actions_key;
+DROP TABLE review_actions;
+DROP INDEX review_drafts_key;
+DROP TABLE review_drafts;
+DROP INDEX day_observations_key;
+DROP TABLE day_observations;
+ALTER TABLE journal_entries DROP COLUMN entry_kind;
+ALTER TABLE focus_contexts DROP COLUMN resumed_from;
+ALTER TABLE interruptions DROP COLUMN returned_on;
+ALTER TABLE daily_plan_items DROP COLUMN attribution_json;
+ALTER TABLE periodic_reviews DROP COLUMN followup_id;
+ALTER TABLE periodic_reviews DROP COLUMN obstacles;
+ALTER TABLE periodic_reviews DROP COLUMN version_no;
+ALTER TABLE periodic_reviews DROP COLUMN previous_id;
+DROP INDEX live_cards_by_language;
 DROP INDEX skill_assessments;
 DROP INDEX corrective_review_lookup;
 DROP INDEX attachment_references;
@@ -138,7 +158,7 @@ ALTER TABLE study_sessions DROP COLUMN continuation;",
     db.execute_batch("delete from migrations where version>=2;pragma user_version=1")
         .unwrap();
     a.restart();
-    assert_eq!(a.go("health", json!({}))["schema"], 8);
+    assert_eq!(a.go("health", json!({}))["schema"], 9);
     assert!(
         a.root
             .path()

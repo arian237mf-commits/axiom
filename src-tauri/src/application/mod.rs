@@ -2,8 +2,10 @@ pub(crate) mod files;
 use super::*;
 mod academic;
 mod allocation;
+mod analytics;
 pub(crate) mod dashboard;
 mod execution;
+mod feedback;
 mod focus;
 mod language;
 mod learning;
@@ -13,10 +15,12 @@ mod notifications;
 pub(crate) mod plans;
 mod reports;
 mod research;
+mod search;
 mod series;
 mod strategy;
 mod workload;
 const HIDDEN: &[&str] = &[
+    "returned_on",
     "execution_state",
     "due_at_ms",
     "completed_at_ms",
@@ -151,7 +155,15 @@ impl Service<'_> {
             result["atlas"] = self.atlas(&V::Null)?;
         }
 
+        if matches!(s(&p["route"]), "reviews" | "dashboard") {
+            result["pending_reviews"] = json!(self.pending_reviews()?);
+        }
+        if p["route"] == "reviews" {
+            result["review_drafts"]=json!(self.query("SELECT id,data_json FROM review_drafts WHERE deleted_at_ms IS NULL ORDER BY updated_at_ms DESC,id",&[])?);
+            result["can_propose"] = json!(self.series()?["active_version_id"].is_string());
+        }
         if p["route"] == "recovery" {
+            result["pause"]=self.one("SELECT id,start_date,end_date,reason FROM interruptions WHERE status='pause' AND deleted_at_ms IS NULL AND start_date<=?1 AND coalesce(end_date,?1)>=?1 ORDER BY start_date DESC,id LIMIT 1",&[json!(self.today)])?;
             result["overdue"] = json!(self.backlog()?);
             result["recoveries"]=json!(self.query("SELECT r.id,r.accepted_at_ms,json_extract(r.proposal_json,'$.input.date') day,json_array_length(r.input_snapshot_json) changes,count(i.id) committed,sum(t.status='done') completed FROM recovery_runs r LEFT JOIN daily_plan_items i ON i.daily_plan_id=json_extract(r.outcome_json,'$.day') AND i.task_id IS NOT NULL LEFT JOIN tasks t ON t.id=i.task_id GROUP BY r.id ORDER BY r.accepted_at_ms DESC,r.rowid DESC",&[])?);
         }
@@ -200,6 +212,14 @@ impl Service<'_> {
         } else {
             self.get(t, id)?
         };
+        if t == "journal_entries" {
+            for k in ["energy", "mood"] {
+                if self.settings[format!("journal_{k}")] == 0 {
+                    check(d[k].is_null() || d[k] == old[k], "DISABLED")?;
+                    d.as_object_mut().unwrap().remove(k);
+                }
+            }
+        }
         let mut event = "RecordSaved";
         if t == "life_areas"
             && !id.is_null()
@@ -357,6 +377,9 @@ impl Service<'_> {
                     "SETTINGS",
                 )?;
                 for (k, min, max) in [
+                    ("journal_mood", 0, 1),
+                    ("journal_energy", 0, 1),
+                    ("journal_search", 0, 1),
                     ("review_limit", 1, 200),
                     ("fresh_days", 1, 3650),
                     ("exam_days", 1, 365),
@@ -515,6 +538,10 @@ impl Service<'_> {
             }
             "archive_version" => self.archive_version(p),
             "record_review" => self.review_report(p),
+            "review_draft" => self.review_draft(p),
+            "apply_handoff" => self.handoff(p, true),
+            "day_observation" => self.day_observation(p),
+            "return_from_pause" => self.return_from_pause(&p["id"]),
             "recover" => self.recover(p),
             "reconcile" => self.reconcile(),
             "snooze" => self.snooze(p),

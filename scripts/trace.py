@@ -240,6 +240,15 @@ for key,(classification,checks,observed,open_work) in json.loads((doc/'audit.jso
     row[3]+=' · '+observed
     row[4]=open_work
 for key, modules in {
+    "ANA-01": "Home, Behavior, reports.rs, allocation.rs, analytics.rs, report_scope.sql, Feedback",
+    "ANA-02": "Home, Behavior, reports.rs, allocation.rs, Feedback, contracts/analytics.ts",
+    "ANA-04": "Home, Behavior, reports.rs, allocation.rs, analytics.rs, report_slots.sql",
+    "REV-01": "Behavior, Execution, reports.rs, strategy.rs, contracts/review.ts, feedback.rs, notifications.rs",
+    "REV-02": "Behavior, Execution, reports.rs, strategy.rs, contracts/review.ts, Feedback, feedback.rs",
+    "REV-03": "Behavior, Execution, reports.rs, strategy.rs, contracts/review.ts, Feedback, feedback.rs",
+    "REC-03": "Behavior, Execution, reports.rs, navigation.rs, focus.rs, feedback.rs, Feedback",
+    "JOUR-01": "Research, dashboard.rs, persistence/mod.rs, Settings, Records, search.rs",
+    "ENG-10": "application/, engines/, search.rs, analytics.rs, feedback.rs, Home",
     "STUDY-03": "Learning, learning.rs, Records, Academic, academic.rs, focus.rs",
     "STUDY-05": "Learning, learning.rs, Records, Academic, academic.rs, language.rs",
     "PROJ-04": "Research, ExperimentComparison, research.rs, execution.rs",
@@ -254,13 +263,13 @@ for key, modules in {
     rows[key][1]=modules
 preamble="""# AXIOM V1 implementation status
 
-QA6 migrates schemas 1 through 7 to schema 8. REQUIREMENTS_TRACEABILITY.md maps these rows to the requested audit classes and dependencies. RELEASE_READINESS.md lists every open item. Run python3 scripts/trace.py and python3 scripts/status.py after updating docs/audit.json.
+QA7 migrates schemas 1 through 8 to schema 9. REQUIREMENTS_TRACEABILITY.md maps these rows to the requested audit classes and dependencies. RELEASE_READINESS.md lists every open item. Run python3 scripts/trace.py and python3 scripts/status.py after updating docs/audit.json.
 
 **Release blocked.** No requirement has been waived. The specification in SPEC.md governs each row. A tested row means the named scenario passed at the stated layer. It does not certify packaged Windows behavior. Implemented means code exists and targeted verification is pending. In progress identifies partial implementation or partial evidence. Blocked identifies the next native check. Unlisted subcases remain unverified. No completion percentage is inferred.
 
 Feature names refer to src/features/*.tsx. App, styles, contracts and components are under src/. Rust services are in src-tauri/src/application/, with engines, persistence, desktop, sync and backup as siblings. For AT rows the code column identifies the owning feature. Shared forms and the IPC router also apply.
 
-Test names resolve to functions in src-tauri/tests. B1 to B50 refer to tests/ui.spec.ts in file order, V1 to V6 to tests/core.test.tsx. B5 is navigation and layout evidence only. PE and NSIS refer to the original cross-build. The hosted Windows check installs the MSVC package on Windows Server. It verifies process and database lifecycle. Its scope excludes desktop interaction on Windows 10 and 11. See TEST_REPORT.md and WINDOWS_QA.md for methods and pending checks.
+Test names resolve to functions in src-tauri/tests. B1 to B54 refer to tests/ui.spec.ts in file order, V1 to V6 to tests/core.test.tsx. B5 is navigation and layout evidence only. PE and NSIS refer to the original cross-build. The hosted Windows check installs the MSVC package on Windows Server. It verifies process and database lifecycle. Its scope excludes desktop interaction on Windows 10 and 11. See TEST_REPORT.md and WINDOWS_QA.md for methods and pending checks.
 
 Requirement | Status | Code | Test | Evidence | Blocker
 ---|---|---|---|---|---

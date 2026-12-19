@@ -82,7 +82,19 @@ impl Service<'_> {
                 "free" => 0,
                 _ => return Err(err("MODE")),
             };
+            let checkpoint = if p["checkpoint_id"].is_string() {
+                check(self.one("SELECT id FROM interruptions WHERE status='pause' AND deleted_at_ms IS NULL AND start_date<=?1 AND coalesce(end_date,?1)>=?1",&[json!(self.today)])?.is_null(),"PAUSED")?;
+                self.get("study_sessions", &p["checkpoint_id"])?
+            } else {
+                V::Null
+            };
             let mut area = p["area_id"].clone();
+            if area.is_null()
+                && checkpoint["area_id"].is_string()
+                && self.get("life_areas", &checkpoint["area_id"]).is_ok()
+            {
+                area = checkpoint["area_id"].clone();
+            }
             let mut project = p["project_id"].clone();
             let mut resource = p["resource_id"].clone();
             if !p["task_id"].is_null() {
@@ -110,7 +122,7 @@ impl Service<'_> {
             };
             self.validate_skill(&p["skill_id"], &language)?;
             let id=self.put("focus_sessions",&V::Null,json!({"task_id":p["task_id"],"area_id":area,"node_id":p["node_id"],"resource_id":resource,"mode":mode,"state":"running","started_at_ms":self.now,"confirmed_seconds":0,"unconfirmed_seconds":0,"heartbeat_at_ms":self.now,"start_request_id":self.req,"limit_seconds":limit}),"FocusStarted")?;
-            self.put("focus_contexts",&V::Null,json!({"session_id":id,"project_id":project,"language_id":language,"skill_id":p["skill_id"],"timezone":self.tz.to_string()}),"FocusContext")?;
+            self.put("focus_contexts",&V::Null,json!({"session_id":id,"resumed_from":p["checkpoint_id"],"project_id":project,"language_id":language,"skill_id":p["skill_id"],"timezone":self.tz.to_string()}),"FocusContext")?;
             self.segment(&id, "running", 0, p)?;
             return Ok(id);
         }
@@ -167,7 +179,7 @@ impl Service<'_> {
                         let start = n(&row["started_at_ms"]);
                         self.check_session(start, self.now, &V::Null)?;
                         let context = self.one(
-                            "SELECT timezone,language_id,project_id,skill_id FROM focus_contexts WHERE session_id=?",
+                            "SELECT timezone,language_id,project_id,skill_id,resumed_from FROM focus_contexts WHERE session_id=?",
                             std::slice::from_ref(id),
                         )?;
                         let tz = if context.is_null() {
@@ -181,12 +193,19 @@ impl Service<'_> {
                         } else {
                             self.get("tasks", &row["task_id"])?
                         };
+                        let prior=self.one("SELECT s.title,g.id goal_id FROM study_sessions s LEFT JOIN goals g ON g.id=s.goal_id AND g.deleted_at_ms IS NULL WHERE s.id=?",std::slice::from_ref(&context["resumed_from"]))?;
+                        let goal = if task["goal_id"].is_string() {
+                            &task["goal_id"]
+                        } else {
+                            &prior["goal_id"]
+                        };
                         let title = p["title"]
                             .as_str()
                             .filter(|x| !x.trim().is_empty())
                             .or(task["title"].as_str())
+                            .or(prior["title"].as_str())
                             .unwrap_or("Focus");
-                        self.put("study_sessions",&V::Null,json!({"title":title,"goal_id":task["goal_id"],"task_id":row["task_id"],"node_id":row["node_id"],"area_id":row["area_id"],"resource_id":row["resource_id"],"focus_session_id":id,"local_date":dt.date_naive(),"start":dt.format("%H:%M").to_string(),"start_at_ms":start,"end_at_ms":self.now,"duration_seconds":total,"timezone":tz.to_string(),"language_id":context["language_id"],"project_id":context["project_id"],"skill_id":context["skill_id"],"continuation":if p["complete"]==true{"finished"}else{p["continuation"].as_str().unwrap_or("continue")},"outcome":p["outcome"],"next_action":p["next_action"],"bookmark":p["bookmark"],"checklist":p["checklist"]}),"StudySessionFinished")?;
+                        self.put("study_sessions",&V::Null,json!({"title":title,"goal_id":goal,"task_id":row["task_id"],"node_id":row["node_id"],"area_id":row["area_id"],"resource_id":row["resource_id"],"focus_session_id":id,"local_date":dt.date_naive(),"start":dt.format("%H:%M").to_string(),"start_at_ms":start,"end_at_ms":self.now,"duration_seconds":total,"timezone":tz.to_string(),"language_id":context["language_id"],"project_id":context["project_id"],"skill_id":context["skill_id"],"continuation":if p["complete"]==true{"finished"}else{p["continuation"].as_str().unwrap_or("continue")},"outcome":p["outcome"],"next_action":p["next_action"],"bookmark":p["bookmark"],"checklist":p["checklist"]}),"StudySessionFinished")?;
                         if !row["resource_id"].is_null() && !p["bookmark"].is_null() {
                             self.put(
                                 "resources",

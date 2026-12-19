@@ -575,6 +575,9 @@ impl Service<'_> {
         match op {
             "publish" => check(base.is_null(), "CHANGE_REQUEST_REQUIRED")?,
             "request_change" => {
+                if p["review_doc"].is_object() {
+                    doc = p["review_doc"].clone();
+                }
                 check(
                     !base.is_null() && !s(&p["reason"]).trim().is_empty(),
                     "REASON",

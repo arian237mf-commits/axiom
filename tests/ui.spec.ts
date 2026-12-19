@@ -2538,3 +2538,159 @@ test("QA6 group editions and explicitly merge a duplicate", async ({
   ).toHaveCount(1);
   await expect(page.getByText(/Possible duplicate/)).toHaveCount(0);
 });
+test("QA7 weekly draft, confirmation and correction retain one follow-up", async ({
+  page,
+}) => {
+  await boot(page, "reviews");
+  const action = page.getByLabel("گام بعد", { exact: true }).first();
+  await action.fill("حل تمرین");
+  await page.getByRole("button", { name: "ذخیرهٔ پیش‌نویس" }).click();
+  await expect(
+    page.getByRole("button", { name: /ادامهٔ پیش‌نویس/ }),
+  ).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: /ادامهٔ پیش‌نویس/ }).click();
+  await expect(action).toHaveValue("حل تمرین");
+  const preview = page
+    .getByRole("button", { name: "پیش‌نمایش", exact: true })
+    .first();
+  const save = page.getByRole("button", { name: "ثبت نسخه", exact: true });
+  await preview.click();
+  await page.getByLabel(/ایجاد کار پیگیری/).check();
+  await save.click();
+  await page.getByRole("button", { name: "اصلاح در نسخهٔ تازه" }).click();
+  await page.getByLabel("تصمیم‌ها", { exact: true }).first().fill("تغییر");
+  await preview.click();
+  await save.click();
+  await expect(page.getByRole("button", { name: /نسخه چاپی/ })).toHaveCount(2);
+  expect(
+    (await requestService(page, "list", { table: "tasks" })).items,
+  ).toHaveLength(1);
+});
+test("QA7 private journal search, settings and Unicode export", async ({
+  page,
+}) => {
+  await boot(page, "journal");
+  await requestService(page, "settings", {
+    locale: "en",
+    timezone: "UTC",
+    calendar: "gregory",
+    journal_energy: 1,
+    journal_mood: 0,
+    journal_search: 0,
+  });
+  const text = "كِتاب ۱۲ عَرَبِيّ Private";
+  await requestService(page, "save", {
+    table: "journal_entries",
+    data: {
+      title: text,
+      body_md: "**یادداشت**",
+      energy: "0",
+      local_date: "2026-01-02",
+      entry_kind: "independent",
+    },
+  });
+  await page.reload();
+  await page.getByLabel("Search private entries").fill("کتاب 12");
+  const file = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Export matching entries/ }).click();
+  const fs = await import("node:fs/promises");
+  const entries = JSON.parse(
+    await fs.readFile(await (await file).path(), "utf8"),
+  );
+  expect(entries[0].title).toBe(text);
+  await page.getByRole("button", { name: /2026-01-02 ·/ }).click();
+  const modal = page.getByRole("dialog");
+  await expect(modal.getByLabel("Energy")).toHaveValue("0");
+  await expect(modal.getByLabel("Mood")).toHaveCount(0);
+  expect(await requestService(page, "search", { q: "کتاب" })).toEqual([]);
+});
+test("QA7 filtered report table and CSV use one recorded source", async ({
+  page,
+}) => {
+  await boot(page, "analytics");
+  await requestService(page, "settings", {
+    locale: "en",
+    timezone: "UTC",
+    calendar: "gregory",
+  });
+  const today = (await requestService(page, "state", { route: "analytics" }))
+    .today;
+  const area = await requestService(page, "save", {
+    table: "life_areas",
+    data: { title: "جبر عَرَبِيّ" },
+  });
+  for (const [i, id] of [area, null].entries())
+    await requestService(page, "save", {
+      table: "study_sessions",
+      data: {
+        local_date: today,
+        title: "Proof",
+        area_id: id,
+        start: "0" + i + ":00",
+        duration_seconds: 300,
+      },
+    });
+  await page.reload();
+  await page.locator("main select").first().selectOption(area);
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await expect(
+    page.locator("main p").filter({ hasText: area }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("table", { name: /Duration by area/ }),
+  ).toContainText("300");
+  const file = page.waitForEvent("download");
+  await page.getByRole("button", { name: /All report fields/ }).click();
+  const fs = await import("node:fs/promises");
+  const csv = await fs.readFile(await (await file).path(), "utf8");
+  const rows = (await import("papaparse")).default.parse<
+    Record<string, string>
+  >(csv, { header: true }).data;
+  expect(rows.find((r) => r.path === "totals.actual_seconds")).toMatchObject({
+    value: "300",
+    unit: "s",
+    area_filter: area,
+  });
+  expect(rows.filter((r) => r.path.match(/^activity\.\d+\.id$/))).toHaveLength(
+    1,
+  );
+});
+test("QA7 manual return preserves the checkpoint and starts focus", async ({
+  page,
+}) => {
+  await boot(page, "recovery");
+  await requestService(page, "settings", {
+    locale: "en",
+    timezone: "UTC",
+    calendar: "gregory",
+  });
+  const today = (await requestService(page, "state", { route: "recovery" }))
+    .today;
+  await requestService(page, "save", {
+    table: "study_sessions",
+    data: {
+      local_date: "2025-01-01",
+      title: "Interrupted",
+      bookmark: "Chapter nine",
+      start: "11:00",
+      duration_seconds: 450,
+      continuation: "paused",
+    },
+  });
+  await requestService(page, "save", {
+    table: "interruptions",
+    data: { reason: "Vacation", status: "pause", start_date: today },
+  });
+  await page.reload();
+  await expect(page.getByText(/Chapter nine/).first()).toBeVisible();
+  await page.getByRole("button", { name: "Return today" }).click();
+  await page
+    .getByRole("button", { name: "Continue from last checkpoint" })
+    .click();
+  await expect(page).toHaveURL(/#\/focus/);
+  const rows = (await requestService(page, "list", { table: "study_sessions" }))
+    .items;
+  expect(rows).toHaveLength(1);
+  expect(rows[0].bookmark).toBe("Chapter nine");
+});

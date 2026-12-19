@@ -1,3 +1,18 @@
+# QA7 · analytics and feedback
+
+One targeted run on QA6 ff12aac plus the QA7 changes. [Captured evidence](evidence/qa7-feedback.txt) covers 55 release Rust tests, five selected Vitest cases and 11 Chromium workflows with real IPC and disposable SQLite profiles. All passed. Migrations and archive restores covered schemas 1–8. TypeScript, ESLint, Prettier, rustfmt, Vite and the evidence ledger passed. Vite warned about a main chunk over 500 kB. Clippy flagged a single-item loop, then a test digit separator. Both were fixed. Two targeted Clippy retries, affected-file formatting and two reminder cases passed on the final code.
+
+| Fixture | Observed invariant |
+| --- | --- |
+| A–C | 1,680 planned minutes, 82,800 confirmed seconds. Duration ratios 82.14% total, 33.33% analysis and 225% ML. One recorded plus one explicit zero gives 50% known-day activity. Missing, holiday and pause remained distinct. Shared time counted once. |
+| D–E | Tehran publication day persisted across a Los Angeles timezone change and a later capacity change. Corrected weekly evidence created version 2 with one follow-up and a pending strategic request. |
+| F–G | Fourteen expired occurrences retired on confirmation. The partial task retained 15 minutes and the fixed exam survived. Vacation return and relink preserved the prior bookmark. |
+| H–J | Opt-out, linked private entries, edit, pagination, backup restore and filtered report parity passed. The academic chain retained the original review and accepted day through handoff, interruption and continuation. |
+
+B17 exercises five periods. B51 types one next action, previews, checks follow-up and confirms, with additional save and resume steps for the draft. An unmodified current weekly range needs two buttons and no mandatory text. This is interaction evidence only. REV-01 still needs actual human timing. REV-03 needs Persian WebView2 print layout qualification on Windows. B54 covers manual return in Chromium, and G uses real local file moves and service-level relinking. No native picker test or installer build was run.
+
+---
+
 # QA6 · learning, projects and resources
 
 One affected-systems pass from QA5.1 de50537. Initial Rust compilation stopped at E0624 before tests. After changing assessment history visibility to crate scope, only blocked Clippy, release tests and harness compilation were retried. TypeScript and the Vite build, ESLint, Prettier, Rust formatting, Clippy with warnings denied and the Windows GNU x64 desktop type check passed. No installer or benchmark.

@@ -1,7 +1,7 @@
 import type { RecordData } from "./api";
 
 // Export ordinary text in a self-contained document. Never interpret journal or user HTML.
-export function printableReview(entry: RecordData, fa: boolean) {
+function reviewParts(entry: RecordData, fa: boolean) {
   const r = JSON.parse(entry.snapshot_json);
   const text = (v: unknown) =>
     String(v ?? "—")
@@ -15,7 +15,9 @@ export function printableReview(entry: RecordData, fa: boolean) {
   const fields = [
     [
       tr("دقیقه ثبت‌شده", "Logged minutes"),
-      (r.distribution.seconds / 60).toFixed(1),
+      r.totals?.actual_seconds === null
+        ? "—"
+        : (r.distribution.seconds / 60).toFixed(1),
     ],
     [tr("خروجی‌ها", "Outputs"), r.outputs],
     [tr("مرور", "Reviews"), r.review_count],
@@ -25,11 +27,33 @@ export function printableReview(entry: RecordData, fa: boolean) {
         ? (100 * r.distribution.drift).toFixed(1) + "%"
         : tr("داده کافی نیست", "Insufficient data"),
     ],
+    [tr("نسخهٔ برنامه", "Plan version"), r.version],
+    [tr("نسخهٔ بازبینی", "Review revision"), entry.version_no ?? 1],
+    [tr("منطقهٔ زمانی", "Time zone"), r.timezone],
+    [tr("دقایق برنامهٔ اول", "Accepted minutes"), r.totals?.baseline_minutes],
+    [tr("دقایق بازنگری‌شده", "Adjusted minutes"), r.totals?.adjusted_minutes],
+    [tr("روزهای بدون گزارش", "Unlogged days"), r.consistency?.unknown],
+    [tr("موانع", "Obstacles"), entry.obstacles],
     [tr("یادداشت", "Notes"), entry.notes],
     [tr("تصمیم‌ها", "Decisions"), entry.decisions],
     [tr("اقدام بعدی", "Next action"), entry.next_action],
     [tr("تاریخ بعدی", "Next review"), entry.next_date],
   ];
+  for (const [key, title] of [
+    ["risks", tr("ریسک", "Risk")],
+    ["deadlines", tr("موعد", "Deadline")],
+    ["upcoming", tr("پیش رو", "Upcoming")],
+    ["unresolved", tr("تعهد", "Commitment")],
+    ["outstanding", tr("مرور باز", "Review due")],
+  ]) {
+    for (const item of r[key] ?? [])
+      fields.push([
+        title,
+        [item.title, item.due_date, item.reasons?.join(", ")]
+          .filter(Boolean)
+          .join(" · "),
+      ]);
+  }
   const table = [
     tr("تاریخ", "Day"),
     tr("مبنای دقیقه", "Baseline min"),
@@ -37,6 +61,43 @@ export function printableReview(entry: RecordData, fa: boolean) {
     tr("عملکرد", "Actual min"),
     tr("خروجی‌ها", "Outputs"),
   ];
+  return { fields, heading, table, r, text };
+}
+export function reviewMarkdown(entry: RecordData, fa: boolean) {
+  const { fields, heading, table, r, text } = reviewParts(entry, fa);
+  const safe = (v: unknown) =>
+    text(v)
+      .replace(/[\\`*_{}[\]()!|#>~]/g, "\\$&")
+      .replace(/\r?\n/g, "<br>");
+  const line = (cells: unknown[]) => "| " + cells.map(safe).join(" | ") + " |";
+  const daily = r.series.map((d: RecordData) =>
+    line([
+      d.day,
+      d.base,
+      d.adjusted,
+      d.seconds == null ? null : (d.seconds / 60).toFixed(1),
+      d.outputs,
+    ]),
+  );
+  const dir = fa ? "rtl" : "ltr";
+  return [
+    "# AXIOM · " + heading,
+    "",
+    '<div dir="' + dir + '">',
+    "",
+    safe(r.from) + " – " + safe(r.to),
+    "",
+    ...fields.map(([k, v]) => "- **" + safe(k) + "** · " + safe(v)),
+    "",
+    line(table),
+    "| --- | --- | --- | --- | --- |",
+    ...daily,
+    "",
+    "</div>",
+  ].join("\n");
+}
+export function printableReview(entry: RecordData, fa: boolean) {
+  const { fields, heading, table, r, text } = reviewParts(entry, fa);
   return (
     '<!doctype html><html lang="' +
     (fa ? "fa" : "en") +
@@ -52,7 +113,10 @@ export function printableReview(entry: RecordData, fa: boolean) {
     text(r.to) +
     "</bdi></p><dl>" +
     fields
-      .map(([k, v]) => "<dt>" + text(k) + "</dt><dd>" + text(v) + "</dd>")
+      .map(
+        ([k, v]) =>
+          "<dt>" + text(k) + '</dt><dd dir="auto">' + text(v) + "</dd>",
+      )
       .join("") +
     "</dl><table><thead><tr>" +
     table.map((k) => "<th>" + k + "</th>").join("") +

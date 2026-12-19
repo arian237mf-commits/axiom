@@ -37,7 +37,7 @@ A verified case applies to the named layer and inputs. A route sweep proves navi
 """+render(matrix))
 counts=Counter(r[1] for r in matrix)
 unresolved=[r for r in matrix if r[1]!='COMPLETE_VERIFIED']
-write('RELEASE_READINESS.md',"""# QA6 · release blocked
+write('RELEASE_READINESS.md',"""# QA7 · release blocked
 
 NFR-03 remains open. See PERFORMANCE_REPORT.md for the hosted sample. TCP snapshots cannot establish offline compliance. The following register covers every unverified, partial, blocked or defective identifier.
 
@@ -45,12 +45,12 @@ NFR-03 remains open. See PERFORMANCE_REPORT.md for the hosted sample. TCP snapsh
 native=[r for r in unresolved if r[1]=='ENVIRONMENT_BLOCKED']
 other=[r for r in unresolved if r[1]!='ENVIRONMENT_BLOCKED']
 passed=[r for r in matrix if r[0].startswith('AT-') and r[1]=='COMPLETE_VERIFIED']
-write('FUNCTIONAL_BLOCKERS.md',"""# QA6 · functional and verification gaps
+write('FUNCTIONAL_BLOCKERS.md',"""# QA7 · functional and verification gaps
 
 Rows that require implementation, regression work, defect resolution or additional product-level evidence. A mixed functional and platform gap stays here. COMPLETE_UNVERIFIED means verification remains. A verification gap is not in itself a demonstrated failure. The separate environment list contains only rows assigned ENVIRONMENT_BLOCKED.
 
 """+render(other))
-write('ENVIRONMENT_BLOCKERS.md',"""# QA6 · environment-only qualification gaps
+write('ENVIRONMENT_BLOCKERS.md',"""# QA7 · environment-only qualification gaps
 
 These rows require an interactive Windows environment, controlled network, hardware or a native client test matrix beyond the hosted Server smoke test. The classification indicates the next blocking check. It cannot establish that the behavior will pass. See WINDOWS_QA.md for the manual procedure.
 

@@ -1,3 +1,13 @@
+# QA7 feedback commands
+
+- Read `report` or `review_summary` with inclusive ISO `from`, `to` and optional `area`, `goal` IDs. Read `review_snapshot` by ID. A null ratio means insufficient data or a missing denominator.
+- Save `review_draft` by kind and dates. Confirm or skip with `record_review`. The UI binds the preview revision and sends the predecessor on correction. A linked follow-up survives correction.
+- Read `preview_handoff` with `review_id`, `action` (week or change) and `input`. Send the same fields, `proposal.fingerprint` and `confirm=true` to `apply_handoff`. A change creates a pending request only.
+- Write `day_observation` with date and zero, unlogged, holiday or unknown. Use `return_from_pause` by ID and `start` with `checkpoint_id` to continue.
+- Read `search` by q and optional date, area, status and zero-based offset, 80 hits per page. Use `resolve_hit` with entity and ID, `rebuild_search` for reindexing and `journal` with optional q and date for explicit private browsing and export.
+
+---
+
 # QA6 additions
 
 Read skill_report and assessment_history with inclusive ISO from/to. Use history with table/id. Write correct_duration with id, seconds and reason, session_review with id, and corrective_review with assessment id, title and minutes. A save may supply correction_reason outside data. Read card_export, preview cards with card_preview and confirm card_import using resolution keep or metadata.

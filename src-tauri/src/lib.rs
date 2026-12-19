@@ -246,9 +246,14 @@ impl App {
  result["series"]=report["series"].clone();
  if days>0 {result["mean"]=json!((seconds+30*days)/(60*days));result["weekly"]=json!((seconds*7+30*days)/(60*days));} result
  },
+ "preview_handoff"=>a.handoff(p,false)?,
+ "review_snapshot"=>a.get("periodic_reviews",&p["id"])?,
  "review_summary"=>a.review_summary(p)?,
  "list"=>a.page(p)?,"search"=>a.search(p)?,"record"=>{let t=s(&p["table"]);check(CATALOG[t]["internal"]==false,"TABLE")?;a.get(t,&p["id"])?},"dashboard"=>a.dashboard(p)?,
  "health"=>health(&tx)?,
+ "rebuild_search"=>a.rebuild_search()?,
+ "resolve_hit"=>a.resolve_hit(p)?,
+ "journal"=>a.journal(p)?,
  "history"=>a.record_history(p)?,
  "card_preview"=>a.card_import(p,false)?,
  "card_export"=>a.export_cards()?,

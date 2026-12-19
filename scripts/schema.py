@@ -159,4 +159,28 @@ sql.extend([
  "CREATE INDEX live_cards_by_language ON flashcards(language_id) WHERE deleted_at_ms IS NULL;"
 ])
 Path('src-tauri/migrations/008_academic.sql').write_text('\n'.join(sql)+'\n')
+# Append-only confirmed feedback, mutable drafts and explicit day observations.
+sql=[]
+for owner, extras in {
+ 'periodic_reviews':'previous_id:@periodic_reviews version_no:positive obstacles followup_id:@tasks',
+ 'daily_plan_items':'attribution_json:json',
+ 'interruptions':'returned_on:date',
+ 'focus_contexts':'resumed_from:@study_sessions',
+ 'journal_entries':'entry_kind:daily|independent',
+}.items():
+ private('_columns',extras)
+ columns=sql.pop().splitlines()[6:-1]
+ catalog[owner]['fields'].update(catalog.pop('_columns')['fields'])
+ for column in columns:sql.append(f"ALTER TABLE {owner} ADD COLUMN {column.strip().rstrip(',')};")
+private('day_observations','local_date!:date state!:zero|holiday|unlogged|unknown',unique='local_date')
+private('review_drafts','kind! range_start!:date range_end!:date data_json!:json',unique='kind,range_start,range_end')
+private('review_actions','review_id!:@periodic_reviews kind!:week|change target! result_json!:json',unique='review_id,kind')
+sql += [
+ 'CREATE UNIQUE INDEX review_successor ON periodic_reviews(previous_id) WHERE previous_id IS NOT NULL;',
+ 'CREATE INDEX review_period ON periodic_reviews(kind,range_start,range_end,reviewed_at_ms);',
+ 'CREATE INDEX study_goal_range ON study_sessions(goal_id,local_date) WHERE deleted_at_ms IS NULL;',
+ 'CREATE INDEX report_commitments ON daily_plan_items(daily_plan_id,planned_status);',
+ 'CREATE INDEX assessment_period ON assessments(assessed_date,node_id);',
+ 'CREATE INDEX search_changes ON sync_events(entity_type,device_seq,entity_id);']
+Path('src-tauri/migrations/009_feedback_loop.sql').write_text('\n'.join(sql)+'\n')
 Path('src/contracts/catalog.json').write_text(json.dumps(catalog,indent=2)+'\n')

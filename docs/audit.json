@@ -156,16 +156,16 @@
     "Exercise Windows file selection, cancelled picker, native repair and reparse-point rejection on Windows 10 and 11"
   ],
   "ANA-02": [
-    "PARTIAL",
-    "outcome_trends_and_immutable_review, compatible_measurement_series, c_chapter_imbalance, f_versioned_restoration",
-    "Compatible score and experiment trends, chapter imbalance and historical goals",
-    "Complete milestone and chapter timelines with equivalent CSV and accessible tabular views"
+    "COMPLETE_VERIFIED",
+    "outcome_trends_and_immutable_review, compatible_measurement_series, c_chapter_imbalance, f_versioned_restoration, qa7_a_raw_ratios_and_thresholds, qa7_i_filters_and_review_parity, B53",
+    "Compatible score and experiment trends, chapter imbalance and historical goals · Milestone, chapter, score, interruption and activity tables with scoped, unit-bearing CSV and source identifiers",
+    "—"
   ],
   "REV-02": [
-    "PARTIAL",
-    "outcome_trends_and_immutable_review, review_periods_and_atomic_followup, B17, f_versioned_restoration",
-    "Dated scores, risks, unresolved items and explicit follow-ups with review snapshots",
-    "Verify the full risk narrative and guided strategic change proposal from a corrected historical review"
+    "COMPLETE_VERIFIED",
+    "outcome_trends_and_immutable_review, review_periods_and_atomic_followup, B17, f_versioned_restoration, qa7_e_review_successor_and_authorized_proposal, qa7_i_filters_and_review_parity, qa7_j_feedback_loop, B51",
+    "Dated scores, risks, unresolved items and explicit follow-ups with review snapshots · Due and overdue risks, missing information, prior period and append-only corrections. Strategic handoff produces a pending change request",
+    "—"
   ],
   "ANA-03": [
     "COMPLETE_VERIFIED",
@@ -174,16 +174,16 @@
     "—"
   ],
   "ANA-04": [
-    "PARTIAL",
-    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown, j_temporary_exception, B36, two_calendar_windows_keep_strategy_and_distinct_exception_targets",
-    "Separate dated baseline and exception shares reconstructed from raw history. Two publication dates and exceptions reproduced in three time zones",
-    "Check fallback targets for unanchored days when a publication close to midnight moves across a date boundary"
+    "COMPLETE_VERIFIED",
+    "historical_and_temporary_targets, drift_simplex_properties, invalid_distribution_is_unknown, j_temporary_exception, B36, two_calendar_windows_keep_strategy_and_distinct_exception_targets, qa7_d_local_history_rebuild, qa7_j_feedback_loop",
+    "Separate dated baseline and exception shares reconstructed from raw history. Two publication dates and exceptions reproduced in three time zones · Local publication dates, original and revised targets, accepted schedule attribution and corrected activity survive reconstruction",
+    "—"
   ],
   "REV-01": [
     "COMPLETE_UNVERIFIED",
-    "period.test.ts, outcome_trends_and_immutable_review, review_periods_and_atomic_followup, B17",
-    "Five periods preview and save through the UI and reload with only one selected follow-up. Skip tested in service",
-    "Verify review timing target, reminder continuity and field count in actual usage"
+    "period.test.ts, outcome_trends_and_immutable_review, review_periods_and_atomic_followup, B17, qa7_e_review_successor_and_authorized_proposal, qa7_each_period_can_prepare_a_week_without_writing, B51",
+    "Five periods preview and save through the UI and reload with only one selected follow-up. Skip tested in service · Draft resumption, optional obstacles, reminder deduplication and overdue skip. Weekly preview and confirmation require no mandatory free text",
+    "Observe the weekly 5–10 minute target with real participants. Automated interactions do not establish human timing"
   ],
   "REC-01": [
     "COMPLETE_VERIFIED",
@@ -384,22 +384,22 @@
     "—"
   ],
   "ANA-01": [
-    "PARTIAL",
-    "compatible_measurement_series, g_shared_evidence",
-    "Independent time, outcome and evidence series and shared-source rollups",
-    "Align all linked goal filters with workspace-level denominators and exports"
+    "COMPLETE_VERIFIED",
+    "compatible_measurement_series, g_shared_evidence, qa7_a_raw_ratios_and_thresholds, qa7_b_known_zero_missing_rest_pause, qa7_c_shared_fact_is_a_set, qa7_i_filters_and_review_parity, B53",
+    "Independent time, outcome and evidence series and shared-source rollups · Filtered commitments, duration, output, coverage, reviews and known-day denominators. Shared sessions count once",
+    "—"
   ],
   "REV-03": [
-    "PARTIAL",
-    "review_periods_and_atomic_followup, B17, B11",
-    "Skip is explicit. A week proposal can be requested from a review",
-    "Verify next-week handoff from each review and Persian print layout in WebView2"
+    "ENVIRONMENT_BLOCKED",
+    "review_periods_and_atomic_followup, B17, B11, qa7_each_period_can_prepare_a_week_without_writing, qa7_j_feedback_loop, V5, B51",
+    "Skip is explicit. A week proposal can be requested from a review · All five periods preview a week, stale input fails, repeated confirmation preserves accepted days. HTML and Markdown use a shared RTL snapshot",
+    "Inspect RTL and mixed text pagination in Windows WebView2 print preview and actual print output"
   ],
   "REC-03": [
-    "PARTIAL",
-    "i_closed_loop_restore, focus_checkpoint_and_distinct_exercises, recovery_edit_authorization_and_replay",
-    "Recovery day, event, progress and saved bookmark survive restart. A stale preview fails",
-    "Verify the full pause, resume and checkpoint opening workflow with relocated files"
+    "COMPLETE_VERIFIED",
+    "i_closed_loop_restore, focus_checkpoint_and_distinct_exercises, recovery_edit_authorization_and_replay, qa7_b_known_zero_missing_rest_pause, qa7_f_two_week_restart, qa7_g_return_and_relink, qa7_j_feedback_loop, B54",
+    "Recovery day, event, progress and saved bookmark survive restart. A stale preview fails · Two-week triage, explicit vacation return, relocated file and checkpoint continuation with the same session history",
+    "—"
   ],
   "WIN-03": [
     "ENVIRONMENT_BLOCKED",
@@ -456,10 +456,10 @@
     "—"
   ],
   "ENG-10": [
-    "PARTIAL",
-    "review_periods_and_atomic_followup, B17, B16",
-    "Five period types, historical context and full-atlas lookup beyond page one",
-    "Verify full-text indexing, record-level deep links and all filtered report fields"
+    "COMPLETE_VERIFIED",
+    "review_periods_and_atomic_followup, B17, B16, qa7_h_private_search_and_rebuild, qa7_i_filters_and_review_parity, B52, B53, previous_releases_and_archives",
+    "Five period types, historical context and full-atlas lookup beyond page one · Normalized paged index, edit and restore refresh, exact link resolution and snapshot parity",
+    "—"
   ],
   "NFR-08": [
     "PARTIAL",
@@ -603,6 +603,12 @@
     "COMPLETE_VERIFIED",
     "qa6_e_skill_evidence",
     "Independent self-report, assessment provenance, optional CEFR and linked audio sample without inferred proficiency",
+    "—"
+  ],
+  "JOUR-01": [
+    "COMPLETE_VERIFIED",
+    "qa7_h_private_search_and_rebuild, B52",
+    "Daily and independent entries, optional mood and energy, linked records and private matching export with global search disabled",
     "—"
   ]
 }

@@ -63,7 +63,7 @@ impl Service<'_> {
                 .one("SELECT id FROM daily_plans LIMIT 1", &[])?
                 .is_object()
             {
-                let summary = self.report(&json!({}))?;
+                let summary = self.report(&json!({"summary_only":true}))?;
                 if summary["recover"] == true {
                     self.reminder("recovery", "recovery", self.now)?;
                 }
@@ -75,15 +75,11 @@ impl Service<'_> {
             if self.review_allowance(self.today)? > 0 && !self.queue()?.is_empty() {
                 self.reminder("review", "review_items", self.now)?;
             }
-            for (table, kind, clause) in [
-                (
-                    "tasks",
-                    "task",
-                    "status NOT IN ('done','cancelled') AND due_date=?1 AND due_at_ms IS NULL AND coalesce(snoozed_until,'')<=?1 AND NOT EXISTS(SELECT 1 FROM recurrence_rules r WHERE r.task_id=tasks.id AND r.deleted_at_ms IS NULL)",
-                ),
-                ("periodic_reviews", "checkin", "next_date=?"),
-            ] {
-                if self.one(&format!("SELECT id FROM {table} WHERE deleted_at_ms IS NULL AND {clause} LIMIT 1"),&[json!(self.today)])?.is_object(){self.reminder(kind,table,self.now)?;}
+            if !self.pending_reviews()?.is_empty() {
+                self.reminder("checkin", "periodic_reviews", self.now)?;
+            }
+            if self.one("SELECT id FROM tasks WHERE deleted_at_ms IS NULL AND status NOT IN ('done','cancelled') AND due_date=?1 AND due_at_ms IS NULL AND coalesce(snoozed_until,'')<=?1 AND NOT EXISTS(SELECT 1 FROM recurrence_rules r WHERE r.task_id=tasks.id AND r.deleted_at_ms IS NULL) LIMIT 1",&[json!(self.today)])?.is_object(){
+                self.reminder("task","tasks",self.now)?;
             }
         }
         let mut next = self.now + 60000;
@@ -116,6 +112,7 @@ impl Service<'_> {
         let sent=n(&self.one("SELECT count(distinct dispatched_at_ms) c FROM reminders WHERE dispatched_at_ms>=? AND kind!='timer' AND status!='expired'",&[json!(start)])?["c"]);
         let mut digest = vec![];
         for row in self.query("SELECT * FROM reminders WHERE status IN ('pending','snoozed') AND coalesce(snooze_until_ms,due_at_ms)<=? ORDER BY kind='timer' DESC,coalesce(snooze_until_ms,due_at_ms),id LIMIT 200",&[json!(self.now)])?{
+ if row["kind"]=="checkin" && self.pending_reviews()?.is_empty(){self.put("reminders",&row["id"],json!({"status":"cancelled"}),"CheckinResolved")?;continue;}
  if row["kind"]=="task" && row["target_ref"]!="tasks" && self.one("SELECT id FROM tasks WHERE id=? AND due_at_ms=? AND deleted_at_ms IS NULL AND status NOT IN ('done','cancelled') AND coalesce(snoozed_until,'')<=?", &[row["target_ref"].clone(),row["due_at_ms"].clone(),json!(self.today)])?.is_null(){
  self.put("reminders",&row["id"],json!({"status":"cancelled"}),"TaskReminderCancelled")?;
  continue;

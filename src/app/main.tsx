@@ -292,6 +292,7 @@ function Shell() {
       options: [
         ...new Set([
           "life_areas",
+          ...(route === "reviews" ? ["goals"] : []),
           ...(route === "focus" ? ["projects", "languages"] : []),
           ...optionsFor(tables),
         ]),

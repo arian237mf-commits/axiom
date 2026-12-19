@@ -18,52 +18,6 @@ pub fn normalize(q: &str) -> String {
         .join(" ")
 }
 impl Service<'_> {
-    pub(crate) fn search(&self, p: &V) -> R<V> {
-        let q = normalize(s(&p["q"]));
-        check(!q.is_empty() && q.len() < 512, "QUERY")?;
-        let mut hits = vec![];
-        for (t, route, field, body) in [
-            ("tasks", "today", "title", "description"),
-            ("goals", "goals", "title", "why"),
-            ("ideas", "ideas", "title", "body_md"),
-            ("notes", "study", "title", "body_md"),
-            ("knowledge_nodes", "knowledge", "title", "description_md"),
-            ("journal_entries", "journal", "title", "body_md"),
-            ("resources", "resources", "title", "author"),
-            ("projects", "projects", "title", "problem"),
-            ("flashcards", "languages", "front", "back"),
-            ("calendar_events", "calendar", "title", "kind"),
-            ("experiments", "projects", "title", "hypothesis"),
-            ("visions", "roadmap", "title", "why"),
-            ("problem_records", "study", "title", "attempt_md"),
-        ] {
-            if t == "journal_entries" && self.settings["journal_search"] != 1 {
-                continue;
-            }
-            let mut sql = format!(
-                "SELECT id,{field} title,'{route}' route,'{t}' AS entity FROM {t} WHERE deleted_at_ms IS NULL AND instr(normalize({field}||' '||coalesce({body},'')),?)>0"
-            );
-            let mut args = vec![json!(q)];
-            for (key, col) in [
-                ("area", "area_id"),
-                ("status", "status"),
-                ("date", "due_date"),
-            ] {
-                if !p[key].is_null() && !s(&p[key]).is_empty() {
-                    if CATALOG[t]["fields"][col].is_null() {
-                        sql.push_str(" AND 0");
-                    } else {
-                        sql.push_str(&format!(" AND {col}=?"));
-                        args.push(p[key].clone());
-                    }
-                }
-            }
-            sql.push_str(" ORDER BY updated_at_ms DESC,id LIMIT 20");
-            hits.extend(self.query(&sql, &args)?);
-        }
-        hits.truncate(80);
-        Ok(json!(hits))
-    }
     pub(crate) fn dashboard(&self, p: &V) -> R<V> {
         let series = self.series()?;
         let active = &series["active_version_id"];

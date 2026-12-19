@@ -78,7 +78,10 @@ impl Service<'_> {
         if alignment["drift"].is_null() {
             unknown.push("alignment");
         }
-        let last=self.one("SELECT id,title,local_date,next_action,bookmark,task_id,resource_id,node_id FROM study_sessions WHERE deleted_at_ms IS NULL ORDER BY end_at_ms DESC,id LIMIT 1",&[])?;
+        let last=self.one("SELECT s.id,s.title,s.local_date,s.next_action,s.bookmark,s.task_id,s.resource_id,k.id node_id,s.project_id,l.id language_id,CASE WHEN l.id IS NOT NULL THEN sk.id END skill_id,s.continuation,
+ CASE WHEN p.deleted_at_ms IS NOT NULL OR p.status IN ('archived','completed','paused') THEN 1 ELSE 0 END project_closed,
+ CASE WHEN r.deleted_at_ms IS NOT NULL THEN 1 ELSE 0 END resource_missing,
+ EXISTS(SELECT 1 FROM tasks t WHERE t.id=s.task_id AND t.deleted_at_ms IS NULL AND t.status IN ('todo','in_progress') AND (p.id IS NULL OR p.status='active') AND p.deleted_at_ms IS NULL) can_resume_task FROM study_sessions s LEFT JOIN knowledge_nodes k ON k.id=s.node_id AND k.deleted_at_ms IS NULL LEFT JOIN languages l ON l.id=s.language_id AND l.deleted_at_ms IS NULL LEFT JOIN language_skills sk ON sk.id=s.skill_id AND sk.deleted_at_ms IS NULL LEFT JOIN projects p ON p.id=s.project_id LEFT JOIN resources r ON r.id=s.resource_id WHERE s.deleted_at_ms IS NULL AND coalesce(s.continuation,'')<>'finished' ORDER BY s.end_at_ms DESC,s.id LIMIT 1",&[])?;
         if !list(&report["series"]).iter().any(|d| n(&d["seconds"]) > 0) {
             unknown.push("activity");
         }
