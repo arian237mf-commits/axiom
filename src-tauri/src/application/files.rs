@@ -14,7 +14,7 @@ fn owner_column(owner: &str) -> R<&'static str> {
 pub(crate) fn checked_path(path: &Path) -> R<()> {
     checked_local(path, false)
 }
-fn checked_local(path: &Path, folder: bool) -> R<()> {
+pub(crate) fn checked_local(path: &Path, folder: bool) -> R<()> {
     check(
         path.is_absolute() && !path.to_string_lossy().starts_with("\\\\"),
         "PATH",
@@ -88,7 +88,7 @@ impl App {
             let path = entry.path();
             checked_path(&path)?;
             // Only collect detached copies AXIOM owns, never unknown or linked files.
-            let eligible:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM attachments WHERE managed=1 AND relative_path=?1 AND deleted_at_ms IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM attachments WHERE (relative_path=?1 AND deleted_at_ms IS NULL) OR external_path=?2 COLLATE NOCASE)",rusqlite::params![name,path.to_str().ok_or(err("PATH"))?],|r|r.get(0))?;
+            let eligible:bool=tx.query_row("SELECT (EXISTS(SELECT 1 FROM attachments WHERE managed=1 AND relative_path=?1 AND deleted_at_ms IS NOT NULL) OR EXISTS(SELECT 1 FROM sync_events WHERE entity_type='attachments' AND operation='delete' AND json_extract(payload_json,'$.managed_blob')=?1)) AND NOT EXISTS(SELECT 1 FROM attachments WHERE (relative_path=?1 AND deleted_at_ms IS NULL) OR external_path=?2 COLLATE NOCASE)",rusqlite::params![name,path.to_str().ok_or(err("PATH"))?],|r|r.get(0))?;
             if eligible && name.starts_with(&fingerprint(&path)?.0) {
                 fs::remove_file(path)?;
                 removed += 1;
@@ -192,7 +192,13 @@ impl App {
         let dir = self.root.join("attachments");
         checked_local(&dir, true)?;
         check(
-            managed || !path.canonicalize()?.starts_with(dir.canonicalize()?),
+            managed || {
+                let canonical = path.canonicalize()?;
+                let parent = self.root.parent().ok_or(err("PATH"))?.canonicalize()?;
+                !["production", "demo"]
+                    .iter()
+                    .any(|workspace| canonical.starts_with(parent.join(workspace)))
+            },
             "PATH",
         )?;
         let mut staged = None;

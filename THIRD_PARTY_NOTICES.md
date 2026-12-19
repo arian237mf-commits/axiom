@@ -46,7 +46,7 @@ adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | LICENSE-0BSD, LICENSE-APACHE, LICEN
 ahash | 0.8.17 | MIT OR Apache-2.0 | LICENSE-APACHE, LICENSE-MIT
 aho-corasick | 1.1.5 | Unlicense OR MIT | COPYING, LICENSE-MIT
 alloc-no-stdlib | 3.0.0 | BSD-3-Clause | LICENSE
-alloc-stdlib | 0.3.0 | BSD-3-Clause | Check upstream
+alloc-stdlib | 0.3.0 | BSD-3-Clause | [BSD-3-Clause](https://github.com/dropbox/rust-alloc-no-stdlib/blob/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE)
 allocator-api2 | 0.2.22 | MIT OR Apache-2.0 | LICENSE-APACHE, LICENSE-MIT
 anyhow | 1.0.105 | MIT OR Apache-2.0 | LICENSE-APACHE, LICENSE-MIT
 auto-launch | 0.6.1 | MIT | LICENSE
@@ -217,7 +217,7 @@ same-file | 1.0.6 | Unlicense/MIT | COPYING, LICENSE-MIT
 schemars | 0.8.22 | MIT | LICENSE
 schemars_derive | 0.8.22 | MIT | LICENSE
 scopeguard | 1.2.0 | MIT OR Apache-2.0 | LICENSE-APACHE, LICENSE-MIT
-selectors | 0.41.0 | MPL-2.0 | Check upstream
+selectors | 0.41.0 | MPL-2.0 | [MPL-2.0](https://www.mozilla.org/MPL/2.0/)
 semver | 1.0.28 | MIT OR Apache-2.0 | LICENSE-APACHE, LICENSE-MIT
 serde | 1.0.230 | MIT OR Apache-2.0 | LICENSE-APACHE, LICENSE-MIT
 serde-untagged | 0.1.9 | MIT OR Apache-2.0 | LICENSE-APACHE, LICENSE-MIT
@@ -290,14 +290,14 @@ urlpattern | 0.6.0 | MIT | LICENSE
 utf8_iter | 1.1.0 | Apache-2.0 OR MIT | LICENSE-APACHE, LICENSE-MIT
 utf_types | 1.0.0 | Apache-2.0 OR MIT | LICENSE-APACHE, LICENSE-MIT
 uuid | 1.29.3 | Apache-2.0 OR MIT | LICENSE-APACHE, LICENSE-MIT
-uuid-simd | 0.8.0 | MIT | Check upstream
-vsimd | 0.8.0 | MIT | Check upstream
+uuid-simd | 0.8.0 | MIT | [MIT](https://github.com/Nugine/simd/blob/d74c030d9dc4f3cae02146d1f497ff62726ef09a/LICENSE)
+vsimd | 0.8.0 | MIT | [MIT](https://github.com/Nugine/simd/blob/d74c030d9dc4f3cae02146d1f497ff62726ef09a/LICENSE)
 walkdir | 2.5.1 | Unlicense/MIT | COPYING, LICENSE-MIT
 web-time | 1.1.0 | MIT OR Apache-2.0 | LICENSE-APACHE, LICENSE-MIT
 web_atoms | 0.3.0 | MIT OR Apache-2.0 | LICENSE-APACHE, LICENSE-MIT
-webview2-com | 0.39.1 | MIT | Check upstream
-webview2-com-macros | 0.8.1 | MIT | Check upstream
-webview2-com-sys | 0.39.1 | MIT | Check upstream
+webview2-com | 0.39.1 | MIT | [MIT](https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE)
+webview2-com-macros | 0.8.1 | MIT | [MIT](https://github.com/wravery/webview2-rs/blob/dffa41a8a46d3f5565eefbff2de57d38d399f158/LICENSE)
+webview2-com-sys | 0.39.1 | MIT | [MIT](https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE)
 winapi-util | 0.1.11 | Unlicense OR MIT | COPYING, LICENSE-MIT
 window-vibrancy | 0.8.1 | Apache-2.0 OR MIT | LICENSE-APACHE, LICENSE-MIT, LICENSE.spdx
 windows | 0.62.2 | MIT OR Apache-2.0 | license-apache-2.0, license-mit

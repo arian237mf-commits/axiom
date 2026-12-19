@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useApp, Field, type Row } from "../app/context";
+import { api } from "../contracts/api";
+import defaults from "../contracts/preferences.json";
 import { NativeSettings } from "../app/native";
 import { Data } from "./Data";
 import { Records } from "../components/Records";
@@ -20,6 +22,8 @@ const fields: Record<string, string> = {
   journal_search: "bool",
   journal_mood: "bool",
   journal_energy: "bool",
+  daily_capacity: "int",
+  weekly_capacity: "int",
   delay_hours: "int",
   project_cap: "positive",
   idea_days: "int",
@@ -55,47 +59,22 @@ const fields: Record<string, string> = {
   keep_months: "positive",
 };
 export function Settings() {
-  const { prefs, tr, run } = useApp();
-  const defaults: Row = {
-    locale: "fa",
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    theme: "light",
-    calendar: "persian",
-    week_start: 6,
-    weights: [0.3, 0.25, 0.2, 0.15, 0.1],
-    font_size: 15,
-    auto_backup: 1,
-    journal_mood: 1,
-    journal_energy: 1,
-    keep_days: 7,
-    keep_weeks: 4,
-    keep_months: 3,
-    quick_key: "Ctrl+Alt+A",
-    focus_key: "Ctrl+Alt+F",
-    notifications: 1,
-    morning: "09:00",
-    quiet_start: "22:00",
-    quiet_end: "08:00",
-    confirmed_courses: "",
-    exam_days: 21,
-    review_limit: 20,
-    fresh_days: 90,
-    review_days: "1,3,7,14,30,60,90,180",
-    window_days: 7,
-    daily_limit: 5,
-    delay_hours: 72,
-    project_cap: 1,
-    idea_days: 7,
-    sample_minutes: 120,
-    sample_days: 3,
-    drift_info: 15,
-    drift_review: 25,
-    recovery_days: 3,
-    reserve_bp: 1500,
-    pomodoro: 25,
-    break_minutes: 5,
-  };
-  const [d, set] = useState<Row>({ ...defaults, ...prefs });
+  const { prefs, tr, run, l, go, state } = useApp();
+  const [d, set] = useState<Row>({ ...prefs });
+  const [choice, choose] = useState("pomodoro"),
+    [typed, write] = useState("");
+  async function reset(all: boolean) {
+    if (
+      await run(
+        "reset_settings",
+        all ? { all, confirm: typed } : { keys: [choice] },
+      )
+    ) {
+      const result = await api("state", { route: "settings" });
+      set(result.settings);
+      write("");
+    }
+  }
   return (
     <>
       <section>
@@ -110,6 +89,59 @@ export function Settings() {
             "Preview defaults · save to apply",
           )}
         </button>
+        <details>
+          <summary>{tr("بازنشانی ترجیحات", "Reset preferences")}</summary>
+          <p>
+            {tr(
+              "رکوردها و برنامهٔ سالانه حفظ می‌شوند. تغییرات ذخیره‌نشده کنار گذاشته می‌شوند.",
+              "Records and the annual plan are preserved. Unsaved edits will be discarded.",
+            )}
+          </p>
+          <label htmlFor="reset-key">{tr("گزینه", "Preference")}</label>
+          <select
+            id="reset-key"
+            value={choice}
+            onChange={(e) => choose(e.target.value)}
+          >
+            {Object.keys(defaults).map((k) => (
+              <option key={k} value={k}>
+                {l(k)}
+              </option>
+            ))}
+          </select>
+          <button onClick={() => reset(false)}>
+            {tr("بازنشانی گزینه", "Reset selected preference")}
+          </button>
+          <label>
+            {tr("برای بازنشانی همه بنویسید", "To reset all preferences type")}{" "}
+            DEFAULTS
+            <input value={typed} onChange={(e) => write(e.target.value)} />
+          </label>
+          <button disabled={typed !== "DEFAULTS"} onClick={() => reset(true)}>
+            {tr("بازنشانی همهٔ ترجیحات", "Reset all preferences")}
+          </button>
+        </details>
+        <details>
+          <summary>
+            {tr("ظرفیت و سهم حوزه‌ها", "Capacity and allocation")}
+          </summary>
+          <p>
+            {tr(
+              "سقف روز و هفته بر حسب دقیقه است. مقدار خالی سقف اضافی ایجاد نمی‌کند. برای تغییر سهم مصوب درخواست تغییر لازم است.",
+              "Daily and weekly limits use minutes. Leave blank for no extra cap. Published allocations require an approved change.",
+            )}
+          </p>
+          {state.shares?.map((a: Row) => (
+            <p key={a.title}>
+              {a.title} · {a.target_bp / 100}%
+            </p>
+          ))}
+          <button onClick={() => go("goals")}>
+            {state.strategy_locked
+              ? tr("درخواست تغییر", "Request change")
+              : l("goals")}
+          </button>
+        </details>
         <form
           className="form"
           onSubmit={(e) => {

@@ -397,6 +397,7 @@ impl Service<'_> {
             .filter_map(|v| v["daily_cap_minutes"].as_i64())
             .chain(interruption["capacity_override"].as_i64())
             .chain(p["cap"].as_i64())
+            .chain(self.settings["daily_capacity"].as_i64())
             .min()
             .map(|v| (v - used).max(0))
             .unwrap_or(max);
@@ -472,6 +473,10 @@ impl Service<'_> {
                 .as_i64()
                 .map_or(cap, |limit| cap.min((limit - used).max(0)))
         };
+        let budget = budget
+            .into_iter()
+            .chain(self.settings["weekly_capacity"].as_i64())
+            .min();
         let weekly = budget
             .into_iter()
             .chain(p["weekly_cap"].as_i64())

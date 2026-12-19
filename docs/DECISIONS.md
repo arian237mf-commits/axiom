@@ -144,3 +144,9 @@ Store original card sides and compare NFC pairs within one language. Snapshot sk
 Select sets of source IDs before aggregation. Use the period-end hierarchy for goal membership. Retain the first accepted schedule for baseline, latest revision for adjusted work and confirmed session seconds for execution. Exclude stretch items. A day without a schedule has no accepted target. Prior to publication, the first published allocation can be a labelled comparison reference only. Unknown activity remains null. Count explicit zero in the known-day denominator. Show current remaining work for the selected commitments separately from dated evidence.
 
 Freeze each confirmed report with range, filters, timezone, applicable plan, generation time and source records. Corrections append successors. Follow-up and handoff identity follow that chain. Apply an operational proposal only against matching input and revision. The strategic path reuses the existing approval process. Keep normalized search state disposable, use FTS5 trigram when available and bound escaped LIKE for short or unsupported queries. Journal indexing is opt-in.
+
+## 036 • QA7.1 snapshot and replay boundaries
+
+Use one pinned SQLite read transaction for counts, file selection and the backup API under the application coordinator. A second connection's uncommitted WAL changes must remain invisible. Only verified, locally catalogued daily archives with unchanged hashes qualify for pruning. Take the union of newest distinct local dates, ISO weeks and calendar months, keeping the new archive and pending secondary copies. Same-volume detection cannot identify every partition of a physical disk.
+
+Keep per-device sequence high-water marks in workspace-local config across replacement. Preserve old receipt ambiguity. Settings defaults are projected from one document without creating history on open. Reset writes preferences only. Data ZIPs are unencrypted. Linked files retain metadata only.

@@ -127,14 +127,41 @@ async fn dispatch(
 ) -> ResultV {
     main_only(&window)?;
     let store = state.inner().clone();
+    // Progress and cancellation cannot wait behind the transaction they control.
+    if matches!(request.op.as_str(), "backup_status" | "cancel_backup") {
+        let job = window.state::<axiom::BackupControl>();
+        if request.op == "backup_status" {
+            return job.status().map_err(|e| json!(e));
+        }
+        job.cancel(request.payload["id"].as_str().unwrap_or_default())
+            .map_err(|e| json!(e))?;
+        return Ok(json!(true));
+    }
     let write = request.expected_revision.is_some();
-    let settings = (request.op == "settings").then(|| request.payload.clone());
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        store
-            .lock()
-            .map_err(|_| err())?
-            .run(request)
-            .map_err(|e| json!(e))
+    let refresh = matches!(
+        request.op.as_str(),
+        "settings" | "reset_settings" | "workspace" | "replace"
+    );
+    let (result, settings) = tauri::async_runtime::spawn_blocking(move || {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let mut app = loop {
+            match store.try_lock() {
+                Ok(app) => break app,
+                Err(std::sync::TryLockError::WouldBlock)
+                    if std::time::Instant::now() < deadline =>
+                {
+                    std::thread::sleep(std::time::Duration::from_millis(20))
+                }
+                _ => return Err(json!({"code":"BUSY"})),
+            }
+        };
+        let value = app.run(request).map_err(|e| json!(e))?;
+        let prefs = if refresh {
+            Some(app.run(query("state", json!({}))).map_err(|e| json!(e))?["settings"].clone())
+        } else {
+            None
+        };
+        Ok((value, prefs))
     })
     .await
     .map_err(|_| err())??;
@@ -276,10 +303,7 @@ async fn archive_file(window: WebviewWindow, action: String, name: String) -> Re
             if action != "destination" {
                 app.set_mirror(directory.as_deref()).map_err(|e| json!(e))?;
             }
-            return app
-                .mirror()
-                .map(|path| json!({"path":path}))
-                .map_err(|e| json!(e));
+            return app.destination().map_err(|e| json!(e));
         }
         let dialog = window.dialog().file().add_filter("AXIOM ZIP", &["zip"]);
         if action == "import" {
@@ -326,6 +350,7 @@ pub fn run() {
                 .run(query("state", json!({})))
                 .map_err(|e| std::io::Error::other(e.code))?["settings"]
                 .clone();
+            app.manage(db.backup_control());
             let store = Arc::new(Mutex::new(db));
             app.manage(store.clone());
             let (wake, rx) = mpsc::sync_channel(1);

@@ -1,3 +1,11 @@
+# QA7.1 local data commands
+
+- Read `state` for the settings route to obtain merged preferences and published allocation context. Write `reset_settings` with `keys` or with `all: true` and confirmation DEFAULTS. Preference document version 2 uses the existing schema 9 table.
+- Read `storage`, `trash_list` and `audit` (offset in rows), and `dependencies` by table and ID. Purge requires DELETE, the current revision, a verified backup and explicit `detach_files` when eligible. From production only, `remove_demo` requires DELETE DEMO.
+- Read `backup_status` outside the desktop writer lock. Send the current job ID to `cancel_backup` before finalization. Use `retry_mirror` to resend pending daily archives. The restore UI passes the exact preview's `archive_sha256` to `replace`.
+- `diagnostics` returns application, SQLite and schema versions, integrity, OS and architecture. `portable_export` returns JSON text with catalog rows and plan keys. Use EXPORT or explicitly request journal inclusion with EXPORT PRIVATE. File bytes, command receipts and event logs require a full ZIP.
+- On LEGACY_RECEIPT inspect the restored records before submitting an intentional new command with a fresh UUID. Never retry automatically or assign a historical payload digest by inference.
+
 # QA7 feedback commands
 
 - Read `report` or `review_summary` with inclusive ISO `from`, `to` and optional `area`, `goal` IDs. Read `review_snapshot` by ID. A null ratio means insufficient data or a missing denominator.

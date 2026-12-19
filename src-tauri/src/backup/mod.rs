@@ -1,5 +1,9 @@
 use super::*;
+mod control;
+mod retention;
 use application::files::{checked_path, fingerprint};
+pub use control::BackupControl;
+use control::{Job, space};
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Seek, SeekFrom, Write};
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
@@ -25,6 +29,12 @@ struct Manifest {
     app: String,
     created: i64,
     files: Vec<Entry>,
+    #[serde(default)]
+    counts: Option<V>,
+    #[serde(default)]
+    workspace: Option<String>,
+    #[serde(default)]
+    timezone: Option<String>,
 }
 pub(crate) fn allowed(name: &str) -> bool {
     if matches!(name, "manifest.json" | DB) {
@@ -51,6 +61,43 @@ fn schema(db: &Db) -> R<Vec<V>> {
         "SELECT name,sql,type FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY name",
         &[],
     )
+}
+fn verify_managed(db: &Db, root: &Path) -> R<()> {
+    for f in rows(
+        db,
+        "SELECT DISTINCT relative_path,sha256,size_bytes FROM attachments WHERE managed=1 AND deleted_at_ms IS NULL",
+        &[],
+    )? {
+        let relative = format!("attachments/{}", s(&f["relative_path"]));
+        check(allowed(&relative), "PATH")?;
+        let path = root.join(relative);
+        checked_path(&path)?;
+        let (digest, size) = fingerprint(&path)?;
+        check(
+            f["sha256"] == digest && f["size_bytes"] == size,
+            "ATTACHMENT",
+        )?;
+    }
+    Ok(())
+}
+fn counts(db: &Db) -> R<V> {
+    let mut out = json!({});
+    for t in [
+        "tasks",
+        "study_sessions",
+        "assessments",
+        "projects",
+        "plan_versions",
+        "review_items",
+        "review_logs",
+        "periodic_reviews",
+        "journal_entries",
+        "attachments",
+        "sync_events",
+    ] {
+        out[t] = json!(scalar(db, &format!("SELECT count(*) FROM {t}"))?);
+    }
+    Ok(out)
 }
 fn inspect(dir: &Path, files: &[Entry], version: usize) -> R<V> {
     let db = Db::open_with_flags(dir.join(DB), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
@@ -148,12 +195,50 @@ fn inspect(dir: &Path, files: &[Entry], version: usize) -> R<V> {
             "ATTACHMENT",
         )?;
     }
+    check(
+        scalar(
+            &db,
+            "SELECT count(distinct relative_path) FROM attachments WHERE managed=1 AND deleted_at_ms IS NULL",
+        )? == files.len() as i64 - 1,
+        "MANIFEST",
+    )?;
+    for t in rows(
+        &db,
+        "SELECT value_json,schema_version FROM settings WHERE key='user'",
+        &[],
+    )? {
+        check(n(&t["schema_version"]) <= 2, "SETTINGS")?;
+        let prefs = application::preferences::upgrade(&parse(&t["value_json"])?)?;
+        application::preferences::validate(&prefs)?;
+    }
+    if version >= 4 {
+        check(
+            scalar(
+                &db,
+                "SELECT count(*) FROM receipt_digests WHERE length(digest)<>64 OR digest GLOB '*[^0-9a-f]*'",
+            )? == 0,
+            "HASH",
+        )?;
+    }
+    let legacy = if version >= 4 {
+        scalar(
+            &db,
+            "SELECT count(*) FROM receipts LEFT JOIN receipt_digests USING(request_id) WHERE digest IS NULL",
+        )?
+    } else {
+        scalar(&db, "SELECT count(*) FROM receipts")?
+    };
+    let dates = rows(
+        &db,
+        "SELECT min(local_date) first,max(local_date) last FROM study_sessions WHERE deleted_at_ms IS NULL",
+        &[],
+    )?;
     check(scalar(&db, "SELECT count(*) FROM devices")? == 1, "DEVICE")?;
     Ok(
-        json!({"tasks":scalar(&db,"SELECT count(*) FROM tasks WHERE deleted_at_ms IS NULL")?,"sessions":scalar(&db,"SELECT count(*) FROM study_sessions")?,"linked":scalar(&db,"SELECT count(*) FROM attachments WHERE managed=0 AND deleted_at_ms IS NULL")?,"files":files.len()-1,"revision":revision(&db)?}),
+        json!({"counts":counts(&db)?,"dates":dates[0],"legacy_receipts":legacy,"tasks":scalar(&db,"SELECT count(*) FROM tasks WHERE deleted_at_ms IS NULL")?,"sessions":scalar(&db,"SELECT count(*) FROM study_sessions")?,"linked":scalar(&db,"SELECT count(*) FROM attachments WHERE managed=0 AND deleted_at_ms IS NULL")?,"files":files.len()-1,"revision":revision(&db)?}),
     )
 }
-fn stage(root: &Path, path: &Path) -> R<(tempfile::TempDir, V)> {
+fn stage(root: &Path, path: &Path, job: Option<&Job>, upgrade: bool) -> R<(tempfile::TempDir, V)> {
     checked_path(path)?;
     check(path.metadata()?.len() <= MAX, "LIMIT")?;
     // V1 archives use one disk, no comment and a 32-bit end record. The ZIP
@@ -172,6 +257,10 @@ fn stage(root: &Path, path: &Path) -> R<(tempfile::TempDir, V)> {
     )?;
     input.rewind()?;
     let mut zip = ZipArchive::new(input)?;
+    check(
+        zip.central_directory_start() <= path.metadata()?.len(),
+        "ARCHIVE",
+    )?;
     check(count == zip.len(), "DUPLICATE")?;
     check((2..=LIMIT).contains(&zip.len()), "LIMIT")?;
     let dir = tempfile::Builder::new()
@@ -182,6 +271,22 @@ fn stage(root: &Path, path: &Path) -> R<(tempfile::TempDir, V)> {
     }
     let mut seen = HashSet::new();
     let mut remaining = MAX;
+    // Validate the complete directory before writing any member.
+    let mut offsets = HashSet::new();
+    for idx in 0..zip.len() {
+        let item = zip.by_index(idx)?;
+        check(
+            !item.encrypted()
+                && !item.is_symlink()
+                && item.external_attributes() & 0x400 == 0
+                && offsets.insert(item.header_start()),
+            "ARCHIVE_PATH",
+        )?;
+        remaining = remaining.checked_sub(item.size()).ok_or(err("LIMIT"))?;
+    }
+    let total = MAX - remaining;
+    space(root, total)?;
+    remaining = MAX;
     for idx in 0..zip.len() {
         let mut item = zip.by_index(idx)?;
         let name = item.name()?.into_owned();
@@ -207,7 +312,20 @@ fn stage(root: &Path, path: &Path) -> R<(tempfile::TempDir, V)> {
         )?;
         remaining -= size;
         let mut target = fs::File::create_new(dir.path().join(name))?;
-        let len = std::io::copy(&mut (&mut item).take(size + 1), &mut target)?;
+        let mut len = 0;
+        let mut buf = [0u8; 65536];
+        loop {
+            if let Some(j) = job {
+                j.update("verifying", total - remaining - size + len, total)?;
+            }
+            let got = item.read(&mut buf)?;
+            if got == 0 {
+                break;
+            }
+            len += got as u64;
+            check(len <= size, "SIZE")?;
+            target.write_all(&buf[..got])?;
+        }
         check(len == size, "SIZE")?;
         target.sync_all()?;
     }
@@ -216,6 +334,21 @@ fn stage(root: &Path, path: &Path) -> R<(tempfile::TempDir, V)> {
         (1..=MIGRATIONS.len()).contains(&m.schema) && seen.contains(DB),
         "SCHEMA",
     )?;
+    check(
+        m.created > 0
+            && Utc.timestamp_millis_opt(m.created).single().is_some()
+            && m.app.split('.').count() == 3
+            && m.app
+                .split('.')
+                .all(|v| !v.is_empty() && v.bytes().all(|x| x.is_ascii_digit()))
+            && m.workspace
+                .as_deref()
+                .is_none_or(|v| matches!(v, "demo" | "production")),
+        "MANIFEST",
+    )?;
+    if let Some(tz) = &m.timezone {
+        zone(&json!(tz))?;
+    }
     seen.remove("manifest.json");
     for f in &m.files {
         check(seen.remove(&f.path), "MANIFEST")?;
@@ -224,11 +357,14 @@ fn stage(root: &Path, path: &Path) -> R<(tempfile::TempDir, V)> {
     }
     check(seen.is_empty(), "MANIFEST")?;
     let mut preview = inspect(dir.path(), &m.files, m.schema)?;
+    if let Some(ref expected) = m.counts {
+        check(preview["counts"] == *expected, "COUNTS")?;
+    }
     // Only the staging copy may be upgraded. Check the original schema before running SQL.
-    if m.schema < MIGRATIONS.len() {
+    if upgrade && m.schema < MIGRATIONS.len() {
         fs::create_dir(dir.path().join("backups"))?;
         let mut db = Db::open(dir.path().join(DB))?;
-        migrate(&mut db, dir.path())?;
+        persistence::upgrade_staged(&mut db, dir.path())?;
         db.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
         drop(db);
         preview = inspect(dir.path(), &m.files, MIGRATIONS.len())?;
@@ -236,7 +372,10 @@ fn stage(root: &Path, path: &Path) -> R<(tempfile::TempDir, V)> {
     preview["source_schema"] = json!(m.schema);
     preview["created"] = json!(m.created);
     preview["app"] = json!(m.app);
-    preview["schema"] = json!(MIGRATIONS.len());
+    preview["schema"] = json!(if upgrade { MIGRATIONS.len() } else { m.schema });
+    preview["workspace"] = json!(m.workspace);
+    preview["timezone"] = json!(m.timezone);
+    preview["archive_sha256"] = json!(fingerprint(path)?.0);
     Ok((dir, preview))
 }
 // A scanner may briefly hold a directory after SQLite closed its handles.
@@ -263,6 +402,12 @@ pub(crate) fn rollback(root: &Path) -> R<()> {
     if !prior.exists() {
         return Ok(());
     }
+    application::files::checked_local(&prior, true)?;
+    for sub in ["database", "attachments"] {
+        if prior.join(sub).try_exists()? {
+            application::files::checked_local(&prior.join(sub), true)?;
+        }
+    }
     let failed = root.join(format!("interrupted-{}", uid()));
     fs::create_dir(&failed)?;
     for part in ["database", "attachments"] {
@@ -276,6 +421,32 @@ pub(crate) fn rollback(root: &Path) -> R<()> {
     fs::remove_dir(prior)?;
     Ok(())
 }
+pub(crate) fn owned_archive(name: &str) -> bool {
+    if let Some(id) = name
+        .strip_prefix("pre-migration-")
+        .and_then(|x| x.strip_suffix(".sqlite"))
+    {
+        return Uuid::parse_str(id).is_ok();
+    }
+    let Some((stamp, rest)) = name.split_once('-') else {
+        return false;
+    };
+    stamp.parse::<i64>().is_ok()
+        && [
+            "manual",
+            "daily",
+            "before-reset",
+            "before-restore",
+            "import",
+            "pre-migration",
+        ]
+        .iter()
+        .any(|kind| {
+            rest.strip_prefix(&format!("{kind}-"))
+                .and_then(|x| x.strip_suffix(".zip"))
+                .is_some_and(|x| Uuid::parse_str(x).is_ok())
+        })
+}
 fn file_id(name: &str) -> bool {
     name.ends_with(".zip")
         && name.len() < 110
@@ -284,13 +455,140 @@ fn file_id(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b".-_".contains(&b))
         && name.matches('.').count() == 1
 }
+pub(crate) fn preserve_before_upgrade(db: &Db, root: &Path, version: usize) -> R<()> {
+    let control = BackupControl::default();
+    let job = control.begin()?;
+    create_archive(
+        db,
+        root,
+        version,
+        "pre-migration",
+        Utc::now().timestamp_millis(),
+        &job,
+    )?;
+    Ok(())
+}
+fn create_archive(db: &Db, root: &Path, version: usize, kind: &str, now: i64, job: &Job) -> R<V> {
+    let dir = root.join("backups");
+    application::files::checked_local(&dir, true)?;
+    // The desktop coordinator serializes AXIOM mutations. Pin a read transaction
+    // for counts, paths and sqlite3_backup so an unrelated outstanding WAL writer
+    // neither leaks an uncommitted edit nor prevents a committed snapshot.
+    job.update("snapshot", 0, 0)?;
+    let database = root.join(DB);
+    checked_path(&database)?;
+    let reader = db.unchecked_transaction()?;
+    check(
+        scalar(&reader, "SELECT count(*) FROM devices")? == 1,
+        "DEVICE",
+    )?;
+    let mut total = (scalar(&reader, "PRAGMA page_count")? as u64)
+        .saturating_mul(scalar(&reader, "PRAGMA page_size")? as u64);
+    let tmp = tempfile::Builder::new()
+        .prefix("snapshot-")
+        .tempdir_in(&dir)?;
+    let snap = tmp.path().join("main.sqlite");
+    let mut source = vec![(DB.to_owned(), snap.clone())];
+    for r in rows(
+        &reader,
+        "SELECT DISTINCT relative_path FROM attachments WHERE managed=1 AND deleted_at_ms IS NULL ORDER BY relative_path",
+        &[],
+    )? {
+        let name = format!("attachments/{}", s(&r["relative_path"]));
+        check(allowed(&name), "PATH")?;
+        let path = root.join(&name);
+        checked_path(&path)?;
+        total = total.saturating_add(path.metadata()?.len());
+        source.push((name, path));
+    }
+    check(total < MAX && source.len() < LIMIT, "LIMIT")?;
+    space(
+        root,
+        total
+            .saturating_mul(2)
+            .saturating_add(database.metadata()?.len()),
+    )?;
+    let prefs: V = serde_json::from_str(
+        &reader
+            .query_row(
+                "SELECT value_json FROM settings WHERE key='user'",
+                [],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?
+            .unwrap_or_else(|| "{}".into()),
+    )?;
+    let timezone = zone(&prefs["timezone"])
+        .unwrap_or(chrono_tz::UTC)
+        .to_string();
+    let record_counts = counts(&reader)?;
+    job.snapshot(&reader, &snap)?;
+    let mut temp = tempfile::Builder::new()
+        .prefix("packing-")
+        .tempfile_in(&dir)?;
+    let mut writer = ZipWriter::new(temp.as_file_mut());
+    let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    let mut files = Vec::new();
+    let mut done = 0u64;
+    let mut buffer = [0u8; 65536];
+    for (path, local) in source {
+        checked_path(&local)?;
+        writer.start_file(&path, opts)?;
+        let mut input = fs::File::open(local)?;
+        let mut digest = Sha256::new();
+        let mut size = 0;
+        loop {
+            job.update("packing", done, total)?;
+            let got = input.read(&mut buffer)?;
+            if got == 0 {
+                break;
+            }
+            size += got as u64;
+            done += got as u64;
+            check(done < MAX, "LIMIT")?;
+            digest.update(&buffer[..got]);
+            writer.write_all(&buffer[..got])?;
+        }
+        files.push(Entry {
+            path,
+            size,
+            sha256: format!("{:x}", digest.finalize()),
+        });
+    }
+    writer.start_file("manifest.json", opts)?;
+    let workspace = if root.ends_with("demo") {
+        "demo"
+    } else {
+        "production"
+    };
+    writer.write_all(&serde_json::to_vec(&Manifest {
+        schema: version,
+        app: env!("CARGO_PKG_VERSION").to_owned(),
+        created: now,
+        workspace: Some(workspace.into()),
+        timezone: Some(timezone),
+        files,
+        counts: Some(record_counts),
+    })?)?;
+    writer.finish()?.sync_all()?;
+    reader.commit()?;
+    drop(tmp);
+    let (_, mut result) = stage(root, temp.path(), Some(job), false)?;
+    let name = format!("{now}-{kind}-{}.zip", uid());
+    job.update("finalizing", 1, 1)?;
+    temp.persist_noclobber(dir.join(&name))
+        .map_err(|_| err("IO"))?;
+    result["name"] = json!(name);
+    Ok(result)
+}
+
 impl App {
     pub fn backups(&self) -> R<Vec<V>> {
         let mut result = vec![];
         for entry in fs::read_dir(self.root.join("backups"))? {
             let e = entry?;
             let name = e.file_name().to_string_lossy().to_string();
-            if !file_id(&name) || !e.file_type()?.is_file() {
+            if !owned_archive(&name) || !file_id(&name) || !e.file_type()?.is_file() {
                 continue;
             }
             result.push(json!({"name":name,"bytes":e.metadata()?.len()}));
@@ -307,64 +605,30 @@ impl App {
             matches!(kind, "daily" | "manual" | "before-restore" | "before-reset"),
             "KIND",
         )?;
-        let now = Utc::now().timestamp_millis();
-        let dir = self.root.join("backups");
-        let tmp = tempfile::tempdir_in(&dir)?;
-        let snap = tmp.path().join("main.sqlite");
-        self.db.backup(
-            rusqlite::MAIN_DB,
-            &snap,
-            None::<fn(rusqlite::backup::Progress)>,
-        )?;
-        let mut source = vec![(DB.to_owned(), snap)];
-        for r in rows(
-            &self.db,
-            "SELECT DISTINCT relative_path FROM attachments WHERE managed=1 AND deleted_at_ms IS NULL",
-            &[],
-        )? {
-            let name = format!("attachments/{}", s(&r["relative_path"]));
-            check(allowed(&name), "PATH")?;
-            source.push((name.clone(), self.root.join(name)));
-        }
-        let mut temp = tempfile::NamedTempFile::new_in(&dir)?;
-        let mut writer = ZipWriter::new(temp.as_file_mut());
-        let mut files = vec![];
-        let mut total = 0;
-        let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
-        for (path, local) in source {
-            checked_path(&local)?;
-            let (sha256, size) = fingerprint(&local)?;
-            total += size;
-            check(total < MAX && files.len() < LIMIT - 1, "LIMIT")?;
-            writer.start_file(&path, opts)?;
-            std::io::copy(&mut fs::File::open(local)?, &mut writer)?;
-            files.push(Entry { path, sha256, size });
-        }
-        writer.start_file("manifest.json", opts)?;
-        writer.write_all(&serde_json::to_vec(&Manifest {
-            schema: MIGRATIONS.len(),
-            app: env!("CARGO_PKG_VERSION").to_string(),
-            created: now,
-            files,
-        })?)?;
-        writer.finish()?.sync_all()?;
-        let (_, mut result) = stage(&self.root, temp.path())?;
-        let name = format!("{now}-{kind}-{}.zip", uid());
-        temp.persist_noclobber(dir.join(&name))
-            .map_err(|_| err("IO"))?;
-        result["name"] = json!(name);
-        Ok(result)
+        self.backup_at(kind, Utc::now().timestamp_millis())
+    }
+    fn backup_at(&self, kind: &str, now: i64) -> R<V> {
+        let job = self.control.begin()?;
+        create_archive(&self.db, &self.root, MIGRATIONS.len(), kind, now, &job)
     }
     pub fn verify(&self, name: &str) -> R<V> {
-        Ok(stage(&self.root, &self.archive_path(name)?)?.1)
+        Ok(stage(&self.root, &self.archive_path(name)?, None, true)?.1)
     }
     pub fn import_archive(&self, path: &Path) -> R<V> {
         checked_path(path)?;
+        let length = path.metadata()?.len();
+        check(length <= MAX, "LIMIT")?;
+        space(&self.root, length)?;
         let mut temp = tempfile::NamedTempFile::new_in(self.root.join("backups"))?;
         let size = std::io::copy(&mut fs::File::open(path)?.take(MAX + 1), &mut temp)?;
         check(size <= MAX, "LIMIT")?;
         temp.as_file().sync_all()?;
-        let (_, mut result) = stage(&self.root, temp.path())?;
+        let (_, mut result) = stage(&self.root, temp.path(), None, true)?;
+        check(
+            result["workspace"].is_null()
+                || result["workspace"] == if self.demo { "demo" } else { "production" },
+            "WORKSPACE",
+        )?;
         let name = format!("{}-import-{}.zip", Utc::now().timestamp_millis(), uid());
         temp.persist_noclobber(self.archive_path(&name)?)
             .map_err(|_| err("IO"))?;
@@ -372,20 +636,71 @@ impl App {
         Ok(result)
     }
     pub fn export_archive(&self, name: &str, to: &Path) -> R<()> {
-        self.verify(name)?;
+        let info = self.verify(name)?;
+        let parent = to.parent().ok_or(err("PATH"))?;
+        application::files::checked_local(parent, true)?;
+        space(parent, self.archive_path(name)?.metadata()?.len())?;
         let mut tmp = tempfile::NamedTempFile::new_in(to.parent().ok_or(err("PATH"))?)?;
         std::io::copy(&mut fs::File::open(self.archive_path(name)?)?, &mut tmp)?;
         tmp.as_file().sync_all()?;
+        check(fingerprint(tmp.path())?.0 == info["archive_sha256"], "HASH")?;
         tmp.persist_noclobber(to).map_err(|_| err("EXISTS"))?;
         Ok(())
     }
     pub fn replace(&mut self, name: Option<&str>, confirm: &str, rev: i64) -> R<V> {
+        self.replace_selected(name, confirm, rev, None)
+    }
+    pub(crate) fn replace_selected(
+        &mut self,
+        name: Option<&str>,
+        confirm: &str,
+        rev: i64,
+        expected: Option<&str>,
+    ) -> R<V> {
         check(!self.is_active()?, "ACTIVE")?;
         check(rev == revision(&self.db)?, "STALE")?;
+        // Never retire user files accidentally placed alongside application files.
+        for folder in ["attachments", "database"] {
+            let path = self.root.join(folder);
+            application::files::checked_local(&path, true)?;
+            self.protect_external(&path)?;
+            for file in fs::read_dir(path)? {
+                let file = file?;
+                let name = file.file_name().to_string_lossy().to_string();
+                checked_path(&file.path())?;
+                if folder == "database" {
+                    check(
+                        matches!(
+                            name.as_str(),
+                            "main.sqlite"
+                                | "main.sqlite-wal"
+                                | "main.sqlite-shm"
+                                | "main.sqlite-journal"
+                        ),
+                        "UNOWNED",
+                    )?;
+                } else {
+                    check(
+                        allowed(&format!("attachments/{name}"))
+                            && name.starts_with(&fingerprint(&file.path())?.0),
+                        "UNOWNED",
+                    )?;
+                }
+            }
+        }
         let dir = match name {
             Some(name) => {
                 check(confirm == "RESTORE", "CONFIRM")?;
-                let (stage, info) = stage(&self.root, &self.archive_path(name)?)?;
+                let (stage, info) = stage(&self.root, &self.archive_path(name)?, None, true)?;
+                check(
+                    expected.is_none_or(|digest| info["archive_sha256"] == digest),
+                    "STALE",
+                )?;
+                check(
+                    info["workspace"].is_null()
+                        || info["workspace"] == if self.demo { "demo" } else { "production" },
+                    "WORKSPACE",
+                )?;
                 self.backup("before-restore")?;
                 check(info["schema"] == MIGRATIONS.len(), "SCHEMA")?;
                 stage
@@ -404,10 +719,24 @@ impl App {
         self.install_staged(dir, rev, name.is_some())
     }
     fn install_staged(&mut self, dir: tempfile::TempDir, rev: i64, restoring: bool) -> R<V> {
-        self.db.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")?;
+        check(revision(&self.db)? == rev, "STALE")?;
+        let original_device: String = self
+            .db
+            .query_row("SELECT id FROM devices", [], |r| r.get(0))?;
+        // Remember issued numbers outside the replaceable SQLite file, including
+        // across a reset followed by restoration of an older device.
+        let mut issued = self.status_marker("sequence")?;
+        if issued.is_null() {
+            issued = json!({});
+        }
+        check(issued.is_object(), "DEVICE")?;
+        issued[&original_device] = json!(rev.max(n(&issued[&original_device])));
+        self.write_marker("sequence", issued.clone())?;
+        let busy = scalar(&self.db, "PRAGMA wal_checkpoint(TRUNCATE)")?;
+        check(busy == 0, "BUSY")?;
         self.db = Db::open_in_memory()?;
         let prior = self.root.join("rollback");
-        let swap = (|| -> R<Db> {
+        let swap = (|| -> R<(Db, V)> {
             fs::create_dir(&prior)?;
             for part in ["database", "attachments"] {
                 move_directory(self.root.join(part), prior.join(part))?;
@@ -416,7 +745,18 @@ impl App {
             let mut db = Db::open(self.root.join(DB))?;
             migrate(&mut db, &self.root)?;
             health(&db)?;
+            verify_managed(&db, &self.root)?;
             let tx = db.transaction()?;
+            // An older snapshot must not reuse a sequence already issued on this device.
+            let restored_device: String =
+                tx.query_row("SELECT id FROM devices", [], |r| r.get(0))?;
+            if let Some(high) = issued[&restored_device].as_i64() {
+                tx.execute("INSERT INTO sqlite_sequence(name,seq) SELECT 'sync_events',? WHERE NOT EXISTS(SELECT 1 FROM sqlite_sequence WHERE name='sync_events')",[high])?;
+                tx.execute(
+                    "UPDATE sqlite_sequence SET seq=max(seq,?) WHERE name='sync_events'",
+                    [high],
+                )?;
+            }
             let now = Utc::now();
             let a = Service {
                 db: &tx,
@@ -440,14 +780,15 @@ impl App {
                 &json!({}),
             )?;
             tx.commit()?;
+            let verified = health(&db)?;
             move_directory(&prior, dir.path().join("previous"))?;
-            Ok(db)
+            Ok((db, verified))
         })();
         match swap {
-            Ok(db) => {
+            Ok((db, verified)) => {
                 self.db = db;
                 self.clock = None;
-                health(&self.db)
+                Ok(verified)
             }
             Err(e) => {
                 rollback(&self.root)?;
@@ -469,9 +810,13 @@ impl App {
                     && !p.to_string_lossy().starts_with("//"),
                 "PATH",
             )?;
+            application::files::checked_local(p, true)?;
             let d = fs::canonicalize(p)?;
-            check(!d.starts_with(fs::canonicalize(&self.root)?), "PATH")?;
-            Some(d)
+            check(
+                !d.starts_with(fs::canonicalize(self.root.parent().ok_or(err("PATH"))?)?),
+                "PATH",
+            )?;
+            Some(p.to_owned())
         } else {
             None
         };
@@ -486,65 +831,22 @@ impl App {
         if !file.try_exists()? {
             return Ok(None);
         }
-        Ok(serde_json::from_slice(&fs::read(file)?)?)
-    }
-    pub(crate) fn auto_backup(&self, now: i64) -> R<()> {
-        let prefs: V = serde_json::from_str(
-            &self
-                .db
-                .query_row(
-                    "SELECT value_json FROM settings WHERE key='user'",
-                    [],
-                    |r| r.get::<_, String>(0),
-                )
-                .optional()?
-                .unwrap_or_else(|| "{}".into()),
-        )?;
-        let rev = revision(&self.db)?;
-        if rev == 0 || prefs["auto_backup"] == 0 {
-            return Ok(());
-        }
-        let zone = zone(&prefs["timezone"]).unwrap_or(chrono_tz::UTC);
-        let date = zone.timestamp_millis_opt(now).unwrap().date_naive();
-        let marker = self.root.join("config/automatic.json");
-        if let Ok(bytes) = fs::read(&marker)
-            && let Ok(status) = serde_json::from_slice::<V>(&bytes)
-            && (status["date"] == date.to_string() || status["revision"] == rev)
-            && self.archive_path(s(&status["name"]))?.is_file()
-        {
-            return self.copy_daily(s(&status["name"]));
-        }
-        let archive = self.backup("daily")?;
-        self.write_marker(
-            "automatic",
-            json!({"revision":rev,"name":archive["name"],"date":date}),
-        )?;
-        let mut days = HashSet::new();
-        let mut weeks = HashSet::new();
-        let mut months = HashSet::new();
-        let cap = |key: &str, d: i64| prefs[key].as_i64().unwrap_or(d).clamp(1, 365) as usize;
-        for r in self.backups()? {
-            let name = s(&r["name"]);
-            if !name.contains("-daily-") {
-                continue;
-            }
-            let Some(d) = name
-                .split('-')
-                .next()
-                .and_then(|x| x.parse().ok())
-                .and_then(|x| zone.timestamp_millis_opt(x).single())
-            else {
-                continue;
-            };
-            let day = days.len() < cap("keep_days", 7) && days.insert(d.date_naive());
-            let week = weeks.len() < cap("keep_weeks", 4) && weeks.insert(d.iso_week());
-            let month =
-                months.len() < cap("keep_months", 3) && months.insert((d.year(), d.month()));
-            if !day && !week && !month && archive["name"] != name {
-                fs::remove_file(self.archive_path(name)?)?;
+        checked_path(&file)?;
+        let configured: Option<std::path::PathBuf> = serde_json::from_slice(&fs::read(file)?)?;
+        #[cfg(windows)]
+        if let Some(p) = &configured {
+            // Older builds persisted canonical verbatim drive paths.
+            if let Some(local) = p.to_string_lossy().strip_prefix(r"\\?\") {
+                let path = Path::new(local);
+                check(
+                    path.is_absolute()
+                        && matches!(path.components().next(),Some(std::path::Component::Prefix(v)) if matches!(v.kind(),std::path::Prefix::Disk(_))),
+                    "PATH",
+                )?;
+                return Ok(Some(path.to_owned()));
             }
         }
-        self.copy_daily(s(&archive["name"]))
+        Ok(configured)
     }
     fn write_marker(&self, key: &str, status: V) -> R<()> {
         let config = self.root.join("config");
@@ -556,22 +858,34 @@ impl App {
         Ok(())
     }
     fn copy_daily(&self, name: &str) -> R<()> {
+        self.archive_path(name)?;
         let Some(dir) = self.mirror()? else {
             return Ok(());
         };
         let target = dir.join(name);
-        let receipt = json!({"path":target});
+        application::files::checked_local(&dir, true)?;
+        check(
+            !fs::canonicalize(&dir)?
+                .starts_with(fs::canonicalize(self.root.parent().ok_or(err("PATH"))?)?),
+            "PATH",
+        )?;
+        let receipt = json!({"path":target,"bytes":self.archive_path(name)?.metadata()?.len(),"modified":target.metadata().ok().and_then(|m|m.modified().ok()).and_then(|t|t.duration_since(std::time::UNIX_EPOCH).ok()).map(|x|x.as_millis() as u64)});
         let marker = self.root.join("config/mirrored.json");
         if fs::read(marker)
             .ok()
             .and_then(|b| serde_json::from_slice::<V>(&b).ok())
             .as_ref()
             == Some(&receipt)
+            && checked_path(&target).is_ok()
+            && target
+                .symlink_metadata()
+                .is_ok_and(|m| m.is_file() && json!(m.len()) == receipt["bytes"])
         {
             return Ok(());
         }
-        check(dir.is_dir() && fs::canonicalize(&dir)? == dir, "PATH")?;
+
         if target.try_exists()? {
+            checked_path(&target)?;
             check(
                 target.symlink_metadata()?.is_file()
                     && fingerprint(&target)? == fingerprint(&self.archive_path(name)?)?,
@@ -580,6 +894,15 @@ impl App {
         } else {
             self.export_archive(name, &target)?;
         }
+        let mut receipt = receipt;
+        receipt["modified"] = json!(
+            target
+                .metadata()?
+                .modified()?
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_err(|_| err("DATE"))?
+                .as_millis() as u64
+        );
         self.write_marker("mirrored", receipt)
     }
 }

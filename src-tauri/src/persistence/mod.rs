@@ -30,9 +30,15 @@ pub(crate) fn health(db: &Db) -> R<V> {
     )
 }
 pub(crate) fn migrate(db: &mut Db, root: &Path) -> R<()> {
-    migrate_to(db, root, MIGRATIONS.len())
+    migrate_inner(db, root, MIGRATIONS.len(), true)
+}
+pub(crate) fn upgrade_staged(db: &mut Db, root: &Path) -> R<()> {
+    migrate_inner(db, root, MIGRATIONS.len(), false)
 }
 pub(crate) fn migrate_to(db: &mut Db, root: &Path, target: usize) -> R<()> {
+    migrate_inner(db, root, target, false)
+}
+fn migrate_inner(db: &mut Db, root: &Path, target: usize, preserve: bool) -> R<()> {
     check((1..=MIGRATIONS.len()).contains(&target), "NEW_SCHEMA")?;
     db.create_scalar_function(
         "normalize",
@@ -64,13 +70,8 @@ pub(crate) fn migrate_to(db: &mut Db, root: &Path, target: usize) -> R<()> {
                 "MIGRATION_CHECKSUM",
             )?;
         }
-        if version < target {
-            db.backup(
-                rusqlite::MAIN_DB,
-                root.join("backups")
-                    .join(format!("pre-migration-{}.sqlite", uid())),
-                None::<fn(rusqlite::backup::Progress)>,
-            )?;
+        if version < target && preserve {
+            backup::preserve_before_upgrade(db, root, version)?;
         }
     } else {
         check(

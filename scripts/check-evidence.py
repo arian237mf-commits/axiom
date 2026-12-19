@@ -42,6 +42,7 @@ def check():
     planning += "\n" + (DOC / "evidence/qa51-planning.txt").read_text(encoding="utf-8")
     planning += "\n" + (DOC / "evidence/qa6-academic.txt").read_text(encoding="utf-8")
     planning += "\n" + (DOC / "evidence/qa7-feedback.txt").read_text(encoding="utf-8")
+    planning += "\n" + (DOC / "evidence/qa71-data.txt").read_text(encoding="utf-8")
     cases.update(re.findall(r'^test (\S+) \.\.\. ok$',planning,re.M))
     cases.update(re.findall(r'\bV[3456]\b',planning))
     source = (DOC.parent / "tests/ui.spec.ts").read_text(encoding="utf-8").splitlines()

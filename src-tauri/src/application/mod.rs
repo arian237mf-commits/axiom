@@ -13,12 +13,14 @@ mod library;
 mod navigation;
 mod notifications;
 pub(crate) mod plans;
+pub(crate) mod preferences;
 mod reports;
 mod research;
 mod search;
 mod series;
 mod strategy;
 mod workload;
+mod workspace;
 const HIDDEN: &[&str] = &[
     "returned_on",
     "execution_state",
@@ -136,6 +138,11 @@ impl Service<'_> {
                 continue;
             }
             result["options"][name]=json!(self.query(&format!("SELECT id,{label} AS title FROM {name} WHERE deleted_at_ms IS NULL ORDER BY updated_at_ms DESC,id LIMIT 500"),&[])?);
+        }
+        if p["route"] == "settings" {
+            result["settings"] = preferences::upgrade(&self.settings)?;
+            result["strategy_locked"] = json!(self.series()?["active_version_id"].is_string());
+            result["shares"]=json!(self.query("SELECT a.title,r.target_bp FROM allocation_rules r JOIN life_areas a ON a.id=r.area_id WHERE r.deleted_at_ms IS NULL ORDER BY a.title,a.id",&[])?);
         }
         if p["route"] == "goals" {
             result["strategy"] = self.strategy()?;
@@ -361,79 +368,7 @@ impl Service<'_> {
     }
     pub(crate) fn mutate(&self, op: &str, p: &V) -> R<V> {
         match op {
-            "settings" => {
-                zone(&p["timezone"])?;
-                learning::intervals(p)?;
-                check(
-                    s(&p["confirmed_courses"]).split([',', '،']).count() <= 100,
-                    "SETTINGS",
-                )?;
-                check(
-                    p["calendar"].is_null() || matches!(s(&p["calendar"]), "gregory" | "persian"),
-                    "SETTINGS",
-                )?;
-                check(
-                    p["theme"].is_null() || matches!(s(&p["theme"]), "dark" | "light"),
-                    "SETTINGS",
-                )?;
-                for (k, min, max) in [
-                    ("journal_mood", 0, 1),
-                    ("journal_energy", 0, 1),
-                    ("journal_search", 0, 1),
-                    ("review_limit", 1, 200),
-                    ("fresh_days", 1, 3650),
-                    ("exam_days", 1, 365),
-                    ("window_days", 1, 90),
-                    ("week_start", 0, 6),
-                    ("reserve_bp", 0, 10000),
-                    ("font_size", 13, 24),
-                    ("daily_limit", 0, 100),
-                    ("recovery_days", 1, 365),
-                    ("sample_days", 1, 365),
-                    ("sample_minutes", 0, 100000),
-                    ("delay_hours", 0, 720),
-                    ("break_minutes", 1, 60),
-                    ("idea_days", 0, 365),
-                    ("keep_days", 1, 365),
-                    ("keep_weeks", 1, 365),
-                    ("keep_months", 1, 365),
-                    ("drift_info", 1, 100),
-                    ("drift_review", 1, 100),
-                    ("project_cap", 1, 100),
-                    ("pomodoro", 1, 180),
-                ] {
-                    if !p[k].is_null() {
-                        check(
-                            p[k].as_i64().is_some_and(|x| (min..=max).contains(&x)),
-                            "SETTINGS",
-                        )?;
-                    }
-                }
-                for k in ["morning", "quiet_start", "quiet_end"] {
-                    if !p[k].is_null() {
-                        time(&p[k])?;
-                    }
-                }
-                if !p["weights"].is_null() {
-                    let weights: [f64; 5] = serde_json::from_value(p["weights"].clone())?;
-                    check(
-                        weights.iter().all(|w| *w >= 0.)
-                            && (weights.iter().sum::<f64>() - 1.).abs() < 1e-6,
-                        "WEIGHTS",
-                    )?;
-                }
-                check(
-                    matches!(s(&p["locale"]), "fa" | "en") && p.to_string().len() < 32000,
-                    "SETTINGS",
-                )?;
-                let old = self.one("select id from settings where key='user'", &[])?;
-                self.put(
-                    "settings",
-                    &old["id"],
-                    json!({"key":"user","value_json":p.to_string(),"schema_version":1}),
-                    "SettingsChanged",
-                )
-            }
+            "settings" | "reset_settings" => self.preferences(p, op == "reset_settings"),
             "dismiss_drift" => {
                 let current = self.report(&json!({"summary_only":true}))?;
                 check(
@@ -455,7 +390,7 @@ impl Service<'_> {
                 self.put(
                     "settings",
                     &old["id"],
-                    json!({"key":"user","value_json":settings.to_string(),"schema_version":1}),
+                    json!({"key":"user","value_json":settings.to_string(),"schema_version":2}),
                     "AlignmentDecision",
                 )
             }
@@ -504,19 +439,25 @@ impl Service<'_> {
                     .is_null(),
                     "STRATEGIC",
                 )?;
-                for (table, spec) in CATALOG.as_object().unwrap() {
-                    for (col, f) in spec["fields"].as_object().unwrap() {
-                        if s(&f["kind"]) == format!("@{t}") {
-                            check(
-                                self.one(
-                                    &format!("SELECT id FROM {table} WHERE {col}=? LIMIT 1"),
-                                    std::slice::from_ref(id),
-                                )?
-                                .is_null(),
-                                "DEPENDENCIES",
-                            )?;
-                        }
-                    }
+                let dependencies = self.dependencies_for(p)?;
+                check(dependencies["eligible"] == true, "DEPENDENCIES")?;
+                for attachment in list(&dependencies["references"]) {
+                    check(
+                        p["detach_files"] == true && attachment["detachable"] == true,
+                        "DEPENDENCIES",
+                    )?;
+                    let file = self.one(
+                        "SELECT revision,relative_path,managed FROM attachments WHERE id=?",
+                        std::slice::from_ref(&attachment["id"]),
+                    )?;
+                    check(
+                        self.db.execute(
+                            "DELETE FROM attachments WHERE id=? AND resource_id=?",
+                            [s(&attachment["id"]), s(id)],
+                        )? == 1,
+                        "STALE",
+                    )?;
+                    self.log("attachments",&attachment["id"],"delete",n(&file["revision"]),"AttachmentPurged",&json!({"tombstone":true,"managed_blob":if file["managed"]==1{file["relative_path"].clone()}else{V::Null}}))?;
                 }
                 let prev = self.one(
                     &format!("SELECT revision FROM {t} WHERE id=?"),

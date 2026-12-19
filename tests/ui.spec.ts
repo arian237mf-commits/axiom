@@ -2694,3 +2694,86 @@ test("QA7 manual return preserves the checkpoint and starts focus", async ({
   expect(rows).toHaveLength(1);
   expect(rows[0].bookmark).toBe("Chapter nine");
 });
+
+test("QA71 selective settings reset and protected workspace reset", async ({
+  page,
+}) => {
+  await boot(page);
+  await requestService(page, "settings", {
+    locale: "en",
+    timezone: "UTC",
+    pomodoro: 48,
+    calendar: "gregory",
+  });
+  await page.reload();
+  const timer = page.getByLabel("Pomodoro", { exact: true });
+  await expect(timer).toHaveValue("48");
+  await page.getByText("Reset preferences", { exact: true }).click();
+  await page.getByRole("button", { name: "Reset selected preference" }).click();
+  await expect(timer).toHaveValue("25");
+  await page.reload();
+  await expect(timer).toHaveValue("25");
+  await page.getByRole("button", { name: "Reset workspace" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Confirmation")).toHaveValue(
+    "",
+  );
+  await page.keyboard.press("Escape");
+  await expect(timer).toHaveValue("25");
+});
+test("QA71 local diagnostic download, offline licenses and private export boundary", async ({
+  page,
+}) => {
+  await boot(page);
+  await requestService(page, "settings", { locale: "en", timezone: "UTC" });
+  await requestService(page, "save", {
+    table: "journal_entries",
+    data: { title: "PrivateText", body_md: "عَرَبِيّ", local_date: "2026-12-10" },
+  });
+  await page.reload();
+  const read = async (name: string) => {
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name, exact: true }).click();
+    const path = await (await download).path();
+    return (await import("node:fs/promises")).readFile(path, "utf8");
+  };
+  await page.getByRole("button", { name: "Integrity check" }).click();
+  const diagnostic = JSON.parse(await read("Diagnostics"));
+  expect(Object.keys(diagnostic).sort()).toEqual([
+    "app",
+    "arch",
+    "integrity",
+    "os",
+    "schema",
+    "sqlite",
+  ]);
+  expect(diagnostic.schema).toBe(9);
+  await page.getByText("Export records", { exact: true }).click();
+  const records = await read("Save export");
+  expect(records).not.toContain("PrivateText");
+  expect(JSON.parse(records).journal_included).toBe(false);
+  await page.getByText("Third-party notices", { exact: true }).click();
+  await page.getByRole("button", { name: "Full license texts" }).click();
+  await expect(page.locator("details[open] pre").last()).toContainText(
+    "Mozilla Public License",
+  );
+});
+test("QA71 demo switch, return and independent removal", async ({ page }) => {
+  await boot(page);
+  await requestService(page, "settings", { locale: "en", timezone: "UTC" });
+  await page.reload();
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.getByRole("button", { name: "Open isolated demo" }).click(),
+  ]);
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.getByRole("button", { name: "بازگشت به محیط اصلی" }).click(),
+  ]);
+  await page.getByText("Remove demo workspace", { exact: true }).click();
+  const remove = page.getByRole("button", { name: "Delete demo permanently" });
+  await expect(remove).toBeDisabled();
+  await page.getByLabel("DELETE DEMO", { exact: true }).fill("DELETE DEMO");
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+  expect((await requestService(page, "storage", {})).demo_exists).toBe(false);
+});

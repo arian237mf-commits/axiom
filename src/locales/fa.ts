@@ -1,5 +1,18 @@
 export const names: Record<string, string> = {
   ...{
+    daily_capacity: "سقف روزانه (دقیقه)",
+    weekly_capacity: "سقف هفتگی (دقیقه)",
+    database: "پایگاه داده",
+    auxiliary: "فایل‌های جانبی پایگاه داده",
+    archives: "پشتیبان‌ها",
+    temporary: "فایل‌های موقت",
+    other: "سایر فایل‌ها",
+    snapshot: "تصویر پایگاه داده",
+    packing: "بسته‌بندی فایل‌ها",
+    verifying: "اعتبارسنجی",
+    finalizing: "ثبت نهایی",
+    linked: "پیوندی",
+    total: "جمع",
     entry_kind: "نوع نوشته",
     journal_mood: "ثبت حال‌وهوا",
     journal_energy: "ثبت انرژی",

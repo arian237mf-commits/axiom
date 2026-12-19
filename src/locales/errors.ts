@@ -77,6 +77,32 @@ const errors: Record<string, [string, string]> = {
     "سقف مرور امروز پر شده است.",
     "Today's review limit has been reached.",
   ],
+  LEGACY_RECEIPT: [
+    "اثر درخواست قدیمی مشخص نیست. ابتدا تاریخچه را بررسی و فقط در صورت نیاز دستور تازه‌ای ثبت کنید.",
+    "Legacy receipt has no payload digest. Inspect history before submitting a new request.",
+  ],
+  UNOWNED: [
+    "فایل ناشناخته در محیط نمونه است. پیش از حذف آن را جابه‌جا کنید.",
+    "Move unrecognized files out of the demo folder before removal.",
+  ],
+  CANCELLED: ["عملیات لغو شد.", "Operation cancelled."],
+  TIMEOUT: ["مهلت عملیات پایان یافت.", "Timed out before completion."],
+  BUSY: [
+    "عملیات دیگری در حال اجرا است.",
+    "Workspace busy. Wait for the current operation.",
+  ],
+  SPACE: [
+    "فضای کافی برای پردازش امن نیست.",
+    "Insufficient free space for safe staging.",
+  ],
+  WORKSPACE: [
+    "این فایل برای محیط دیگری است.",
+    "Backup belongs to a different workspace.",
+  ],
+  COUNTS: [
+    "تعداد رکوردهای فایل با فهرست برابر نیست.",
+    "Archive record counts do not match.",
+  ],
   REQUEST_REUSED: [
     "شناسه درخواست قبلاً استفاده شده است.",
     "The request ID has already been used. Refresh and retry.",

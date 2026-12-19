@@ -1,0 +1,52 @@
+QA7.1 targeted verification · distinct release Rust results including directly affected retries
+test annual_to_backup ... ok
+test archive_roundtrip ... ok
+test backup::atomic_tests::failed_second_swap_restores_database_and_files ... ok
+test backup::atomic_tests::transient_directory_locks_and_permanent_failure ... ok
+test backup::control::qa71_e_insufficient_storage ... ok
+test backup::retention::qa71_a_verified_pruning_and_local_midnight ... ok
+test backup::retention::tests::qa71_a_sparse_retention ... ok
+test backup_while_writing ... ok
+test bounded_reviews_and_history ... ok
+test deletion_gates ... ok
+test empty_isolated_restart ... ok
+test envelope_and_trash ... ok
+test fifth_migration_rolls_back_its_index_swap ... ok
+test hostile_and_corrupt ... ok
+test interrupted_restore_and_auto ... ok
+test interrupted_sqlite_writer ... ok
+test journal_privacy ... ok
+test managed ... ok
+test migration_fails_atomically ... ok
+test mirror_failure_preserves_primary_and_retries ... ok
+test negative_result_keeps_managed_evidence_after_transfer ... ok
+test previous_releases_and_archives ... ok
+test qa2_problem_attempts_survive_schema_five ... ok
+test qa51_h_publication_zone_and_review ... ok
+test qa51_h_same_day_reference_is_immutable ... ok
+test qa6_i_shared_files_and_repair ... ok
+test qa71_b_coordinated_snapshot ... ok
+test qa71_c_reconnect_and_retry ... ok
+test qa71_d_cancel_locked_snapshot ... ok
+test qa71_e_untrusted_directory_and_manifest ... ok
+test qa71_f_academic_restore ... ok
+test qa71_g_demo_and_reset ... ok
+test qa71_h_shared_trash ... ok
+test qa71_i_j_sparse_preferences_and_legacy_receipts ... ok
+test qa71_i_settings_privacy ... ok
+test qa71_j_file_envelopes ... ok
+test qa7_d_local_history_rebuild ... ok
+test qa7_h_private_search_and_rebuild ... ok
+test receipt_binds_payload ... ok
+test relocated_external_files_and_detach ... ok
+test retry_stale_and_injection ... ok
+test upgrade_then_corrupt_checksum ... ok
+test weekly_capacity_and_atomic_replan ... ok
+B1 tests/ui.spec.ts:51 foundation
+B7 tests/ui.spec.ts:133 backup restore using typed confirmation
+B32 tests/ui.spec.ts:1147 custom eight-stage review settings cap the daily workload without losing overdue cards
+B52 tests/ui.spec.ts:2570 QA7 private journal search, settings and Unicode export
+B55 tests/ui.spec.ts:2698 QA71 selective settings reset and protected workspace reset
+B56 tests/ui.spec.ts:2723 QA71 local diagnostic download, offline licenses and private export boundary
+B57 tests/ui.spec.ts:2760 QA71 demo switch, return and independent removal
+Vitest · tests/portable.test.ts field export, V5 Persian review and V6 spreadsheet safety passed.

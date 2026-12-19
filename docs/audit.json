@@ -1,9 +1,9 @@
 {
   "SYNC-01": [
-    "PARTIAL",
-    "receipt_binds_payload",
-    "Fixed and retested — Receipt not tied to command or body",
-    "Older receipts cannot prove payload identity. They fail closed."
+    "COMPLETE_VERIFIED",
+    "qa71_j_file_envelopes, receipt_binds_payload, qa71_i_j_sparse_preferences_and_legacy_receipts",
+    "File envelope identity, ordering and tombstones, persisted high-water marks across reset and restore. Legacy receipt replay requires inspecting state and issuing a new ID",
+    "—"
   ],
   "STUDY-01": [
     "COMPLETE_VERIFIED",
@@ -42,10 +42,10 @@
     "—"
   ],
   "DATA-03": [
-    "PARTIAL",
-    "previous_releases_and_archives, failed_second_swap_restores_database_and_files",
-    "ZIP staging from historical schemas and forced second rename failure preserve originals",
-    "Disk exhaustion, reparse tests, full export parity and hostile size limits"
+    "ENVIRONMENT_BLOCKED",
+    "backup::control::qa71_e_insufficient_storage, qa71_e_untrusted_directory_and_manifest, qa71_f_academic_restore, qa71_g_demo_and_reset, previous_releases_and_archives, backup::atomic_tests::failed_second_swap_restores_database_and_files, V6, B56",
+    "Directory and reparse checks, quotas and manifest counts, isolated upgrades, rollback, cross-workspace rejection and field exports",
+    "Qualify live NTFS junctions and reparse points and disk exhaustion during staged writes on a disposable Windows volume."
   ],
   "GOAL-01": [
     "COMPLETE_VERIFIED",
@@ -204,10 +204,10 @@
     "—"
   ],
   "DATA-02": [
-    "PARTIAL",
-    "backup_while_writing, specified_volume, transient_directory_locks_and_permanent_failure, mirror_failure_preserves_primary_and_retries",
-    "Consistent snapshot while SQLite transaction open and volume restore Windows directory rename retries are bounded. Permanent errors propagate and rollback tests pass.. Machine-local secondary destination and retry from the same primary after disconnect",
-    "Progress, cancellation and full retention boundaries"
+    "COMPLETE_VERIFIED",
+    "backup::retention::qa71_a_verified_pruning_and_local_midnight, backup::retention::tests::qa71_a_sparse_retention, qa71_b_coordinated_snapshot, qa71_c_reconnect_and_retry, qa71_d_cancel_locked_snapshot, qa71_f_academic_restore, backup_while_writing, backup::atomic_tests::transient_directory_locks_and_permanent_failure, mirror_failure_preserves_primary_and_retries",
+    "Local calendar retention union, dirty-day suppression, serialized application writes, pinned WAL read, staged verification, retry and cancellation",
+    "—"
   ],
   "WIN-01": [
     "ENVIRONMENT_BLOCKED",
@@ -570,16 +570,16 @@
     "—"
   ],
   "SET-03": [
-    "PARTIAL",
-    "mirror_failure_preserves_primary_and_retries",
-    "Automatic copy to a chosen local folder",
-    "Progress, cancellation and native picker verification"
+    "ENVIRONMENT_BLOCKED",
+    "qa71_c_reconnect_and_retry, qa71_d_cancel_locked_snapshot",
+    "Job progress and cancellation, destination warnings, pending secondary retry and digest-bound preview",
+    "Exercise the native folder and archive pickers and in-flight cancel on Windows 10/11."
   ],
   "SET-04": [
-    "PARTIAL",
-    "Data.tsx",
-    "Local archive total in MiB",
-    "Managed file and database totals and full dependency details"
+    "COMPLETE_VERIFIED",
+    "qa71_h_shared_trash",
+    "Inventory separates file bytes from references, lists missing files, pages audit and trash, and guards linked or shared content on purge",
+    "—"
   ],
   "CAL-02": [
     "ENVIRONMENT_BLOCKED",
@@ -609,6 +609,30 @@
     "COMPLETE_VERIFIED",
     "qa7_h_private_search_and_rebuild, B52",
     "Daily and independent entries, optional mood and energy, linked records and private matching export with global search disabled",
+    "—"
+  ],
+  "SET-01": [
+    "COMPLETE_VERIFIED",
+    "qa71_i_settings_privacy, qa71_i_j_sparse_preferences_and_legacy_receipts, B55, weekly_capacity_and_atomic_replan",
+    "Shared defaults, sparse preference upgrade, operational caps, validated changes and selective or full preference reset",
+    "—"
+  ],
+  "SET-05": [
+    "ENVIRONMENT_BLOCKED",
+    "qa71_g_demo_and_reset, qa71_d_cancel_locked_snapshot, qa71_f_academic_restore, B57",
+    "Typed demo removal and reset, ownership checks and isolated activity, archives, settings and analytics",
+    "Check packaged Windows demo switching, native state refresh and file handle release on removal."
+  ],
+  "SET-06": [
+    "ENVIRONMENT_BLOCKED",
+    "qa71_i_settings_privacy, B56",
+    "Local version and integrity allowlist, offline guide and license texts, approved diagnostic download excludes private records",
+    "Check the user-initiated diagnostic download and save location under Windows WebView2."
+  ],
+  "SET-07": [
+    "COMPLETE_VERIFIED",
+    "qa71_i_settings_privacy, B55, B56",
+    "All preference switches persist in both states. Disabling optional observations preserves old journal data. Sync stays informational",
     "—"
   ]
 }

@@ -11,6 +11,7 @@ use std::{
 };
 use uuid::Uuid;
 mod backup;
+pub use backup::BackupControl;
 mod persistence;
 pub mod sync;
 use persistence::*;
@@ -46,6 +47,7 @@ fn check(ok: bool, c: &str) -> R<()> {
 impl From<rusqlite::Error> for Error {
     fn from(e: rusqlite::Error) -> Error {
         match e.sqlite_error_code() {
+            Some(rusqlite::ErrorCode::DiskFull) => err("SPACE"),
             Some(rusqlite::ErrorCode::ConstraintViolation) => err("CONSTRAINT"),
             _ => {
                 #[cfg(debug_assertions)]
@@ -56,8 +58,12 @@ impl From<rusqlite::Error> for Error {
     }
 }
 impl From<std::io::Error> for Error {
-    fn from(_: std::io::Error) -> Error {
-        err("IO")
+    fn from(e: std::io::Error) -> Error {
+        err(if e.kind() == std::io::ErrorKind::StorageFull {
+            "SPACE"
+        } else {
+            "IO"
+        })
     }
 }
 impl From<serde_json::Error> for Error {
@@ -107,6 +113,7 @@ pub struct App {
     db: Db,
     root: PathBuf,
     demo: bool,
+    control: BackupControl,
     clock: Option<(std::time::Instant, i64)>,
 }
 pub(crate) struct Service<'a> {
@@ -121,6 +128,9 @@ pub(crate) struct Service<'a> {
 impl App {
     pub fn open(path: impl AsRef<Path>, demo: bool) -> R<Self> {
         let root = path.as_ref().join(if demo { "demo" } else { "production" });
+        if root.try_exists()? {
+            application::files::checked_local(&root, true)?;
+        }
         backup::rollback(&root)?;
         for d in [
             "database",
@@ -131,14 +141,20 @@ impl App {
             "config",
         ] {
             fs::create_dir_all(root.join(d))?;
+            application::files::checked_local(&root.join(d), true)?;
         }
-        let mut db = Db::open(root.join("database/main.sqlite"))?;
+        let file = root.join("database/main.sqlite");
+        if file.symlink_metadata().is_ok() {
+            application::files::checked_path(&file)?;
+        }
+        let mut db = Db::open(file)?;
         migrate(&mut db, &root)?;
         let mut app = Self {
             db,
             root,
             demo,
             clock: None,
+            control: BackupControl::default(),
         };
         if demo && scalar(&app.db, "SELECT count(*) FROM tasks")? == 0 {
             app.run(Request{op:"save".into(),request_id:Uuid::new_v4(),expected_revision:Some(revision(&app.db)?),payload:json!({"table":"tasks","data":{"title":"نمونه · مرور یک تعریف","status":"todo","estimated_minutes":5}})})?;
@@ -179,21 +195,38 @@ impl App {
                     r.payload["confirm"] == true,
                 );
             }
+            "storage" => return self.storage(),
+            "remove_demo" => {
+                return self.remove_demo(
+                    s(&r.payload["confirm"]),
+                    r.expected_revision.ok_or(err("STALE"))?,
+                );
+            }
+            "backup_status" => return self.control.status(),
+            "cancel_backup" => {
+                self.control.cancel(s(&r.payload["id"]))?;
+                return Ok(json!(true));
+            }
             "backup" => return self.backup("manual"),
+            "retry_mirror" => return self.retry_mirror(),
+            "destination" => return self.destination(),
             "backups" => return Ok(json!(self.backups()?)),
             "verify" => return self.verify(s(&r.payload["name"])),
             "replace" => {
-                return self.replace(
+                return self.replace_selected(
                     r.payload["name"].as_str(),
                     s(&r.payload["confirm"]),
                     r.expected_revision.ok_or(err("STALE"))?,
+                    r.payload["archive_sha256"].as_str(),
                 );
             }
             "workspace" => {
                 check(r.expected_revision == Some(revision(&self.db)?), "STALE")?;
                 check(!self.is_active()?, "ACTIVE")?;
                 let demo = r.payload["demo"] == true;
-                *self = App::open(self.root.parent().ok_or(err("PATH"))?, demo)?;
+                let mut next = App::open(self.root.parent().ok_or(err("PATH"))?, demo)?;
+                next.control = self.control.clone();
+                *self = next;
                 return Ok(json!(true));
             }
             _ => {}
@@ -263,8 +296,11 @@ impl App {
  "idea_queue"=>a.idea_queue()?,
  "library"=>a.library(p)?,
 
- "audit"=>json!(a.query("SELECT entity_type,action,at_ms,revision_after FROM audit_log ORDER BY at_ms DESC,id LIMIT 100",&[])?),
- "trash_list"=>{let mut data=vec![];for(t,fields)in CATALOG.as_object().unwrap(){if fields["internal"]==false{let label=if !fields["fields"]["title"].is_null(){"title"}else{"id"};data.extend(a.query(&format!("SELECT '{t}' AS entity,id,{label} title FROM {t} WHERE deleted_at_ms IS NOT NULL LIMIT 100"),&[])?);}}json!(data)},
+ "diagnostics"=>{let health=health(&tx)?;json!({"app":env!("CARGO_PKG_VERSION"),"schema":health["schema"],"integrity":health["integrity"],"sqlite":rusqlite::version(),"os":std::env::consts::OS,"arch":std::env::consts::ARCH})},
+ "dependencies"=>a.dependencies_for(p)?,
+ "portable_export"=>a.portable(p)?,
+ "audit"=>json!(a.query("SELECT entity_type,action,at_ms,revision_after FROM audit_log ORDER BY at_ms DESC,id LIMIT 100 OFFSET ?",&[json!(n(&p["offset"]).max(0))])?),
+ "trash_list"=>a.trash_page(p)?,
  "version_scores"=>json!(a.version_scores(&p["id"],if p["as_of"].is_null(){a.today}else{date(&p["as_of"])?})?),
  "graph_export"=>a.graph_export(p["include_references"]==true)?,
  "atlas_page"=>a.atlas(p)?,
@@ -283,6 +319,7 @@ impl App {
  _=>{
  let digest=hash(serde_json::to_vec(&(&r.op,p))?);
  if let Some((old,signature))=tx.query_row("select result,digest from receipts left join receipt_digests using(request_id) where request_id=?",[&req],|row|Ok((row.get::<_,String>(0)?,row.get::<_,Option<String>>(1)?))).optional()?{
+ check(signature.is_some(),"LEGACY_RECEIPT")?;
  check(signature.as_ref()==Some(&digest),"REQUEST_REUSED")?;
  return Ok(serde_json::from_str(&old)?)
  }

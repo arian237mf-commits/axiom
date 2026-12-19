@@ -1,3 +1,18 @@
+# QA7.1 · settings, archives and local replay
+
+One targeted pass on QA7 0bb9a90 plus the QA7.1 changes. [Distinct passes](evidence/qa71-data.txt) cover 43 release Rust tests, three selected Vitest cases and seven bundled Chromium workflows backed by disposable SQLite profiles. Four additional unit cases were outside the selection. TypeScript, Vite, ESLint, formatting, Clippy and the Windows x64 GNU compile check passed. Vite warned about chunks above 500 kB. No installer or native client execution.
+
+Three repair groups were checked selectively. The ZIP fixture needed fallible entry-name handling. A nested selector label interfered with two existing accessible names. An independent uncommitted writer blocked an immediate transaction during backup. The corrected snapshot pins a reader and restores only committed content. Browser retries covered the two labels, the reset selector and typed restore. The Windows compile check and affected archive, upgrade and attachment cases were revalidated after the snapshot correction.
+
+| Synthetic case | Observed result |
+| --- | --- |
+| A–C | Sparse year boundary, leap day, local midnight, pruning after verification, queued edit isolation and reconnect without a second primary archive passed. |
+| D–E | Cancellation, interrupted directory replacement, low-space preflight, malformed structure, declared size, reparse flag, count and schema rejection preserved active data. |
+| F–H | Two plan versions, partial work, evidence, reviews, journal and managed file survived replacement. Exported catalog and historical report compared equal. Demo deletion preserved production. Shared content and external files survived purge. |
+| I–J | Sparse schema 3 settings and ambiguous receipt restored to schema 9. Legacy replay rejected, explicit fresh command accepted. Preference resets, diagnostic privacy, file codec, duplicate rejection, tombstones and device sequence continuity passed. |
+
+Windows 10/11 still require native picker and cancel interaction, demo handle release, WebView2 download, NTFS reparse and full-volume write-failure tests. Portable free-space rejection used an impossible size request. No disk was filled. The simulated drive disconnect used a renamed directory.
+
 # QA7 · analytics and feedback
 
 One targeted run on QA6 ff12aac plus the QA7 changes. [Captured evidence](evidence/qa7-feedback.txt) covers 55 release Rust tests, five selected Vitest cases and 11 Chromium workflows with real IPC and disposable SQLite profiles. All passed. Migrations and archive restores covered schemas 1–8. TypeScript, ESLint, Prettier, rustfmt, Vite and the evidence ledger passed. Vite warned about a main chunk over 500 kB. Clippy flagged a single-item loop, then a test digit separator. Both were fixed. Two targeted Clippy retries, affected-file formatting and two reminder cases passed on the final code.

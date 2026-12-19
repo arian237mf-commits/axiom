@@ -197,3 +197,60 @@ fn fifth_migration_rolls_back_its_index_swap() {
         4
     );
 }
+
+#[test]
+fn qa71_i_j_sparse_preferences_and_legacy_receipts() {
+    let root = tempfile::tempdir().unwrap();
+    historical(root.path(), 3);
+    let path = root.path().join("production/database/main.sqlite");
+    let token = uuid::Uuid::new_v4();
+    {
+        let db = Connection::open(&path).unwrap();
+        db.execute("INSERT INTO settings(id,key,value_json,schema_version,created_at_ms,updated_at_ms) VALUES(?,'user',?,1,1,1)",params![uuid::Uuid::new_v4().to_string(),json!({"locale":"en","timezone":"Asia/Tehran","pomodoro":40}).to_string()]).unwrap();
+        db.execute(
+            "INSERT INTO receipts(request_id,result) VALUES(?,'true')",
+            [token.to_string()],
+        )
+        .unwrap();
+    }
+    let mut c = Case {
+        app: App::open(root.path(), false).unwrap(),
+        root,
+        now: 1797408000000,
+    };
+    let backup = c.app.backups().unwrap()[0]["name"].clone();
+    let info = c.app.verify(backup.as_str().unwrap()).unwrap();
+    assert_eq!(info["source_schema"], 3);
+    assert_eq!(info["schema"], 9);
+    assert_eq!(info["legacy_receipts"], 1);
+    c.go("replace", json!({"name":backup,"confirm":"RESTORE"}));
+    let prefs = c.go("state", json!({"route":"settings"}))["settings"].clone();
+    assert_eq!(prefs["pomodoro"], 40);
+    assert_eq!(prefs["keep_days"], 7);
+    let payload = json!({"table":"life_areas","data":{"title":"Explicit retry"}});
+    let rev = c.rev();
+    let error = c
+        .app
+        .run(axiom::Request {
+            op: "save".into(),
+            expected_revision: Some(rev),
+            request_id: token,
+            payload: payload.clone(),
+        })
+        .unwrap_err();
+    assert_eq!(error.code, "LEGACY_RECEIPT");
+    assert_eq!(c.rev(), rev);
+    c.go("save", payload);
+    assert_eq!(c.list("life_areas").as_array().unwrap().len(), 1);
+    c.go("settings", prefs);
+    assert_eq!(
+        c.db()
+            .query_row(
+                "SELECT schema_version FROM settings WHERE key='user'",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+        2
+    );
+}
